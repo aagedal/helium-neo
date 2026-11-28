@@ -132,7 +132,63 @@
      // Do not select the tab if it is not part of the focused state.
      return focused_group.has_value() &&
             !tabs::TabStripModelSelectionState::IsTabValidInFocusedGroup(
-@@ -6623,6 +6667,9 @@
+@@ -5150,19 +5194,37 @@
+ 
+   // Calculate the target index the tabs needs to moved to. This will be the
+   // destination index of the current tab at moving_index_range.start().
++  // Skip tabs belonging to other Spaces so keyboard reordering always moves
++  // across visible neighbors in the active Space.
++  const int step = direction == TabRelativeDirection::kNext ? 1 : -1;
+   int target_index = moving_index_range.start();
+   int neighbor_index = direction == TabRelativeDirection::kNext
+                            ? moving_index_range.end()
+                            : moving_index_range.start() - 1;
++  while (ContainsIndex(neighbor_index) &&
++         IsTabPinned(moving_index_range.start()) ==
++             IsTabPinned(neighbor_index) &&
++         !helium_spaces::IsTabInActiveSpace(this, neighbor_index)) {
++    neighbor_index += step;
++  }
+   if (ContainsIndex(neighbor_index) &&
+       IsTabPinned(moving_index_range.start()) == IsTabPinned(neighbor_index)) {
+-    int offset = 1;
+     if (tabs::TabInterface* neighbor = GetTabAtIndex(neighbor_index);
+         neighbor->IsSplit()) {
+-      offset = GetIndexRangeOfSplit(neighbor->GetSplit().value()).length();
++      const gfx::Range neighbor_range =
++          GetIndexRangeOfSplit(neighbor->GetSplit().value());
++      target_index =
++          direction == TabRelativeDirection::kNext
++              ? static_cast<int>(neighbor_range.end() -
++                                 moving_index_range.length())
++              : static_cast<int>(neighbor_range.start());
++    } else {
++      target_index =
++          direction == TabRelativeDirection::kNext
++              ? neighbor_index + 1 -
++                    static_cast<int>(moving_index_range.length())
++              : neighbor_index;
+     }
+-    target_index +=
+-        (direction == TabRelativeDirection::kNext ? 1 : -1) * offset;
+   }
+ 
+   std::optional<tab_groups::TabGroupId> current_group =
+@@ -5198,7 +5260,12 @@
+                            : tabs_in_group.start();
+         target_group = std::nullopt;
+       } else {
+-        target_index = moving_index_range.start();
++        const gfx::Range tabs_in_group = group->ListTabs();
++        target_index =
++            direction == TabRelativeDirection::kNext
++                ? static_cast<int>(tabs_in_group.start() -
++                                   moving_index_range.length())
++                : static_cast<int>(tabs_in_group.end());
+       }
+     }
+   }
+@@ -6623,6 +6690,9 @@
        if (!ContainsIndex(index)) {
          return false;
        }
@@ -209,6 +265,54 @@
    // Do not select the tab if it is in a collapsed group.
    if (tab->GetGroup().has_value() &&
        model->IsGroupCollapsed(tab->GetGroup().value())) {
+@@ -867,7 +872,8 @@
+ 
+   int i = 0;
+   for (const tabs::TabInterface* t : *tab_strip_model) {
+-    if (!t->GetGroup() && !t->IsPinned()) {
++    if (!t->GetGroup() && !t->IsPinned() &&
++        helium_spaces::IsTabInActiveSpace(tab_strip_model, t)) {
+       indices.push_back(i);
+     }
+     ++i;
+@@ -2078,9 +2084,11 @@
+   if (!tab_strip_model->SupportsTabGroups()) {
+     return false;
+   }
+-  return std::ranges::any_of(*tab_strip_model, [](const tabs::TabInterface* t) {
+-    return !t->GetGroup() && !t->IsPinned();
+-  });
++  return std::ranges::any_of(
++      *tab_strip_model, [tab_strip_model](const tabs::TabInterface* t) {
++        return !t->GetGroup() && !t->IsPinned() &&
++               helium_spaces::IsTabInActiveSpace(tab_strip_model, t);
++      });
+ }
+ 
+ bool GroupAllUngroupedTabs(BrowserWindowInterface* browser) {
+@@ -2111,10 +2119,21 @@
+ 
+   std::optional<tab_groups::TabGroupId> group_id;
+ 
+-  // Add the new tab to the most recently active group.
++  // Add the new tab to the most recently active group in the active Space.
+   TabGroupModel* tab_group_model = tab_strip_model->group_model();
+   CHECK(tab_group_model);
+   group_id = tab_group_model->GetMostRecentTabGroupId();
++  if (group_id &&
++      !helium_spaces::IsTabGroupInActiveSpace(tab_strip_model, *group_id)) {
++    group_id.reset();
++    for (const tab_groups::TabGroupId& candidate :
++         tab_group_model->ListTabGroups()) {
++      if (helium_spaces::IsTabGroupInActiveSpace(tab_strip_model, candidate)) {
++        group_id = candidate;
++        break;
++      }
++    }
++  }
+ 
+   if (!group_id) {
+     return;
 --- a/chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h
 +++ b/chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h
 @@ -62,6 +62,8 @@
