@@ -313,12 +313,13 @@
      case IDC_SELECT_PREVIOUS_TAB:
 --- a/components/tabs/public/tab_context_menu_command.h
 +++ b/components/tabs/public/tab_context_menu_command.h
-@@ -50,6 +50,8 @@
+@@ -50,6 +50,9 @@
    CommandCreateFourPaneSplit,
    CommandAddToActiveSplit,
    CommandRemoveFromSplit,
 +  CommandMoveToSpace,
 +  CommandTogglePinAllSpaces,
++  CommandSetGlobalPinContainer,
  };
  // LINT.ThenChange(//tools/metrics/histograms/metadata/tab/histograms.xml:TabContextMenuCommand)
  
@@ -332,7 +333,7 @@
  #include "chrome/browser/ui/tabs/split_tab_metrics.h"
  #include "chrome/browser/ui/tabs/tab_change_type.h"
  #include "chrome/browser/ui/tabs/tab_close_types_data.h"
-@@ -3015,6 +3016,15 @@
+@@ -3015,6 +3016,19 @@
        return helium_pins::CanUseCurrentUrlAsPinnedUrl(
            GetTabAtIndex(context_index));
  
@@ -345,10 +346,14 @@
 +             (IsTabPinned(context_index) ||
 +              IsContextMenuCommandEnabled(context_index, CommandTogglePinned));
 +
++    case CommandSetGlobalPinContainer:
++      return helium_spaces::HasSpaces(this) &&
++             helium_pins::IsPersistentPin(GetTabAtIndex(context_index));
++
      case CommandGoBack:
        CHECK(delegate()->IsForWebApp(), base::NotFatalUntil::M162);
        return delegate()->CanGoBack(GetWebContentsAt(context_index));
-@@ -3264,6 +3274,17 @@
+@@ -3264,6 +3278,21 @@
        helium_pins::UseCurrentUrlAsPinnedUrl(GetTabAtIndex(context_index));
        break;
  
@@ -363,10 +368,14 @@
 +      }
 +      break;
 +
++    case CommandSetGlobalPinContainer:
++      // Do nothing. The submenu's delegate updates the pin's container.
++      break;
++
      case CommandToggleTabMuted: {
        const bool mute = WillContextMenuMuteTabs(context_index);
        for (int index : GetIndicesForCommand(context_index)) {
-@@ -3715,7 +3736,13 @@
+@@ -3715,7 +3744,13 @@
      }
    }
  
@@ -380,7 +389,7 @@
      RemoveSplit(split_id);
    }
    {
-@@ -3724,7 +3751,7 @@
+@@ -3724,7 +3759,7 @@
      for (tabs::TabInterface* tab : tabs) {
        indices.push_back(GetIndexOfTab(tab));
      }
@@ -391,32 +400,35 @@
                     split_tabs::SplitTabVisualData(std::move(tree)),
 --- a/chrome/browser/ui/tabs/tab_menu_model.h
 +++ b/chrome/browser/ui/tabs/tab_menu_model.h
-@@ -108,6 +108,7 @@
+@@ -108,6 +108,8 @@
    std::unique_ptr<ui::SimpleMenuModel> glic_tab_sub_menu_model_;
    std::unique_ptr<ui::SimpleMenuModel> contextual_tasks_tab_sub_menu_model_;
    std::unique_ptr<ui::SimpleMenuModel> send_tab_to_self_submenu_;
 +  std::unique_ptr<ui::SimpleMenuModel> move_to_space_submenu_;
++  std::unique_ptr<ui::SimpleMenuModel> global_pin_container_submenu_;
  
    // `tab_strip_` needs to outlive this class.
    raw_ptr<TabStripModel> tab_strip_;
 --- a/chrome/browser/ui/tabs/tab_menu_model.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model.cc
-@@ -8,6 +8,8 @@
+@@ -8,6 +8,9 @@
  #include <iterator>
  #include <memory>
  #include <optional>
 +#include <string>
++#include <utility>
 +#include <vector>
  
  #include "base/command_line.h"
  #include "base/containers/flat_set.h"
-@@ -37,7 +39,14 @@
+@@ -37,7 +40,15 @@
  #include "chrome/browser/ui/tabs/existing_window_sub_menu_model.h"
  #include "chrome/browser/ui/tabs/features.h"
  #include "chrome/browser/ui/tabs/glic_tab_sub_menu_model.h"
 +#include "chrome/browser/ui/tabs/helium_pins_service.h"
 +#include "chrome/browser/ui/tabs/helium_pins_tab_controller.h"
  #include "chrome/browser/ui/tabs/helium_pins_util.h"
++#include "chrome/browser/ui/tabs/helium_spaces_appearance.h"
 +#include "chrome/browser/ui/tabs/helium_spaces_service.h"
 +#include "chrome/browser/ui/tabs/helium_spaces_service_factory.h"
 +#include "chrome/browser/ui/tabs/helium_spaces_util.h"
@@ -425,7 +437,7 @@
  #include "chrome/browser/ui/tabs/pane_settings_menu_model.h"
  #include "chrome/browser/ui/tabs/split_layout_templates.h"
  #include "chrome/browser/ui/tabs/split_tab_menu_model.h"
-@@ -87,6 +96,84 @@
+@@ -87,6 +98,189 @@
  using base::UserMetricsAction;
  
  namespace {
@@ -444,13 +456,18 @@
 +    }
 +    const std::string current_space =
 +        helium_spaces::GetTabSpaceId(tab_strip_->GetTabAtIndex(context_index_));
++    const auto& spaces = service->spaces();
 +    int cmd_id = kFirstSpaceCommandId;
-+    for (const helium_spaces::Space& space : service->spaces()) {
++    for (size_t i = 0; i < spaces.size(); ++i) {
++      const helium_spaces::Space& space = spaces[i];
 +      if (space.id == current_space) {
 +        continue;
 +      }
 +      space_ids_.push_back(space.id);
-+      AddItem(cmd_id++, space.name);
++      const int item_cmd = cmd_id++;
++      AddItem(item_cmd, space.name);
++      SetIconForCommandId(
++          item_cmd, helium_spaces::CreateSpaceIconImageModel(space, i, 16));
 +    }
 +    if (!space_ids_.empty()) {
 +      AddSeparator(ui::NORMAL_SEPARATOR);
@@ -507,10 +524,110 @@
 +  int context_index_;
 +  std::vector<std::string> space_ids_;
 +};
++
++class GlobalPinContainerSubMenuModel : public ui::SimpleMenuModel,
++                                       public ui::SimpleMenuModel::Delegate {
++ public:
++  GlobalPinContainerSubMenuModel(TabStripModel* tab_strip,
++                                 std::string pin_id)
++      : ui::SimpleMenuModel(this),
++        tab_strip_(tab_strip),
++        pin_id_(std::move(pin_id)) {
++    auto* spaces_service =
++        helium_spaces::HeliumSpacesServiceFactory::GetForProfile(
++            tab_strip_->profile());
++    auto* pins_service =
++        PinnedTabServiceFactory::GetForProfile(tab_strip_->profile());
++    if (!spaces_service || !pins_service) {
++      return;
++    }
++    current_container_id_ = pins_service->GetPinContainerId(pin_id_);
++    if (!current_container_id_.empty() &&
++        !spaces_service->FindContainer(current_container_id_)) {
++      current_container_id_.clear();
++    }
++
++    AddCheckItemWithStringId(kDefaultCommandId,
++                             IDS_HELIUM_SPACE_CONTAINER_DEFAULT);
++    int cmd_id = kFirstContainerCommandId;
++    for (const helium_spaces::SessionContainer& container :
++         spaces_service->containers()) {
++      container_ids_.push_back(container.id);
++      AddCheckItem(cmd_id++, container.name);
++    }
++    AddSeparator(ui::NORMAL_SEPARATOR);
++    AddItemWithStringId(kNewContainerCommandId, IDS_HELIUM_SPACE_CONTAINER_NEW);
++    if (!current_container_id_.empty()) {
++      AddItemWithStringId(kClearDataCommandId,
++                          IDS_HELIUM_SPACE_CONTAINER_CLEAR_DATA);
++    }
++  }
++  GlobalPinContainerSubMenuModel(const GlobalPinContainerSubMenuModel&) =
++      delete;
++  GlobalPinContainerSubMenuModel& operator=(
++      const GlobalPinContainerSubMenuModel&) = delete;
++  ~GlobalPinContainerSubMenuModel() override = default;
++
++  // ui::SimpleMenuModel::Delegate:
++  bool IsCommandIdChecked(int command_id) const override {
++    if (command_id == kDefaultCommandId) {
++      return current_container_id_.empty();
++    }
++    if (command_id >= kFirstContainerCommandId) {
++      const size_t offset =
++          static_cast<size_t>(command_id - kFirstContainerCommandId);
++      return offset < container_ids_.size() &&
++             container_ids_[offset] == current_container_id_;
++    }
++    return false;
++  }
++
++  void ExecuteCommand(int command_id, int event_flags) override {
++    if (!tab_strip_) {
++      return;
++    }
++    BrowserWindowInterface* browser =
++        tab_strip_->delegate()->GetBrowserWindowInterface();
++    auto* spaces_service =
++        helium_spaces::HeliumSpacesServiceFactory::GetForProfile(
++            tab_strip_->profile());
++    auto* pins_service =
++        PinnedTabServiceFactory::GetForProfile(tab_strip_->profile());
++    if (!browser || !spaces_service || !pins_service) {
++      return;
++    }
++    if (command_id == kDefaultCommandId) {
++      pins_service->SetPinContainerId(pin_id_, std::string());
++    } else if (command_id == kNewContainerCommandId) {
++      helium_spaces::PromptToCreateContainerForGlobalPin(browser, pin_id_);
++    } else if (command_id == kClearDataCommandId) {
++      if (!current_container_id_.empty()) {
++        spaces_service->ClearContainerData(current_container_id_);
++      }
++    } else if (command_id >= kFirstContainerCommandId) {
++      const size_t offset =
++          static_cast<size_t>(command_id - kFirstContainerCommandId);
++      if (offset < container_ids_.size()) {
++        pins_service->SetPinContainerId(pin_id_, container_ids_[offset]);
++      }
++    }
++  }
++
++ private:
++  static constexpr int kDefaultCommandId = 1;
++  static constexpr int kNewContainerCommandId = 2;
++  static constexpr int kClearDataCommandId = 3;
++  static constexpr int kFirstContainerCommandId = 100;
++
++  raw_ptr<TabStripModel> tab_strip_;
++  std::string pin_id_;
++  std::string current_container_id_;
++  std::vector<std::string> container_ids_;
++};
  constexpr int kTabMenuIconSize = 16;
  #if BUILDFLAG(IS_MAC)
  // Separate from pane settings (2000-2099) and Chromium's context commands.
-@@ -744,6 +831,14 @@
+@@ -744,6 +938,14 @@
      }
    }
  
@@ -525,7 +642,7 @@
    AddSeparator(ui::NORMAL_SEPARATOR);
    AddItemWithStringId(TabStripModel::CommandCopyURL,
                        num_tabs == 1 ? IDS_TAB_CXMENU_COPY_URL
-@@ -766,14 +861,24 @@
+@@ -766,14 +968,45 @@
              ui::kColorMenuIcon, ui::SimpleMenuModel::kDefaultIconSize));
    }
  
@@ -546,6 +663,27 @@
 +                        helium_spaces::IsGlobalPin(context_tab)
 +                            ? IDS_TAB_CXMENU_PIN_IN_CURRENT_SPACE
 +                            : IDS_TAB_CXMENU_PIN_IN_ALL_SPACES);
++  }
++
++  if (is_single_tab_or_split && helium_spaces::HasSpaces(tab_strip_) &&
++      helium_pins::IsPersistentPin(context_tab)) {
++    const auto* spaces_service =
++        helium_spaces::HeliumSpacesServiceFactory::GetForProfile(
++            tab_strip_->profile());
++    const bool is_shared_pin =
++        helium_spaces::IsGlobalPin(context_tab) ||
++        (spaces_service && !spaces_service->PinsArePerSpace());
++    if (is_shared_pin) {
++      if (auto* pin_ctrl =
++              helium_pins::GetPersistentPinController(context_tab)) {
++        global_pin_container_submenu_ =
++            std::make_unique<GlobalPinContainerSubMenuModel>(
++                tab_strip_, pin_ctrl->pin_id());
++        AddSubMenuWithStringId(TabStripModel::CommandSetGlobalPinContainer,
++                               IDS_HELIUM_SPACE_CONTAINER_SUBMENU,
++                               global_pin_container_submenu_.get());
++      }
++    }
 +  }
 +
 +  // Pinned URL actions for a single persistent pin. A pin in the active split
@@ -594,10 +732,11 @@
      // Set when the entry runs a browser command.
 --- a/chrome/browser/ui/views/helium/command_bar_view.cc
 +++ b/chrome/browser/ui/views/helium/command_bar_view.cc
-@@ -32,6 +32,10 @@
+@@ -32,6 +32,11 @@
  #include "chrome/browser/ui/navigator/browser_navigator_params.h"
  #include "chrome/browser/ui/tabs/archived_tabs_service.h"
  #include "chrome/browser/ui/tabs/archived_tabs_service_factory.h"
++#include "chrome/browser/ui/tabs/helium_spaces_appearance.h"
 +#include "chrome/browser/ui/tabs/helium_spaces_service.h"
 +#include "chrome/browser/ui/tabs/helium_spaces_service_factory.h"
 +#include "chrome/browser/ui/tabs/helium_spaces_util.h"
@@ -605,7 +744,7 @@
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
  #include "chrome/browser/ui/views/frame/browser_view.h"
  #include "chrome/browser/ui/views/helium/command_bar_commands.h"
-@@ -882,12 +886,19 @@
+@@ -882,12 +887,19 @@
        if (window == browser_.get() && tab == tab_strip->GetActiveTab()) {
          continue;
        }
@@ -626,7 +765,7 @@
      }
    }
  
-@@ -1226,6 +1237,14 @@
+@@ -1226,6 +1238,14 @@
      Dismiss();
      return;
    }
@@ -641,7 +780,32 @@
    if (entry.archived_tab_id) {
      if (ArchivedTabsService* archived_service =
              ArchivedTabsServiceFactory::GetForProfile(browser_->GetProfile())) {
-@@ -1580,6 +1599,36 @@
+@@ -1459,6 +1479,24 @@
+     entry.title = FormatUrlForDisplay(url);
+   }
+   entry.detail = FormatUrlForDisplay(url);
++  if (helium_spaces::HasSpaces(browser_) && !helium_spaces::IsGlobalPin(tab)) {
++    if (auto* spaces_service =
++            helium_spaces::HeliumSpacesServiceFactory::GetForProfile(
++                browser_->GetProfile());
++        spaces_service && spaces_service->spaces().size() > 1) {
++      const std::string tab_space_id = helium_spaces::GetTabSpaceId(tab);
++      const std::string active_space_id =
++          helium_spaces::GetActiveSpaceId(browser_);
++      if (!tab_space_id.empty() && tab_space_id != active_space_id) {
++        if (const helium_spaces::Space* space =
++                spaces_service->FindSpace(tab_space_id)) {
++          entry.detail = entry.detail.empty()
++                             ? space->name
++                             : space->name + u"  ·  " + entry.detail;
++        }
++      }
++    }
++  }
+ 
+   gfx::Image favicon;
+   if (auto* driver =
+@@ -1580,6 +1618,38 @@
      }
      scored.emplace_back(score, std::move(entry));
    }
@@ -653,7 +817,9 @@
 +          helium_spaces::GetActiveSpaceId(browser_);
 +      CommandBarCommand space_matcher;
 +      space_matcher.keywords = "space workspace switch";
-+      for (const helium_spaces::Space& space : spaces_service->spaces()) {
++      const auto& spaces = spaces_service->spaces();
++      for (size_t i = 0; i < spaces.size(); ++i) {
++        const helium_spaces::Space& space = spaces[i];
 +        if (space.id == active_space) {
 +          continue;
 +        }
@@ -668,8 +834,8 @@
 +            continue;
 +          }
 +        }
-+        entry.icon = ui::ImageModel::FromVectorIcon(
-+            omnibox::kTabIcon, kColorOmniboxResultsIcon, kIconSize);
++        entry.icon = helium_spaces::CreateSpaceIconImageModel(
++            space, i, kIconSize, GetColorProvider());
 +        entry.action = l10n_util::GetStringUTF16(IDS_HELIUM_COMMAND_BAR_RUN);
 +        scored.emplace_back(score, std::move(entry));
 +      }

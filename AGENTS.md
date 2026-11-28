@@ -1,6 +1,7 @@
 # Helium AI Agent Guidelines
 
 - The official Helium repo (https://github.com/imputnet/helium) does not permit AI agent usage for new contributors. This (https://github.com/aagedal/helium) is our public fork where we can use AI. But we must not make PRs that are sent back to the official repo. We can only make PRs for this forked repo.
+- Always implement changes in patch files under `patches/` (registered in `patches/series`) rather than directly editing the prepared Chromium source files under `[user_home]/Developer/helium/build/macos/build/src`. Only apply patches to the prepared Chromium source tree when explicitly reconciling for a local build.
 
 ## Persistent local macOS build
 
