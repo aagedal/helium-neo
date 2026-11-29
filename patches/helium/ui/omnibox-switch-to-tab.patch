@@ -1,17 +1,25 @@
 --- a/chrome/browser/ui/omnibox/omnibox_edit_model.cc
 +++ b/chrome/browser/ui/omnibox/omnibox_edit_model.cc
-@@ -2663,7 +2663,18 @@
+@@ -2663,7 +2663,26 @@
    // is needed earlier for metrics.
    bool is_tab_switch_action =
        action && action->ActionId() == OmniboxActionId::TAB_SWITCH;
 -  if (is_open_tab_match || is_tab_switch_action) {
 +  // Opening a suggestion row that offers "Switch to this tab" with the default
 +  // disposition switches to the existing open tab, while modifier clicks/keys
-+  // still open a new copy and explicit WebKit matches keep their navigation.
++  // still open a new copy, explicit WebKit matches keep their navigation, and
++  // explicit reload / `#fragment` navigations stay in the current tab.
++  const GURL current_url = controller_->client()->GetURL();
++  const bool is_same_page_or_fragment_nav =
++      match.destination_url.has_ref() ||
++      (match.type == omnibox::AutocompleteMatchType::kUrlWhatYouTyped &&
++       current_url.is_valid() &&
++       match.destination_url.EqualsIgnoringRef(current_url));
 +  bool has_tab_switch_action =
 +      selection.line != OmniboxPopupSelection::kNoMatch &&
 +      selection.state == OmniboxPopupSelection::LineState::kNormal && !action &&
 +      disposition == WindowOpenDisposition::kCurrentTab &&
++      !is_same_page_or_fragment_nav &&
 +      !match.extra_headers.contains(kHeliumWebKitHeader) &&
 +      match.GetActionWhere([](const auto& candidate) {
 +        return candidate->ActionId() == OmniboxActionId::TAB_SWITCH;

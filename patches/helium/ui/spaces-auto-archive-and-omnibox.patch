@@ -1,0 +1,478 @@
+--- a/chrome/browser/ui/tabs/archived_tabs_service.h
++++ b/chrome/browser/ui/tabs/archived_tabs_service.h
+@@ -54,7 +54,9 @@
+     int32_t id = 0;
+     GURL url;
+     std::u16string title;
++    std::string space_id;
++    std::string container_id;
+     base::Time archived_time;
+     base::Time last_active_time;
+   };
+ 
+@@ -138,7 +140,9 @@
+   void AddArchivedEntry(const GURL& url,
+                         const std::u16string& title,
+                         base::Time archived_time,
+-                        base::Time last_active_time);
++                        base::Time last_active_time,
++                        const std::string& space_id = {},
++                        const std::string& container_id = {});
+ 
+   void OnAutoArchivePrefChanged();
+   void ScheduleTimers(base::TimeDelta initial_delay);
+--- a/chrome/browser/ui/tabs/archived_tabs_service.cc
++++ b/chrome/browser/ui/tabs/archived_tabs_service.cc
+@@ -5,6 +5,7 @@
+ #include "chrome/browser/ui/tabs/archived_tabs_service.h"
+ 
+ #include <algorithm>
++#include <map>
+ #include <utility>
+ 
+ #include "base/functional/bind.h"
+@@ -19,6 +20,10 @@
+ #include "chrome/browser/ui/navigator/browser_navigator.h"
+ #include "chrome/browser/ui/navigator/browser_navigator_params.h"
+ #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
++#include "chrome/browser/ui/tabs/helium_spaces_service.h"
++#include "chrome/browser/ui/tabs/helium_spaces_service_factory.h"
++#include "chrome/browser/ui/tabs/helium_spaces_util.h"
++#include "chrome/browser/ui/tabs/helium_window_spaces_controller.h"
+ #include "chrome/browser/ui/tabs/pane_settings.h"
+ #include "chrome/browser/ui/tabs/tab_enums.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+@@ -30,7 +35,10 @@
+ #include "components/tabs/public/tab_alert.h"
+ #include "components/tabs/public/tab_interface.h"
+ #include "content/public/browser/devtools_agent_host.h"
++#include "content/public/browser/navigation_controller.h"
++#include "content/public/browser/site_instance.h"
+ #include "content/public/browser/web_contents.h"
++#include "content/public/common/referrer.h"
+ #include "content/public/common/url_constants.h"
+ #include "ui/base/base_window.h"
+ #include "ui/base/page_transition_types.h"
+@@ -47,6 +55,8 @@
+ constexpr char kKeyId[] = "id";
+ constexpr char kKeyUrl[] = "url";
+ constexpr char kKeyTitle[] = "title";
++constexpr char kKeySpaceId[] = "space_id";
++constexpr char kKeyContainerId[] = "container_id";
+ constexpr char kKeyArchivedTime[] = "archived_time";
+ constexpr char kKeyLastActiveTime[] = "last_active_time";
+ 
+@@ -184,6 +194,8 @@
+   }
+ 
+   const GURL url = it->url;
++  const std::string saved_space_id = it->space_id;
++  const std::string saved_container_id = it->container_id;
+   if (!url.is_valid()) {
+     archived_tabs_.erase(it);
+     SaveToPrefs();
+@@ -211,13 +223,55 @@
+   SaveToPrefs();
+   NotifyObservers();
+ 
++  // Restore into the tab's original Space if it still exists, and preserve its
++  // Session Container so restoring an archived tab never leaks cookies across
++  // isolated containers.
++  const helium_spaces::HeliumSpacesService* spaces_service =
++      profile_
++          ? helium_spaces::HeliumSpacesServiceFactory::GetForProfile(profile_)
++          : nullptr;
++  if (spaces_service && !saved_space_id.empty() &&
++      spaces_service->FindSpace(saved_space_id)) {
++    if (auto* win_ctrl =
++            helium_spaces::HeliumWindowSpacesController::From(target_browser)) {
++      win_ctrl->SwitchToSpace(saved_space_id);
++    }
++  }
++
++  std::string target_container;
++  bool has_explicit_container = !saved_space_id.empty() || !saved_container_id.empty();
++  if (spaces_service && !saved_container_id.empty() &&
++      spaces_service->FindContainer(saved_container_id)) {
++    target_container = saved_container_id;
++  }
++
+   NavigateParams params(target_browser, url, ui::PAGE_TRANSITION_AUTO_BOOKMARK);
+   params.disposition = disposition;
+   params.window_action =
+       disposition == WindowOpenDisposition::kNewBackgroundTab
+           ? NavigateParams::WindowAction::kNoAction
+           : NavigateParams::WindowAction::kShowWindow;
+-  Navigate(&params);
++
++  const std::string active_container =
++      helium_spaces::GetActiveSpaceContainerId(target_browser);
++  if (has_explicit_container && profile_ && !profile_->IsOffTheRecord() &&
++      target_container != active_container) {
++    if (params.disposition == WindowOpenDisposition::kCurrentTab) {
++      params.disposition = WindowOpenDisposition::kNewForegroundTab;
++    }
++    content::WebContents::CreateParams create_params(
++        profile_, helium_spaces::CreateSiteInstanceForContainer(
++                      profile_, url, target_container));
++    params.contents_to_insert = content::WebContents::Create(create_params);
++    Navigate(&params);
++    if (params.navigated_or_inserted_contents) {
++      params.navigated_or_inserted_contents->GetController().LoadURL(
++          url, content::Referrer(), ui::PAGE_TRANSITION_AUTO_BOOKMARK,
++          std::string());
++    }
++  } else {
++    Navigate(&params);
++  }
+   if (disposition != WindowOpenDisposition::kNewBackgroundTab &&
+       target_browser->GetWindow()) {
+     target_browser->GetWindow()->Activate();
+@@ -276,8 +330,41 @@
+           return true;
+         }
+ 
++        // Protect the most recently active unpinned tab in every Space so
++        // untouched Spaces are never wiped completely empty.
++        std::map<std::string, tabs::TabHandle> protected_per_space;
++        if (helium_spaces::HasSpaces(browser)) {
++          std::map<std::string, base::Time> newest_time_per_space;
++          for (int i = 0; i < tab_strip->count(); ++i) {
++            tabs::TabInterface* tab = tab_strip->GetTabAtIndex(i);
++            if (!tab || tab->IsPinned()) {
++              continue;
++            }
++            const std::string space_id = helium_spaces::GetTabSpaceId(tab);
++            const base::Time last_active =
++                GetEffectiveLastActiveTime(tab->GetContents(), now);
++            auto it = newest_time_per_space.find(space_id);
++            if (it == newest_time_per_space.end() || last_active > it->second) {
++              newest_time_per_space[space_id] = last_active;
++              protected_per_space[space_id] = tab->GetHandle();
++            }
++          }
++        }
++
+         for (int i = 0; i < tab_strip->count(); ++i) {
+-          if (CanAutoArchiveTab(tab_strip, i, now, max_inactivity)) {
++          tabs::TabInterface* tab = tab_strip->GetTabAtIndex(i);
++          if (!tab) {
++            continue;
++          }
++          if (helium_spaces::HasSpaces(browser)) {
++            const std::string space_id = helium_spaces::GetTabSpaceId(tab);
++            auto prot = protected_per_space.find(space_id);
++            if (prot != protected_per_space.end() &&
++                prot->second == tab->GetHandle()) {
++              continue;
++            }
++          }
++          if (CanAutoArchiveTab(tab_strip, i, now, max_inactivity)) {
+             candidates.push_back(tab_strip->GetTabAtIndex(i)->GetHandle());
+           }
+         }
+@@ -305,7 +392,26 @@
+       continue;
+     }
+ 
++    // Never archive the last remaining unpinned tab in any Space.
++    std::string space_id;
++    if (helium_spaces::HasSpaces(browser)) {
++      space_id = helium_spaces::GetTabSpaceId(tab);
++      int unpinned_in_space = 0;
++      for (int i = 0; i < tab_strip->count(); ++i) {
++        tabs::TabInterface* other = tab_strip->GetTabAtIndex(i);
++        if (other && !other->IsPinned() &&
++            helium_spaces::GetTabSpaceId(other) == space_id) {
++          ++unpinned_in_space;
++        }
++      }
++      if (unpinned_in_space <= 1) {
++        continue;
++      }
++    }
++
+     content::WebContents* contents = tab->GetContents();
++    const std::string container_id =
++        helium_spaces::GetWebContentsContainerId(contents);
+     const GURL url = GetArchivableUrl(contents);
+     std::u16string title = contents->GetTitle();
+     if (title.empty()) {
+@@ -318,7 +424,7 @@
+     if (!handle.Get() ||
+         tab_strip->GetIndexOfTab(handle.Get()) == TabStripModel::kNoTab) {
+       fallback_active_times_.erase(contents);
+-      AddArchivedEntry(url, title, now, last_active);
++      AddArchivedEntry(url, title, now, last_active, space_id, container_id);
+       ++archived_count;
+     }
+   }
+@@ -564,6 +670,12 @@
+     if (tab.title.empty()) {
+       tab.title = base::UTF8ToUTF16(tab.url.spec());
+     }
++    if (const std::string* space_id = dict->FindString(kKeySpaceId)) {
++      tab.space_id = *space_id;
++    }
++    if (const std::string* container_id = dict->FindString(kKeyContainerId)) {
++      tab.container_id = *container_id;
++    }
+     if (const std::optional<double> archived_sec =
+             dict->FindDouble(kKeyArchivedTime)) {
+       tab.archived_time =
+@@ -593,6 +705,12 @@
+     dict.Set(kKeyId, tab.id);
+     dict.Set(kKeyUrl, tab.url.spec());
+     dict.Set(kKeyTitle, base::UTF16ToUTF8(tab.title));
++    if (!tab.space_id.empty()) {
++      dict.Set(kKeySpaceId, tab.space_id);
++    }
++    if (!tab.container_id.empty()) {
++      dict.Set(kKeyContainerId, tab.container_id);
++    }
+     dict.Set(kKeyArchivedTime, tab.archived_time.InSecondsFSinceUnixEpoch());
+     dict.Set(kKeyLastActiveTime,
+              tab.last_active_time.InSecondsFSinceUnixEpoch());
+@@ -608,17 +726,23 @@
+ void ArchivedTabsService::AddArchivedEntry(const GURL& url,
+                                            const std::u16string& title,
+                                            base::Time archived_time,
+-                                           base::Time last_active_time) {
++                                           base::Time last_active_time,
++                                           const std::string& space_id,
++                                           const std::string& container_id) {
+   // Replace any older archived entry for the exact same URL so the archive
+   // stays tidy and reflects the most recent archival timestamp.
+-  std::erase_if(archived_tabs_, [&url](const ArchivedTab& existing) {
+-    return existing.url == url;
+-  });
++  std::erase_if(archived_tabs_,
++                [&url, &container_id](const ArchivedTab& existing) {
++                  return existing.url == url &&
++                         existing.container_id == container_id;
++                });
+ 
+   ArchivedTab entry;
+   entry.id = next_id_++;
+   entry.url = url;
+   entry.title = title;
++  entry.space_id = space_id;
++  entry.container_id = container_id;
+   entry.archived_time = archived_time;
+   entry.last_active_time = last_active_time;
+   archived_tabs_.insert(archived_tabs_.begin(), std::move(entry));
+--- a/chrome/browser/autocomplete/BUILD.gn
++++ b/chrome/browser/autocomplete/BUILD.gn
+@@ -138,6 +138,7 @@
+       "//chrome/browser/ui:browser_commands",
+       "//chrome/browser/ui/browser_window",
+       "//chrome/browser/ui/lens",
++      "//chrome/browser/ui/tabs",
+       "//chrome/browser/ui/tabs:tab_strip",
+       "//chrome/browser/ui/views/side_panel",
+       "//chrome/browser/web_applications/app_service",
+--- a/chrome/browser/autocomplete/tab_matcher_desktop.cc
++++ b/chrome/browser/autocomplete/tab_matcher_desktop.cc
+@@ -7,6 +7,8 @@
+ #include "base/feature_list.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
++#include "chrome/browser/ui/tabs/helium_pins_util.h"
++#include "chrome/browser/ui/tabs/helium_spaces_util.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "components/omnibox/browser/autocomplete_match.h"
+ #include "components/omnibox/common/omnibox_features.h"
+@@ -99,11 +101,16 @@
+ std::vector<content::WebContents*> TabMatcherDesktop::GetOpenWebContents(
+     bool exclude_active_tab) const {
+   content::WebContents* active_tab = nullptr;
++  std::string active_container;
+   if (BrowserWindowInterface* const active_bwi =
+           GetLastActiveBrowserWindowInterfaceWithAnyProfile()) {
+     active_tab = active_bwi->GetTabStripModel()->GetActiveWebContents();
++    active_container =
++        active_tab ? helium_spaces::GetWebContentsContainerId(active_tab)
++                   : helium_spaces::GetActiveSpaceContainerId(active_bwi);
+   }
+ 
++  const bool filter_containers = profile_ && !profile_->IsOffTheRecord();
+   std::vector<content::WebContents*> all_tabs;
+   for (BrowserWindowInterface* bwi : GetAllBrowserWindowInterfaces()) {
+     if (profile_ != bwi->GetProfile()) {
+@@ -114,6 +121,15 @@
+     TabStripModel* const tab_strip_model = bwi->GetTabStripModel();
+     for (int i = 0; i < tab_strip_model->count(); ++i) {
+       auto* web_contents = tab_strip_model->GetWebContentsAt(i);
++      if (filter_containers &&
++          helium_spaces::GetWebContentsContainerId(web_contents) !=
++              active_container) {
++        continue;
++      }
++      if (helium_pins::IsHibernated(web_contents) &&
++          !helium_spaces::IsTabInActiveSpace(tab_strip_model, i)) {
++        continue;
++      }
+       if (web_contents != active_tab || !exclude_active_tab) {
+         all_tabs.push_back(web_contents);
+       }
+--- a/chrome/browser/ui/navigator/browser_navigator_params_utils.cc
++++ b/chrome/browser/ui/navigator/browser_navigator_params_utils.cc
+@@ -29,6 +29,10 @@
+ 
+ #if BUILDFLAG(IS_ANDROID)
+ #include "chrome/browser/android/tab_android.h"
++#else
++#include "chrome/browser/ui/tabs/helium_pins_util.h"
++#include "chrome/browser/ui/tabs/helium_spaces_util.h"
++#include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #endif
+ 
+ content::NavigationController::LoadURLParams LoadURLParamsFromNavigateParams(
+@@ -151,55 +155,101 @@
+     return -1;
+   }
+ 
++#if !BUILDFLAG(IS_ANDROID)
++  const bool is_switch_to_tab =
++      params.disposition == WindowOpenDisposition::kSwitchToTab;
++  TabStripModel* const tab_strip = browser->GetTabStripModel();
++  const bool filter_spaces_and_containers =
++      is_switch_to_tab && browser->GetProfile() &&
++      !browser->GetProfile()->IsOffTheRecord();
++  std::string target_container;
++  if (filter_spaces_and_containers) {
++    if (params.source_contents) {
++      target_container =
++          helium_spaces::GetWebContentsContainerId(params.source_contents);
++    } else if (params.browser) {
++      target_container =
++          helium_spaces::GetActiveSpaceContainerId(params.browser);
++    }
++  }
++  const int pass_count =
++      (filter_spaces_and_containers && tab_strip &&
++       helium_spaces::HasSpaces(tab_strip))
++          ? 2
++          : 1;
++#else
++  const int pass_count = 1;
++#endif
++
+   // If there are several matches: prefer the active tab by starting there.
+   int start_index = std::max(0, tab_list->GetActiveIndex());
+   int tab_count = tab_list->GetTabCount();
+-  for (int i = 0; i < tab_count; ++i) {
+-    int tab_index = (start_index + i) % tab_count;
+-    tabs::TabInterface* tab_interface = tab_list->GetTab(tab_index);
+-    if (!tab_interface) {
+-      continue;
+-    }
+-
+-    content::WebContents* tab = tab_interface->GetContents();
+-    if (!tab) {
+-      continue;
+-    }
+-
+-    // When switching to an existing open tab, skip the source tab itself so
+-    // another matching tab (possibly in another window) is preferred over
+-    // staying on the active tab.
+-    if (params.disposition == WindowOpenDisposition::kSwitchToTab &&
+-        tab == params.source_contents) {
+-      continue;
+-    }
+-
+-    GURL tab_url = tab->GetVisibleURL();
+-
+-    // RewriteURLIfNecessary removes the "view-source:" scheme which could lead
+-    // to incorrect matching, so ensure that the target and the candidate are
+-    // either both view-source:, or neither is.
+-    if (tab_url.SchemeIs(content::kViewSourceScheme) != target_is_view_source ||
+-        tab_url.SchemeIs(url::kTraceScheme)) {
+-      continue;
+-    }
+-
+-    GURL rewritten_tab_url = tab_url;
+-    content::BrowserURLHandler::GetInstance()->RewriteURLIfNecessary(
+-        &rewritten_tab_url, browser->GetProfile());
+-
+-    GURL::Replacements replacements;
+-    replacements.ClearRef();
+-    if (params.path_behavior == NavigateParams::IGNORE_AND_NAVIGATE) {
+-      replacements.ClearPath();
+-      replacements.ClearQuery();
+-    }
+-
+-    if (CompareURLsWithReplacements(tab_url, params.url, replacements,
+-                                    turl_service) ||
+-        CompareURLsWithReplacements(rewritten_tab_url, rewritten_url,
+-                                    replacements, turl_service)) {
+-      return tab_index;
++  for (int pass = 0; pass < pass_count; ++pass) {
++    for (int i = 0; i < tab_count; ++i) {
++      int tab_index = (start_index + i) % tab_count;
++      tabs::TabInterface* tab_interface = tab_list->GetTab(tab_index);
++      if (!tab_interface) {
++        continue;
++      }
++
++      content::WebContents* tab = tab_interface->GetContents();
++      if (!tab) {
++        continue;
++      }
++
++      // When switching to an existing open tab, skip the source tab itself so
++      // another matching tab (possibly in another window) is preferred over
++      // staying on the active tab.
++      if (params.disposition == WindowOpenDisposition::kSwitchToTab &&
++          tab == params.source_contents) {
++        continue;
++      }
++
++#if !BUILDFLAG(IS_ANDROID)
++      if (filter_spaces_and_containers) {
++        if (helium_spaces::GetWebContentsContainerId(tab) != target_container) {
++          continue;
++        }
++        if (pass_count == 2) {
++          const bool in_active_space =
++              helium_spaces::IsTabInActiveSpace(tab_strip, tab_interface);
++          if ((pass == 0) != in_active_space) {
++            continue;
++          }
++          if (pass == 1 && helium_pins::IsHibernated(tab)) {
++            continue;
++          }
++        }
++      }
++#endif
++
++      GURL tab_url = tab->GetVisibleURL();
++
++      // RewriteURLIfNecessary removes the "view-source:" scheme which could lead
++      // to incorrect matching, so ensure that the target and the candidate are
++      // either both view-source:, or neither is.
++      if (tab_url.SchemeIs(content::kViewSourceScheme) != target_is_view_source ||
++          tab_url.SchemeIs(url::kTraceScheme)) {
++        continue;
++      }
++
++      GURL rewritten_tab_url = tab_url;
++      content::BrowserURLHandler::GetInstance()->RewriteURLIfNecessary(
++          &rewritten_tab_url, browser->GetProfile());
++
++      GURL::Replacements replacements;
++      replacements.ClearRef();
++      if (params.path_behavior == NavigateParams::IGNORE_AND_NAVIGATE) {
++        replacements.ClearPath();
++        replacements.ClearQuery();
++      }
++
++      if (CompareURLsWithReplacements(tab_url, params.url, replacements,
++                                      turl_service) ||
++          CompareURLsWithReplacements(rewritten_tab_url, rewritten_url,
++                                      replacements, turl_service)) {
++        return tab_index;
++      }
+     }
+   }
+ 
