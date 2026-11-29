@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/archived_tabs_service.h
-@@ -0,0 +1,168 @@
+@@ -0,0 +1,181 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -135,6 +135,13 @@
 +                         base::Time now,
 +                         base::TimeDelta max_inactivity);
 +
++  struct PendingArchive {
++    GURL url;
++    std::u16string title;
++    base::Time archived_time;
++    base::Time last_active_time;
++  };
++
 +  void LoadFromPrefs();
 +  void SaveToPrefs();
 +  void NotifyObservers();
@@ -157,6 +164,12 @@
 +  // null (e.g., newly opened background tabs that were never activated).
 +  base::flat_map<content::WebContents*, base::Time> fallback_active_times_;
 +
++  // Tabs whose close was initiated by auto-archive and may complete
++  // asynchronously after unload/pagehide/visibilitychange handlers run.
++  base::flat_map<content::WebContents*, PendingArchive> pending_archives_;
++  bool archiving_batch_ = false;
++  size_t batch_archived_count_ = 0;
++
 +  base::ScopedObservation<ProfileBrowserCollection, BrowserCollectionObserver>
 +      browser_collection_observation_{this};
 +  base::flat_set<raw_ptr<TabStripModel>> observed_tab_strips_;
@@ -171,7 +184,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_ARCHIVED_TABS_SERVICE_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/archived_tabs_service.cc
-@@ -0,0 +1,657 @@
+@@ -0,0 +1,716 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -181,12 +194,14 @@
 +#include <algorithm>
 +#include <utility>
 +
++#include "base/auto_reset.h"
 +#include "base/functional/bind.h"
 +#include "base/strings/utf_string_conversions.h"
 +#include "base/values.h"
 +#include "build/build_config.h"
 +#include "chrome/browser/lifetime/browser_shutdown.h"
 +#include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/tab_list/tab_removed_reason.h"
 +#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 +#include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 +#include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
@@ -394,9 +409,11 @@
 +          ? NavigateParams::WindowAction::kNoAction
 +          : NavigateParams::WindowAction::kShowWindow;
 +  Navigate(&params);
++  BrowserWindowInterface* const activated_browser =
++      params.browser ? params.browser.get() : target_browser;
 +  if (disposition != WindowOpenDisposition::kNewBackgroundTab &&
-+      target_browser->GetWindow()) {
-+    target_browser->GetWindow()->Activate();
++      activated_browser && activated_browser->GetWindow()) {
++    activated_browser->GetWindow()->Activate();
 +  }
 +  return true;
 +}
@@ -435,6 +452,14 @@
 +  }
 +
 +  const base::TimeDelta max_inactivity = base::Days(archive_after_days);
++  // Drop stale pending close markers if an earlier unload never closed the tab.
++  for (auto it = pending_archives_.begin(); it != pending_archives_.end();) {
++    if (now - it->second.archived_time > base::Seconds(30)) {
++      it = pending_archives_.erase(it);
++    } else {
++      ++it;
++    }
++  }
 +  std::vector<tabs::TabHandle> candidates;
 +
 +  ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
@@ -457,7 +482,8 @@
 +        return true;
 +      });
 +
-+  size_t archived_count = 0;
++  base::AutoReset<bool> batch_guard(&archiving_batch_, true);
++  base::AutoReset<size_t> count_guard(&batch_archived_count_, 0);
 +  for (tabs::TabHandle handle : candidates) {
 +    tabs::TabInterface* tab = handle.Get();
 +    if (!tab) {
@@ -486,16 +512,20 @@
 +    }
 +    const base::Time last_active = GetEffectiveLastActiveTime(contents, now);
 +
++    // Record pending metadata before closing so both synchronous closes and
++    // asynchronous closes (pages with unload/pagehide/visibilitychange
++    // handlers) are recorded in OnTabStripModelChanged(kRemoved) when the tab
++    // is actually deleted.
++    pending_archives_[contents] = PendingArchive{
++        .url = url,
++        .title = std::move(title),
++        .archived_time = now,
++        .last_active_time = last_active,
++    };
 +    tab_strip->CloseWebContentsAt(index, TabCloseTypes::CLOSE_NONE);
-+    // Only record the archived entry if the tab actually closed.
-+    if (!handle.Get() ||
-+        tab_strip->GetIndexOfTab(handle.Get()) == TabStripModel::kNoTab) {
-+      fallback_active_times_.erase(contents);
-+      AddArchivedEntry(url, title, now, last_active);
-+      ++archived_count;
-+    }
 +  }
 +
++  const size_t archived_count = batch_archived_count_;
 +  if (archived_count > 0) {
 +    SaveToPrefs();
 +    NotifyObservers();
@@ -511,6 +541,7 @@
 +  TabStripModelObserver::StopObservingAll(this);
 +  observed_tab_strips_.clear();
 +  fallback_active_times_.clear();
++  pending_archives_.clear();
 +}
 +
 +void ArchivedTabsService::OnBrowserCreated(BrowserWindowInterface* browser) {
@@ -526,6 +557,7 @@
 +    for (int i = 0; i < tab_strip->count(); ++i) {
 +      if (content::WebContents* contents = tab_strip->GetWebContentsAt(i)) {
 +        fallback_active_times_.erase(contents);
++        pending_archives_.erase(contents);
 +      }
 +    }
 +    tab_strip->RemoveObserver(this);
@@ -538,6 +570,7 @@
 +  for (int i = 0; i < tab_strip_model->count(); ++i) {
 +    if (content::WebContents* contents = tab_strip_model->GetWebContentsAt(i)) {
 +      fallback_active_times_.erase(contents);
++      pending_archives_.erase(contents);
 +    }
 +  }
 +}
@@ -547,6 +580,7 @@
 +    const TabStripModelChange& change,
 +    const TabStripSelectionChange& selection) {
 +  const base::Time now = base::Time::Now();
++  bool async_archived = false;
 +  switch (change.type()) {
 +    case TabStripModelChange::kInserted:
 +      for (const auto& contents : change.GetInsert()->contents) {
@@ -556,12 +590,42 @@
 +    case TabStripModelChange::kRemoved:
 +      for (const auto& contents : change.GetRemove()->contents) {
 +        fallback_active_times_.erase(contents.contents);
++        if (auto it = pending_archives_.find(contents.contents);
++            it != pending_archives_.end()) {
++          PendingArchive pending = std::move(it->second);
++          pending_archives_.erase(it);
++          if (contents.remove_reason == TabRemovedReason::kDeleted ||
++              contents.remove_reason ==
++                  TabRemovedReason::kDeletedAndExpandSidePanel) {
++            AddArchivedEntry(pending.url, pending.title, pending.archived_time,
++                             pending.last_active_time);
++            if (archiving_batch_) {
++              ++batch_archived_count_;
++            } else {
++              async_archived = true;
++            }
++          }
++        }
 +      }
 +      break;
 +    case TabStripModelChange::kReplaced: {
 +      const auto* replace = change.GetReplace();
-+      fallback_active_times_.erase(replace->old_contents);
-+      RecordFallbackActiveTimeIfMissing(replace->new_contents, now);
++      pending_archives_.erase(replace->old_contents);
++      base::Time preserved_fallback;
++      if (auto it = fallback_active_times_.find(replace->old_contents);
++          it != fallback_active_times_.end()) {
++        preserved_fallback = it->second;
++        fallback_active_times_.erase(it);
++      }
++      if (!preserved_fallback.is_null() && replace->new_contents) {
++        const base::Time new_last =
++            replace->new_contents->GetLastActiveTime();
++        if (new_last.is_null() || preserved_fallback > new_last) {
++          fallback_active_times_[replace->new_contents] = preserved_fallback;
++        }
++      } else {
++        RecordFallbackActiveTimeIfMissing(replace->new_contents, now);
++      }
 +      break;
 +    }
 +    case TabStripModelChange::kMoved:
@@ -570,12 +634,20 @@
 +  }
 +
 +  if (selection.active_tab_changed()) {
-+    if (selection.old_contents) {
++    if (selection.old_contents &&
++        tab_strip_model->GetIndexOfWebContents(selection.old_contents) !=
++            TabStripModel::kNoTab) {
 +      fallback_active_times_[selection.old_contents] = now;
 +    }
 +    if (selection.new_contents) {
++      pending_archives_.erase(selection.new_contents);
 +      fallback_active_times_[selection.new_contents] = now;
 +    }
++  }
++
++  if (async_archived) {
++    SaveToPrefs();
++    NotifyObservers();
 +  }
 +}
 +
@@ -654,8 +726,8 @@
 +    return false;
 +  }
 +  content::WebContents* contents = tab->GetContents();
-+  if (!contents || HasBlockingTabAlert(tab) ||
-+      contents->NeedToFireBeforeUnload() ||
++  if (!contents || pending_archives_.contains(contents) ||
++      HasBlockingTabAlert(tab) || contents->NeedToFireBeforeUnload() ||
 +      content::DevToolsAgentHost::IsDebuggerAttached(contents)) {
 +    return false;
 +  }
@@ -992,7 +1064,7 @@
        "//chrome/browser/ui/passwords",
        "//chrome/browser/ui/performance_controls",
        "//chrome/browser/ui/prefs",
-@@ -893,6 +898,10 @@
+@@ -894,6 +899,10 @@
        ]
      }
  
@@ -1032,13 +1104,10 @@
  };
  
  struct TokenRange {
-@@ -128,6 +130,24 @@
-   mojo_base.mojom.Time last_active_time;
+@@ -131,6 +133,24 @@
+   string last_active_elapsed_text;
+ };
  
-   // String representing the elapsed time since the tab was closed.
-+  string last_active_elapsed_text;
-+};
-+
 +// Information about an automatically archived tab.
 +struct ArchivedTab {
 +  // Unique identifier of the archived tab entry.
@@ -1054,9 +1123,12 @@
 +  mojo_base.mojom.Time archived_time;
 +
 +  // String representing the elapsed time since the tab was archived.
-   string last_active_elapsed_text;
- };
- 
++  string last_active_elapsed_text;
++};
++
+ // Information about a tab group.
+ struct TabGroup {
+   // The unique identifier of the tab group.
 @@ -274,6 +294,16 @@
    // list section.
    SaveRecentlyClosedExpandedPref(bool expanded);
@@ -1122,7 +1194,7 @@
        public content::WebContentsObserver {
   public:
    TabSearchPageHandler(
-@@ -92,8 +95,14 @@
+@@ -92,9 +95,15 @@
    void OpenRecentlyClosedEntry(int32_t session_id) override;
    void ReplaceActiveSplitTab(int32_t replacement_tab_id) override;
    void SaveRecentlyClosedExpandedPref(bool expanded) override;
@@ -1131,12 +1203,13 @@
 +  void SaveArchivedSectionExpandedPref(bool expanded) override;
    void StartTabGroupTutorial() override;
    void MaybeShowUI() override;
-+
+ 
 +  // ArchivedTabsService::Observer:
 +  void OnArchivedTabsChanged() override;
- 
++
    // TabStripApiBatchedObserver:
    void OnTabEvents(
+       const std::vector<tabs_api::mojom::TabsEventPtr>& events) override;
 @@ -223,6 +232,9 @@
    base::CallbackListSubscription browser_window_changed_subscription_;
  
@@ -1321,19 +1394,19 @@
      this.type = type;
 --- a/chrome/browser/resources/tab_search/tab_search_api_proxy.ts
 +++ b/chrome/browser/resources/tab_search/tab_search_api_proxy.ts
-@@ -40,6 +40,12 @@
-   replaceActiveSplitTab(replacementTabId: number): void;
+@@ -41,6 +41,12 @@
  
    saveRecentlyClosedExpandedPref(expanded: boolean): void;
-+
+ 
 +  restoreArchivedTab(tabId: number): void;
 +
 +  removeArchivedTab(tabId: number): void;
 +
 +  saveArchivedSectionExpandedPref(expanded: boolean): void;
- 
++
    maybeShowUi(): void;
  
+   redirectToNtp(): void;
 @@ -103,6 +109,18 @@
      this.handler.saveRecentlyClosedExpandedPref(expanded);
    }
@@ -1495,14 +1568,13 @@
      }
      titleItem.expanded = expanded;
 -    this.apiProxy_.saveRecentlyClosedExpandedPref(expanded);
--
--    this.$.tabsList.toggleAttribute('expanded-list', expanded);
 +    if (titleItem === this.archivedTabsTitleItem_) {
 +      this.apiProxy_.saveArchivedSectionExpandedPref(expanded);
 +    } else {
 +      this.apiProxy_.saveRecentlyClosedExpandedPref(expanded);
 +    }
-+
+ 
+-    this.$.tabsList.toggleAttribute('expanded-list', expanded);
 +    this.$.tabsList.toggleAttribute(
 +        'expanded-list',
 +        this.recentlyClosedTitleItem_.expanded ||
@@ -1510,7 +1582,18 @@
  
      e.stopPropagation();
      await this.updateFilteredTabs_();
-@@ -879,12 +915,12 @@
+@@ -864,7 +900,9 @@
+         const itemData = (this.$.tabsList.selectedItem as TabSearchItemElement |
+                           TabSearchGroupItemElement)
+                              .data;
+-        this.tabItemAction_(itemData, this.getSelectedTabIndex());
++        if (itemData) {
++          this.tabItemAction_(itemData, this.getSelectedTabIndex());
++        }
+       }
+       e.stopPropagation();
+     }
+@@ -879,12 +917,12 @@
    }
  
    private tabData_(
@@ -1526,7 +1609,7 @@
        tabData.tabGroup = tabGroupsMap.get(tokenToString(tab.groupId));
      }
      if (type === TabItemType.OPEN_TAB) {
-@@ -893,7 +929,8 @@
+@@ -893,7 +931,8 @@
  
      tabData.a11yTypeText = loadTimeData.getString(
          type === TabItemType.OPEN_TAB ? 'a11yOpenTab' :
@@ -1536,7 +1619,7 @@
  
      return tabData;
    }
-@@ -1039,7 +1076,8 @@
+@@ -1039,7 +1078,8 @@
                    return true;
                  }
  
@@ -1546,22 +1629,11 @@
                  return (
                      !recentlyClosedTab.groupId ||
                      !recentlyClosedTabGroupIds.some(
-@@ -1049,32 +1087,28 @@
+@@ -1049,32 +1089,28 @@
                .slice(0, this.recentlyClosedDefaultItemDisplayCount_);
      }
  
-+    const filteredArchivedTabs = await search<TabData|TabGroupData|SplitViewData>(
-+        this.searchText_, this.archivedTabs_, this.searchOptions_);
-+
-+    const sections:
-+        Array<[TitleItem, Array<TabData|TabGroupData|SplitViewData>]> = [
-+      [this.mediaTabsTitleItem_, filteredMediaTabs],
-+      [this.openTabsTitleItem_, filteredOpenTabs],
-+      [this.recentlyClosedTitleItem_, filteredRecentlyClosedItems],
-+      [this.archivedTabsTitleItem_, filteredArchivedTabs],
-+    ];
-+
-     this.filteredOpenHeaderIndices_ = [];
+-    this.filteredOpenHeaderIndices_ = [];
 -    let numItems = 0;
 -    [filteredMediaTabs, filteredOpenTabs, filteredRecentlyClosedItems].forEach(
 -        list => {
@@ -1570,7 +1642,9 @@
 -            numItems += list.length + 1;
 -          }
 -        });
--
++    const filteredArchivedTabs = await search<TabData|TabGroupData|SplitViewData>(
++        this.searchText_, this.archivedTabs_, this.searchOptions_);
+ 
 -    this.filteredItems_ =
 -        ([
 -          [this.mediaTabsTitleItem_, filteredMediaTabs],
@@ -1587,6 +1661,15 @@
 -              }
 -              return acc;
 -            }, [] as Array<TitleItem|TabData|TabGroupData|SplitViewData>);
++    const sections:
++        Array<[TitleItem, Array<TabData|TabGroupData|SplitViewData>]> = [
++      [this.mediaTabsTitleItem_, filteredMediaTabs],
++      [this.openTabsTitleItem_, filteredOpenTabs],
++      [this.recentlyClosedTitleItem_, filteredRecentlyClosedItems],
++      [this.archivedTabsTitleItem_, filteredArchivedTabs],
++    ];
++
++    this.filteredOpenHeaderIndices_ = [];
 +    this.filteredItems_ = sections.reduce((acc, [sectionTitle, sectionItems]) => {
 +      if (sectionItems.length !== 0) {
 +        this.filteredOpenHeaderIndices_.push(acc.length);
@@ -1600,7 +1683,40 @@
      this.searchResultText_ = this.getA11ySearchResultText_();
  
      // If there was no previously selected index, set the selected index to be
-@@ -1105,7 +1139,9 @@
+@@ -1091,8 +1127,30 @@
+     if (selectedIndex === NO_SELECTION) {
+       selectedIndex = this.initiallySelectedIndex_;
+     }
+-    tabsList.setSelected(
+-        Math.min(Math.max(selectedIndex, 0), this.lastSelectableIndex_()));
++    const lastSelectable = this.lastSelectableIndex_();
++    if (lastSelectable < 0) {
++      selectedIndex = NO_SELECTION;
++    } else {
++      selectedIndex = Math.min(Math.max(selectedIndex, 0), lastSelectable);
++      if (this.isTitleItem_(this.filteredItems_[selectedIndex]!)) {
++        let nextIndex = selectedIndex + 1;
++        while (nextIndex <= lastSelectable &&
++               this.isTitleItem_(this.filteredItems_[nextIndex]!)) {
++          nextIndex++;
++        }
++        if (nextIndex <= lastSelectable) {
++          selectedIndex = nextIndex;
++        } else {
++          let prevIndex = selectedIndex - 1;
++          while (prevIndex >= 0 &&
++                 this.isTitleItem_(this.filteredItems_[prevIndex]!)) {
++            prevIndex--;
++          }
++          selectedIndex = prevIndex >= 0 ? prevIndex : NO_SELECTION;
++        }
++      }
++    }
++    tabsList.setSelected(selectedIndex);
+ 
+     chrome.metricsPrivate.recordTime(
+         'Tabs.TabSearch.WebUI.SearchUpdateDuration',
+@@ -1105,7 +1163,9 @@
            {item: (TabSearchItemElement | TabSearchGroupItemElement | null)}>) {
      const itemData = e.detail.item ? e.detail.item.data : null;
      this.activeSelectionId_ = (itemData && itemData instanceof TabData) ?
@@ -1691,7 +1807,7 @@
  constexpr size_t kMaxTabsWithoutQuery = 6;
  constexpr size_t kMaxCommandEntries = 10;
  constexpr size_t kMaxCommandsWithQuery = 2;
-@@ -958,6 +961,46 @@
+@@ -958,6 +961,52 @@
      tabs.resize(kMaxTabsWithQuery);
    }
  
@@ -1729,8 +1845,14 @@
 +                    default_entry->match->destination_url, input_,
 +                    template_url_service, std::u16string(),
 +                    /*keep_search_intent_params=*/true);
-+      if (std::ranges::contains(archived_urls, stripped)) {
-+        default_entry.reset();
++      if (auto it = std::ranges::find(archived_urls, stripped);
++          it != archived_urls.end()) {
++        const size_t idx = static_cast<size_t>(it - archived_urls.begin());
++        Entry promoted = std::move(archived_entries[idx]);
++        promoted.match = std::move(default_entry->match);
++        promoted.is_default_match = true;
++        archived_entries.erase(archived_entries.begin() + idx);
++        default_entry = std::move(promoted);
 +      }
 +    }
 +  }
@@ -1738,17 +1860,17 @@
    // Tabs whose title or host matches every term are listed before a default
    // search, so typing part of a tab's name and pressing Enter switches to it.
    // A default URL match stays first, as in the address bar.
-@@ -980,6 +1023,9 @@
-   }
+@@ -981,6 +1030,9 @@
    if (default_entry) {
      entries_.push_back(std::move(*default_entry));
-+  }
+   }
 +  for (Entry& entry : archived_entries) {
 +    entries_.push_back(std::move(entry));
-   }
++  }
    for (Entry& entry : match_entries) {
      entries_.push_back(std::move(entry));
-@@ -1194,6 +1240,19 @@
+   }
+@@ -1194,6 +1246,19 @@
      Dismiss();
      return;
    }
@@ -1768,7 +1890,7 @@
    if (entry.command) {
      // Run once the overlay has closed, so commands that move focus, such as
      // find in page, keep it.
-@@ -1336,6 +1395,88 @@
+@@ -1336,6 +1401,88 @@
    return tabs;
  }
  
@@ -1857,7 +1979,7 @@
  CommandBarView::Entry CommandBarView::CreateTabEntry(
      tabs::TabInterface* tab) const {
    Entry entry;
-@@ -1561,6 +1702,10 @@
+@@ -1561,6 +1708,10 @@
    if (entry.tab.Get()) {
      return base::StrCat({"tab:", base::NumberToString(entry.tab.raw_value())});
    }
@@ -1988,11 +2110,10 @@
        {"glassEffectClassic", IDS_SETTINGS_TAB_STYLING_CLASSIC},
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -343,6 +343,30 @@
-     </message>
+@@ -345,6 +345,30 @@
      <message name="IDS_SETTINGS_KEEP_PINS_DESCRIPTION" desc="Description for the toggle which makes all windows and sessions keep the same pinned tabs.">
        Pinned tabs show up in every window and stay pinned when closed. When disabled, each window keeps its own pinned tabs.
-+    </message>
+     </message>
 +    <message name="IDS_SETTINGS_AUTO_ARCHIVE_TABS" desc="Label for the dropdown which configures automatic archival of inactive tabs.">
 +      Automatically archive inactive tabs
 +    </message>
@@ -2016,12 +2137,13 @@
 +    </message>
 +    <message name="IDS_SETTINGS_AUTO_ARCHIVE_TABS_30_DAYS" desc="Option to archive inactive tabs after 30 days.">
 +      After 30 days
-     </message>
++    </message>
      <message name="IDS_SETTINGS_SHIFT_RIGHT_CLICK_CONTEXT_MENU" desc="Label for the checkbox which makes Shift+right click show the browser context menu even when a page blocks it.">
        Force context menu with Shift+Right Click
+     </message>
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -331,6 +331,7 @@
+@@ -340,6 +340,7 @@
        <message name="IDS_HELIUM_CREATE_PREVIEW_WORKSPACE" desc="Create a pinned tab group containing desktop and mobile copies of this page.">Create desktop/mobile workspace</message>
        <message name="IDS_HELIUM_PREVIEW_WORKSPACE_TITLE" desc="Default name for a desktop and mobile preview tab group.">Desktop + mobile</message>
        <message name="IDS_HELIUM_COMMAND_BAR_SWITCH_TO_TAB" desc="Action shown on a search overlay result that switches to a tab that is already open.">Switch to tab</message>
@@ -2029,7 +2151,7 @@
        <message name="IDS_HELIUM_COMMAND_BAR_OPEN_IN_NEW_TAB" desc="Action shown on a search overlay result that opens a page in a new tab.">Open in new tab</message>
        <message name="IDS_HELIUM_COMMAND_BAR_OPEN" desc="Action shown on a search overlay result that opens a page in the current tab.">Open</message>
        <message name="IDS_HELIUM_COMMAND_BAR_SEARCH_IN_NEW_TAB" desc="Action shown on a search overlay result that searches in a new tab.">Search in new tab</message>
-@@ -342,6 +343,7 @@
+@@ -351,6 +352,7 @@
        <message name="IDS_HELIUM_COMMAND_BAR_QR_CODE_HINT" desc="Shown next to a QR code for the current page in the search overlay.">Scan to open this page on your phone</message>
        <message name="IDS_HELIUM_COMMAND_BAR_RUN" desc="Action shown on a search overlay result that runs a browser command.">Run</message>
        <message name="IDS_HELIUM_COMMAND_BAR_CMD_REOPEN_TAB" desc="Search overlay command that reopens the most recently closed tab.">Reopen closed tab</message>
@@ -2037,7 +2159,7 @@
        <message name="IDS_HELIUM_COMMAND_BAR_CMD_DUPLICATE_TAB" desc="Search overlay command that duplicates the current tab.">Duplicate tab</message>
        <message name="IDS_HELIUM_COMMAND_BAR_CMD_PIN_TAB" desc="Search overlay command that pins the current tab.">Pin tab</message>
        <message name="IDS_HELIUM_COMMAND_BAR_CMD_UNPIN_TAB" desc="Search overlay command that unpins the current tab.">Unpin tab</message>
-@@ -12857,6 +12859,27 @@
+@@ -13218,6 +13220,27 @@
        <message name="IDS_TAB_SEARCH_COLLAPSE_RECENTLY_CLOSED" desc="The tooltip for the RECENTLY CLOSED button when it's expanded">
          Collapse recently closed
        </message>

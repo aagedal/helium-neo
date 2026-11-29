@@ -170,7 +170,7 @@
      unclaimed_migrated_pins_ = pins_.migrated_ids();
  
      // Lists migrated by PinList::FromPref() are saved right away.
-@@ -234,6 +241,398 @@
+@@ -234,6 +241,421 @@
    }
  }
  
@@ -223,7 +223,8 @@
 +  const std::string target_container =
 +      helium_spaces::GetSpaceContainerId(profile_, space_id);
 +
-+  std::vector<std::pair<BrowserWindowInterface*, tabs::TabHandle>> to_rebind;
++  std::vector<std::pair<base::WeakPtr<BrowserWindowInterface>, tabs::TabHandle>>
++      to_rebind;
 +  for (const std::string& target_id : target_ids) {
 +    const bool should_rebind =
 +        pins_per_space && std::ranges::contains(rebind_ids, target_id);
@@ -233,14 +234,19 @@
 +        tab_ctrl->SetSpaceId(space_id);
 +      }
 +      if (should_rebind) {
-+        to_rebind.emplace_back(copy->tab().GetBrowserWindowInterface(),
-+                               copy->tab().GetHandle());
++        to_rebind.emplace_back(
++            copy->tab().GetBrowserWindowInterface()->GetWeakPtr(),
++            copy->tab().GetHandle());
 +      }
 +    }
 +  }
-+  for (const auto& [browser, handle] : to_rebind) {
++  for (const auto& [weak_browser, handle] : to_rebind) {
++    if (!weak_browser || weak_browser->IsDeleteScheduled()) {
++      continue;
++    }
 +    if (tabs::TabInterface* tab = handle.Get()) {
-+      helium_spaces::RebindTabToContainer(browser, tab, target_container);
++      helium_spaces::RebindTabToContainer(weak_browser.get(), tab,
++                                          target_container);
 +    }
 +  }
 +  for (BrowserWindowInterface* browser : GetSyncedBrowsers()) {
@@ -259,7 +265,7 @@
 +    return;
 +  }
 +  const std::string split = it->split;
-+  std::vector<std::pair<std::string, std::string>> rebind_targets;
++  std::vector<std::string> affected_ids;
 +  bool changed = false;
 +  for (Pin& pin : pins_) {
 +    if (pin.id == id || (!split.empty() && pin.split == split)) {
@@ -267,13 +273,11 @@
 +        pin.all_spaces = all_spaces;
 +        changed = true;
 +      }
-+      if (!all_spaces) {
-+        if (!pin.container_id.empty()) {
-+          pin.container_id.clear();
-+          changed = true;
-+        }
-+        rebind_targets.emplace_back(pin.id, pin.space_id);
++      if (!all_spaces && !pin.container_id.empty()) {
++        pin.container_id.clear();
++        changed = true;
 +      }
++      affected_ids.push_back(pin.id);
 +    }
 +  }
 +  if (!changed) {
@@ -282,26 +286,21 @@
 +  pins_.StablePartitionGlobalFirst();
 +  SavePins();
 +
-+  if (!all_spaces) {
-+    const auto* spaces_service =
-+        helium_spaces::HeliumSpacesServiceFactory::GetForProfile(profile_);
-+    const std::string default_space =
-+        spaces_service ? spaces_service->GetDefaultSpaceId() : std::string();
-+    for (const auto& [pin_id, pin_space] : rebind_targets) {
-+      const std::string& effective_space =
-+          pin_space.empty() ? default_space : pin_space;
-+      const std::string target_container =
-+          helium_spaces::GetSpaceContainerId(profile_, effective_space);
-+      std::vector<std::pair<BrowserWindowInterface*, tabs::TabHandle>> copies;
-+      for (HeliumPinsTabController* copy : GetPinCopies(pin_id)) {
-+        copies.emplace_back(copy->tab().GetBrowserWindowInterface(),
-+                            copy->tab().GetHandle());
-+      }
-+      for (const auto& [browser, handle] : copies) {
-+        if (tabs::TabInterface* tab = handle.Get()) {
-+          helium_spaces::RebindTabToContainer(browser, tab, target_container);
-+        }
-+      }
++  std::vector<std::pair<base::WeakPtr<BrowserWindowInterface>, tabs::TabHandle>>
++      copies;
++  for (const std::string& pin_id : affected_ids) {
++    for (HeliumPinsTabController* copy : GetPinCopies(pin_id)) {
++      copies.emplace_back(copy->tab().GetBrowserWindowInterface()->GetWeakPtr(),
++                          copy->tab().GetHandle());
++    }
++  }
++  for (const auto& [weak_browser, handle] : copies) {
++    if (!weak_browser || weak_browser->IsDeleteScheduled()) {
++      continue;
++    }
++    if (tabs::TabInterface* tab = handle.Get()) {
++      helium_spaces::RebindTabToContainer(
++          weak_browser.get(), tab, helium_spaces::GetTabContainerId(tab));
 +    }
 +  }
 +
@@ -345,16 +344,22 @@
 +  }
 +  SavePins();
 +
-+  std::vector<std::pair<BrowserWindowInterface*, tabs::TabHandle>> to_rebind;
++  std::vector<std::pair<base::WeakPtr<BrowserWindowInterface>, tabs::TabHandle>>
++      to_rebind;
 +  for (const std::string& target_id : target_ids) {
 +    for (HeliumPinsTabController* copy : GetPinCopies(target_id)) {
-+      to_rebind.emplace_back(copy->tab().GetBrowserWindowInterface(),
-+                             copy->tab().GetHandle());
++      to_rebind.emplace_back(
++          copy->tab().GetBrowserWindowInterface()->GetWeakPtr(),
++          copy->tab().GetHandle());
 +    }
 +  }
-+  for (const auto& [browser, handle] : to_rebind) {
++  for (const auto& [weak_browser, handle] : to_rebind) {
++    if (!weak_browser || weak_browser->IsDeleteScheduled()) {
++      continue;
++    }
 +    if (tabs::TabInterface* tab = handle.Get()) {
-+      helium_spaces::RebindTabToContainer(browser, tab, container_id);
++      helium_spaces::RebindTabToContainer(weak_browser.get(), tab,
++                                          container_id);
 +    }
 +  }
 +  for (BrowserWindowInterface* browser : GetSyncedBrowsers()) {
@@ -394,6 +399,9 @@
 +  }
 +  const auto* spaces_service =
 +      helium_spaces::HeliumSpacesServiceFactory::GetForProfile(profile_);
++  if (spaces_service && !spaces_service->PinsArePerSpace()) {
++    return pins_.size() > 0;
++  }
 +  const std::string default_space =
 +      spaces_service ? spaces_service->GetDefaultSpaceId() : std::string();
 +  for (const Pin& pin : pins_) {
@@ -511,6 +519,15 @@
 +      base::AutoReset<bool> applying_changes(&applying_changes_, true);
 +      for (tabs::TabHandle handle : copies_to_close) {
 +        if (tabs::TabInterface* tab = handle.Get()) {
++          // Reassign the tab's Space before unpinning/closing so a delayed or
++          // canceled beforeunload handler neither triggers a duplicate close in
++          // DeleteSpace() nor leaves the tab assigned to the deleted Space ID.
++          if (!fallback_space_id.empty()) {
++            if (auto* space_ctrl =
++                    helium_spaces::HeliumSpacesTabController::From(tab)) {
++              space_ctrl->SetSpaceId(fallback_space_id);
++            }
++          }
 +          if (HeliumPinsTabController* copy =
 +                  HeliumPinsTabController::From(tab)) {
 +            UnpinAndCloseCopy(copy);
@@ -545,16 +562,22 @@
 +  }
 +  SavePins();
 +
-+  std::vector<std::pair<BrowserWindowInterface*, tabs::TabHandle>> to_rebind;
++  std::vector<std::pair<base::WeakPtr<BrowserWindowInterface>, tabs::TabHandle>>
++      to_rebind;
 +  for (const std::string& pin_id : affected_ids) {
 +    for (HeliumPinsTabController* copy : GetPinCopies(pin_id)) {
-+      to_rebind.emplace_back(copy->tab().GetBrowserWindowInterface(),
-+                             copy->tab().GetHandle());
++      to_rebind.emplace_back(
++          copy->tab().GetBrowserWindowInterface()->GetWeakPtr(),
++          copy->tab().GetHandle());
 +    }
 +  }
-+  for (const auto& [browser, handle] : to_rebind) {
++  for (const auto& [weak_browser, handle] : to_rebind) {
++    if (!weak_browser || weak_browser->IsDeleteScheduled()) {
++      continue;
++    }
 +    if (tabs::TabInterface* tab = handle.Get()) {
-+      helium_spaces::RebindTabToContainer(browser, tab, std::string());
++      helium_spaces::RebindTabToContainer(weak_browser.get(), tab,
++                                          std::string());
 +    }
 +  }
 +  for (BrowserWindowInterface* browser : GetSyncedBrowsers()) {
@@ -569,7 +592,7 @@
  void HeliumPinsService::Shutdown() {
    // The profile's remaining windows are destroyed after this, which must not
    // change the pin list.
-@@ -434,10 +833,70 @@
+@@ -434,10 +856,76 @@
  
    // Windows that pins were just added to, e.g. restored windows or a split
    // from Recently Closed, can show outdated splits until they're reconciled,
@@ -614,6 +637,12 @@
 +        }
 +      }
 +      if (has_anchor && has_unidentified) {
++        const auto* spaces_service =
++            helium_spaces::HeliumSpacesServiceFactory::GetForProfile(profile_);
++        const std::string effective_anchor_space =
++            anchor_space_id.empty() && spaces_service
++                ? spaces_service->GetDefaultSpaceId()
++                : anchor_space_id;
 +        for (tabs::TabInterface* member : members) {
 +          HeliumPinsTabController* ctrl = HeliumPinsTabController::From(member);
 +          if (ctrl && ctrl->pin_id().empty()) {
@@ -623,10 +652,10 @@
 +              new_it->container_id = anchor_container_id;
 +              new_it->all_spaces = anchor_all_spaces;
 +            }
-+            if (!anchor_space_id.empty()) {
++            if (!effective_anchor_space.empty()) {
 +              if (auto* space_ctrl =
 +                      helium_spaces::HeliumSpacesTabController::From(member)) {
-+                space_ctrl->SetSpaceId(anchor_space_id);
++                space_ctrl->SetSpaceId(effective_anchor_space);
 +              }
 +            }
 +            helium_spaces::ScheduleRebindTabToContainer(
@@ -642,7 +671,7 @@
    }
  
    // Splits dragged between windows are handled once the drag is done.
-@@ -470,9 +929,16 @@
+@@ -470,9 +958,16 @@
        break;
    }
  
@@ -660,7 +689,7 @@
    }
  }
  
-@@ -517,6 +983,7 @@
+@@ -518,6 +1013,7 @@
  
      if (pins_.Find(id) == pins_.end()) {
        Pin pin{.id = id, .url = controller->pinned_url()};
@@ -668,14 +697,56 @@
        tabs::PaneSettings::PopulateExtraData(controller->tab().GetContents(),
                                              &pin.pane_settings);
        pins_.insert(pins_.end(), std::move(pin));
-@@ -542,5 +1009,6 @@
+@@ -526,15 +1022,37 @@
+   }
+ 
+   // Tabs pinned meanwhile need ids before their splits are taken in.
++  const auto* spaces_service =
++      helium_spaces::HeliumSpacesServiceFactory::GetForProfile(profile_);
++  const std::string default_space =
++      spaces_service ? spaces_service->GetDefaultSpaceId() : std::string();
++  const bool pins_per_space =
++      !spaces_service || spaces_service->PinsArePerSpace();
+   for (HeliumPinsTabController* controller : controllers) {
+     if (!controller->pin_id().empty()) {
+       continue;
+     }
+ 
+     const GURL url = GetPinnableUrl(controller->tab().GetContents());
+-    const auto match = std::ranges::find_if(pins_, [&](const Pin& pin) {
+-      return pin.url == url && !present.contains(pin.id);
+-    });
++    const std::string tab_space =
++        helium_spaces::GetTabSpaceId(&controller->tab());
++    auto matches_url_in_space = [&](const Pin& pin) {
++      if (pin.url != url || present.contains(pin.id)) {
++        return false;
++      }
++      if (!pins_per_space || pin.all_spaces || tab_space.empty()) {
++        return true;
++      }
++      const std::string& effective_space =
++          pin.space_id.empty() ? default_space : pin.space_id;
++      return effective_space == tab_space;
++    };
++    auto match = std::ranges::find_if(pins_, matches_url_in_space);
++    if (match == pins_.end()) {
++      match = std::ranges::find_if(pins_, [&](const Pin& pin) {
++        return pin.url == url && !present.contains(pin.id);
++      });
++    }
+     if (match != pins_.end()) {
+       controller->SetPin(match->id, match->url);
+     } else {
+@@ -544,6 +1062,7 @@
    }
  
    UpdateSplits(browser);
 +  pins_.StablePartitionGlobalFirst();
  }
  
-@@ -610,7 +1078,11 @@
+ void HeliumPinsService::UpdatePinnedTabService() {
+@@ -610,7 +1129,11 @@
  
    // Splits are pinned as a whole.
    UpdateSplits(browser);
@@ -687,7 +758,7 @@
    ScheduleReconcileOthers(browser);
  }
  
-@@ -776,10 +1248,15 @@
+@@ -776,10 +1299,15 @@
  }
  
  void HeliumPinsService::ReorderPins(BrowserWindowInterface* browser) {
@@ -704,7 +775,7 @@
      const auto it = pins_.Find(controller->pin_id());
  
      // A pin can have two tabs in a window for a moment, e.g. while it's
-@@ -801,19 +1278,28 @@
+@@ -801,19 +1329,28 @@
      }
    }
  
@@ -734,7 +805,7 @@
  
      const auto it = pins_.Find(controller->pin_id());
      if (it != pins_.end()) {
-@@ -831,8 +1317,18 @@
+@@ -831,8 +1368,18 @@
    Pin pin{CreatePinId(), GetNewPinUrl(tab->GetContents())};
    tabs::PaneSettings::PopulateExtraData(tab->GetContents(),
                                          &pin.pane_settings);
@@ -753,7 +824,48 @@
  
    // A tab without a committed page may still be redirecting, so its pin
    // takes the first page it commits.
-@@ -967,6 +1463,23 @@
+@@ -943,12 +1490,39 @@
+   }
+ 
+   // Pins without an id, e.g. from startup or extensions, are matched by URL.
++  // Prefer pins visible in the tab's / window's active Space so duplicate URLs
++  // pinned across different Spaces do not hijack each other on startup.
++  const auto* spaces_service =
++      helium_spaces::HeliumSpacesServiceFactory::GetForProfile(profile_);
++  const std::string default_space =
++      spaces_service ? spaces_service->GetDefaultSpaceId() : std::string();
++  const bool pins_per_space =
++      !spaces_service || spaces_service->PinsArePerSpace();
++  const std::string active_space = helium_spaces::GetActiveSpaceId(browser);
+   for (HeliumPinsTabController* controller : unidentified) {
+     content::WebContents* const contents = controller->tab().GetContents();
+     const GURL url = GetPinnableUrl(contents);
++    std::string preferred_space =
++        helium_spaces::GetTabSpaceId(&controller->tab());
++    if (preferred_space.empty()) {
++      preferred_space = active_space;
++    }
+     auto match = std::ranges::find_if(pins_, [&](const Pin& pin) {
+-      return pin.url == url && !present.contains(pin.id);
++      if (pin.url != url || present.contains(pin.id)) {
++        return false;
++      }
++      if (!pins_per_space || pin.all_spaces || preferred_space.empty()) {
++        return true;
++      }
++      const std::string& effective_space =
++          pin.space_id.empty() ? default_space : pin.space_id;
++      return effective_space == preferred_space;
+     });
++    if (match == pins_.end()) {
++      match = std::ranges::find_if(pins_, [&](const Pin& pin) {
++        return pin.url == url && !present.contains(pin.id);
++      });
++    }
+ 
+     // Pin lists saved before pins had ids kept the page URL of source views,
+     // which sessions restore as view-source: URLs, so a migrated pin that no
+@@ -967,6 +1541,23 @@
      if (match != pins_.end()) {
        unclaimed_migrated_pins_.erase(match->id);
        controller->SetPin(match->id, match->url);
@@ -777,7 +889,7 @@
        present[match->id] = controller;
  
        // Pins opened at startup only have their URL.
-@@ -1060,6 +1573,12 @@
+@@ -1060,6 +1651,12 @@
    ReconcileSplits(browser);
    ReconcilePaneSettings(browser);
  
@@ -790,7 +902,7 @@
    if (pins_changed) {
      SavePins();
      ScheduleReconcileOthers(browser);
-@@ -1105,8 +1624,51 @@
+@@ -1105,8 +1702,59 @@
  bool HeliumPinsService::UpdateSplits(BrowserWindowInterface* browser) {
    TabStripModel* const model = browser->GetTabStripModel();
  
@@ -806,6 +918,10 @@
 +  };
 +  std::map<split_tabs::SplitTabId, SplitSpaceState> split_space_state;
 +  tabs::TabInterface* const active_tab = model->GetActiveTab();
++  const auto* spaces_service =
++      helium_spaces::HeliumSpacesServiceFactory::GetForProfile(profile_);
++  const bool pins_per_space =
++      !spaces_service || spaces_service->PinsArePerSpace();
 +
 +  for (HeliumPinsTabController* controller : GetPinnedTabControllers(browser)) {
 +    const auto it = pins_.Find(controller->pin_id());
@@ -815,11 +931,12 @@
 +    if (const std::optional<split_tabs::SplitTabId> split_id =
 +            controller->tab().GetSplit()) {
 +      split_pin_ids[*split_id].push_back(it->id);
++      const bool uses_pin_container = it->all_spaces || !pins_per_space;
 +      auto state_it = split_space_state.find(*split_id);
 +      if (state_it == split_space_state.end()) {
 +        split_space_state[*split_id] = {
 +            it->space_id, it->all_spaces,
-+            it->all_spaces ? it->container_id : std::string()};
++            uses_pin_container ? it->container_id : std::string()};
 +      } else {
 +        // Adding or splitting a tab with a Global Pin promotes the whole split
 +        // to be globally pinned; otherwise prefer an existing split/active
@@ -835,6 +952,9 @@
 +                     !it->container_id.empty()) {
 +            state_it->second.container_id = it->container_id;
 +          }
++        } else if (!pins_per_space && state_it->second.container_id.empty() &&
++                   !it->container_id.empty()) {
++          state_it->second.container_id = it->container_id;
 +        }
 +      }
 +    }
@@ -843,7 +963,7 @@
    bool changed = false;
    for (HeliumPinsTabController* controller : GetPinnedTabControllers(browser)) {
      const auto it = pins_.Find(controller->pin_id());
-@@ -1120,6 +1682,37 @@
+@@ -1120,6 +1768,38 @@
              controller->tab().GetSplit()) {
        split = first_pins.try_emplace(*split_id, it->id).first->second;
        visual_data = *model->GetSplitData(*split_id)->visual_data();
@@ -866,7 +986,8 @@
 +        changed = true;
 +        space_or_container_changed = true;
 +      }
-+      if (it->all_spaces && it->container_id != target.container_id) {
++      if ((it->all_spaces || !pins_per_space) &&
++          it->container_id != target.container_id) {
 +        it->container_id = target.container_id;
 +        changed = true;
 +        space_or_container_changed = true;
@@ -881,7 +1002,7 @@
      }
  
      if (it->split != split || it->split_visual_data != visual_data) {
-@@ -1129,6 +1722,27 @@
+@@ -1129,6 +1809,27 @@
      }
    }
  
@@ -909,7 +1030,8 @@
    return changed;
  }
  
-@@ -1295,9 +1909,34 @@
+@@ -1294,10 +1995,35 @@
+     }
    }
  
 +  std::string container_id;
@@ -974,7 +1096,7 @@
        return true;
      }
    }
-@@ -352,13 +356,23 @@
+@@ -352,13 +356,24 @@
  
    closing.insert(pins.begin(), pins.end());
  
@@ -989,7 +1111,8 @@
    for (int index = first_unpinned; index < model->count(); ++index) {
 -    closes_last_unpinned &= closing.contains(model->GetTabAtIndex(index));
 +    tabs::TabInterface* const tab = model->GetTabAtIndex(index);
-+    if (!helium_spaces::IsTabInActiveSpace(model, tab)) {
++    if (!helium_spaces::IsTabInActiveSpace(model, tab) ||
++        model->IsTabCollapsed(index)) {
 +      continue;
 +    }
 +    has_active_space_unpinned = true;
@@ -1002,7 +1125,7 @@
  
    // Otherwise, Chromium picks the next tab by itself, which skips hibernated
    // pins.
-@@ -374,8 +388,9 @@
+@@ -374,8 +389,9 @@
    // close, HibernateTab() does that once their beforeunload handlers allowed
    // it, so that staying on a pin doesn't leave a New Tab behind.
    if (!tab_handles.empty() &&
@@ -1029,37 +1152,63 @@
  #include "chrome/browser/ui/tabs/shared_tab_group_version_upgrade_modal.h"
  #include "chrome/browser/ui/tabs/tab_enums.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
-@@ -790,10 +795,32 @@
-     // Potentially add the New Tab Page.
-     // Note that URLs from preferences are explicitly meant to override showing
-     // the NTP. Opening the first pinned tab replaces it when tabs are pinned.
-+    bool has_visible_startup_pin = !pinned_tabs.empty();
-+    if (has_visible_startup_pin &&
-+        helium_pins::ArePersistentPinsEnabled(profile_)) {
-+      auto* spaces_service =
-+          helium_spaces::HeliumSpacesServiceFactory::GetForProfile(profile_);
-+      auto* pins_service = PinnedTabServiceFactory::GetForProfile(profile_);
-+      if (spaces_service && pins_service && spaces_service->PinsArePerSpace() &&
-+          spaces_service->spaces().size() > 1) {
-+        const std::string& default_space = spaces_service->GetDefaultSpaceId();
-+        // Only open pins visible in the default Space during startup; other
-+        // Spaces' pins are inserted hibernated by HeliumPinsService::Reconcile()
-+        // with their proper Space and Session Container.
-+        StartupTabs visible_pins;
-+        for (size_t i = 0; i < pinned_tabs.size(); ++i) {
-+          if (pins_service->IsPinVisibleInSpaceAt(i, default_space)) {
-+            visible_pins.push_back(std::move(pinned_tabs[i]));
-+          }
-+        }
-+        pinned_tabs = std::move(visible_pins);
-+        has_visible_startup_pin = !pinned_tabs.empty();
+@@ -709,6 +714,30 @@
+     whats_new::LogStartupType(whats_new::StartupType::kIneligible);
+   }
+ 
++  auto filter_startup_pins = [this](StartupTabs pinned_tabs) -> StartupTabs {
++    if (pinned_tabs.empty() || !helium_pins::ArePersistentPinsEnabled(profile_)) {
++      return pinned_tabs;
++    }
++    auto* spaces_service =
++        helium_spaces::HeliumSpacesServiceFactory::GetForProfile(profile_);
++    auto* pins_service = PinnedTabServiceFactory::GetForProfile(profile_);
++    if (!spaces_service || !pins_service || !spaces_service->PinsArePerSpace() ||
++        spaces_service->spaces().size() <= 1) {
++      return pinned_tabs;
++    }
++    const std::string& default_space = spaces_service->GetDefaultSpaceId();
++    // Only open pins visible in the default Space during startup; other
++    // Spaces' pins are inserted hibernated by HeliumPinsService::Reconcile()
++    // with their proper Space and Session Container.
++    StartupTabs visible_pins;
++    for (size_t i = 0; i < pinned_tabs.size(); ++i) {
++      if (pins_service->IsPinVisibleInSpaceAt(i, default_space)) {
++        visible_pins.push_back(std::move(pinned_tabs[i]));
 +      }
 +    }
-     const bool open_first_pinned =
-         StartupBrowserCreator::GetSessionStartupPref(*command_line_, profile_)
-                 .type == SessionStartupPref::PINNED &&
--        !pinned_tabs.empty();
-+        has_visible_startup_pin;
-     if (prefs_tabs_originally_empty && !open_first_pinned) {
-       AppendTabs(provider.GetNewTabPageTabs(*command_line_, profile_), &tabs);
++    return visible_pins;
++  };
++
+   // Only the New Tab Page or command line URLs may be shown in incognito mode.
+   // A similar policy exists for crash recovery launches, to prevent getting the
+   // user stuck in a crash loop.
+@@ -721,7 +750,12 @@
+     // doesn't crash it again on launch. Restoring the crashed session replaces
+     // them with its own.
+     if (!is_incognito_or_guest && !HasTabbedBrowserForProfile(profile_)) {
+-      AppendTabs(PinnedTabCodec::ReadPinnedTabs(profile_), &tabs);
++      // Instantiate HeliumPinsService first so prefs reflect global-first order.
++      if (helium_pins::ArePersistentPinsEnabled(profile_)) {
++        PinnedTabServiceFactory::GetForProfile(profile_);
++      }
++      AppendTabs(filter_startup_pins(PinnedTabCodec::ReadPinnedTabs(profile_)),
++                 &tabs);
      }
+     return {std::move(tabs), launch_result};
+   }
+@@ -734,7 +768,13 @@
+   // URLs passed on the command line supersede all others, except pinned tabs.
+   PrependTabs(reset_tabs, &tabs);
+ 
+-  StartupTabs pinned_tabs = provider.GetPinnedTabs(*command_line_, profile_);
++  // Instantiate HeliumPinsService before reading pinned tabs so prefs reflect
++  // the partitioned pin order used by IsPinVisibleInSpaceAt().
++  if (helium_pins::ArePersistentPinsEnabled(profile_)) {
++    PinnedTabServiceFactory::GetForProfile(profile_);
++  }
++  StartupTabs pinned_tabs =
++      filter_startup_pins(provider.GetPinnedTabs(*command_line_, profile_));
+ 
+   if (launch_result == LaunchResult::kNormally) {
+     // An initial preferences file provided with this distribution may specify

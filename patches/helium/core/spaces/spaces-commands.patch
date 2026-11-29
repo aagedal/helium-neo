@@ -49,7 +49,7 @@
  #include "chrome/browser/ui/tabs/new_tab_grouping_user_data.h"
  #include "chrome/browser/ui/tabs/organizer/organizer_panel_controller.h"
  #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
-@@ -1966,6 +1969,42 @@
+@@ -1973,6 +1976,42 @@
    }
  }
  
@@ -94,7 +94,27 @@
      return;
 --- a/chrome/browser/ui/browser_command_controller.cc
 +++ b/chrome/browser/ui/browser_command_controller.cc
-@@ -935,6 +935,29 @@
+@@ -89,6 +89,8 @@
+ #include "chrome/browser/ui/startup/default_browser_prompt/default_browser_prompt_manager.h"
+ #include "chrome/browser/ui/startup/default_browser_prompt/default_browser_prompt_prefs.h"
+ #include "chrome/browser/ui/tabs/features.h"
++#include "chrome/browser/ui/tabs/helium_spaces_service.h"
++#include "chrome/browser/ui/tabs/helium_spaces_service_factory.h"
+ #include "chrome/browser/ui/tabs/split_tab_metrics.h"
+ #include "chrome/browser/ui/tabs/tab_model.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+@@ -419,6 +421,10 @@
+           &BrowserCommandController::UpdateCommandForCopyInspect,
+           base::Unretained(this)));
+   profile_pref_registrar_.Add(
++      prefs::kHeliumSpaces,
++      base::BindRepeating(&BrowserCommandController::UpdateCommandsForSpaces,
++                          base::Unretained(this)));
++  profile_pref_registrar_.Add(
+       policy::policy_prefs::kDownloadRestrictions,
+       base::BindRepeating(&BrowserCommandController::UpdateSaveAsState,
+                           base::Unretained(this)));
+@@ -935,6 +941,29 @@
      case IDC_HELIUM_FOCUS_SPLIT_PANE_DOWN:
        FocusSplitPane(browser_, split_tabs::SplitEdge::kBottom);
        break;
@@ -124,25 +144,47 @@
      case IDC_NAME_WINDOW:
        PromptToNameWindow(browser_);
        break;
-@@ -3042,6 +3065,18 @@
+@@ -3042,12 +3071,40 @@
          command,
          browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL);
    }
-+  const bool spaces_enabled =
-+      browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL &&
-+      !profile()->IsOffTheRecord();
-+  for (int command :
-+       {IDC_HELIUM_NEXT_SPACE, IDC_HELIUM_PREV_SPACE, IDC_HELIUM_NEW_SPACE,
-+        IDC_HELIUM_DELETE_SPACE, IDC_HELIUM_SWITCH_SPACE_1,
-+        IDC_HELIUM_SWITCH_SPACE_2, IDC_HELIUM_SWITCH_SPACE_3,
-+        IDC_HELIUM_SWITCH_SPACE_4, IDC_HELIUM_SWITCH_SPACE_5,
-+        IDC_HELIUM_SWITCH_SPACE_6, IDC_HELIUM_SWITCH_SPACE_7,
-+        IDC_HELIUM_SWITCH_SPACE_8, IDC_HELIUM_SWITCH_SPACE_9}) {
-+    command_updater_->UpdateCommandEnabled(command, spaces_enabled);
-+  }
++  UpdateCommandsForSpaces();
    command_updater_->UpdateCommandEnabled(IDC_GROUP_UNGROUPED_TABS,
                                           CanGroupAllUngroupedTabs(browser_));
  
+   UpdateCommandsForBookmarkEditing();
+ }
+ 
++void BrowserCommandController::UpdateCommandsForSpaces() {
++  const bool spaces_enabled =
++      browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL &&
++      !profile()->IsOffTheRecord();
++  size_t space_count = 0;
++  if (spaces_enabled) {
++    if (const auto* service =
++            helium_spaces::HeliumSpacesServiceFactory::GetForProfile(
++                profile())) {
++      space_count = service->spaces().size();
++    }
++  }
++  const bool multiple_spaces = spaces_enabled && space_count > 1;
++  command_updater_->UpdateCommandEnabled(IDC_HELIUM_NEW_SPACE, spaces_enabled);
++  command_updater_->UpdateCommandEnabled(IDC_HELIUM_NEXT_SPACE,
++                                         multiple_spaces);
++  command_updater_->UpdateCommandEnabled(IDC_HELIUM_PREV_SPACE,
++                                         multiple_spaces);
++  command_updater_->UpdateCommandEnabled(IDC_HELIUM_DELETE_SPACE,
++                                         multiple_spaces);
++  for (size_t i = 0; i < 9; ++i) {
++    command_updater_->UpdateCommandEnabled(
++        IDC_HELIUM_SWITCH_SPACE_1 + static_cast<int>(i),
++        multiple_spaces && i < space_count);
++  }
++}
++
+ void BrowserCommandController::UpdateCommandsForEnableGlicChanged() {
+   if (IsInLockedFullscreenMode(/*allow_ontask=*/false)) {
+     return;
 --- a/chrome/browser/ui/browser_shortcuts/browser_shortcut_metadata.cc
 +++ b/chrome/browser/ui/browser_shortcuts/browser_shortcut_metadata.cc
 @@ -112,6 +112,32 @@
@@ -178,7 +220,7 @@
      case IDC_DUPLICATE_TAB:
        return Label(IDS_SHORTCUT_COMMAND_DUPLICATE_TAB);
      case IDC_EXIT:
-@@ -356,5 +382,7 @@
+@@ -355,6 +381,8 @@
    commands.push_back(IDC_BROWSER_LAYOUT_COMPACT);
    commands.push_back(IDC_BROWSER_LAYOUT_VERTICAL);
    commands.push_back(IDC_OPTIONS);
@@ -186,6 +228,7 @@
 +  commands.push_back(IDC_HELIUM_DELETE_SPACE);
    return commands;
  }
+ 
 --- a/chrome/browser/global_keyboard_shortcuts_mac.mm
 +++ b/chrome/browser/global_keyboard_shortcuts_mac.mm
 @@ -158,6 +158,26 @@
@@ -333,7 +376,8 @@
  
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
-@@ -66,6 +66,9 @@
+@@ -65,7 +65,10 @@
+ #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
  #include "chrome/browser/ui/tabs/features.h"
  #include "chrome/browser/ui/tabs/helium_pins_util.h"
 +#include "chrome/browser/ui/tabs/helium_spaces_service.h"
@@ -343,7 +387,7 @@
  #include "chrome/browser/ui/tabs/split_tab_metrics.h"
  #include "chrome/browser/ui/tabs/tab_change_type.h"
  #include "chrome/browser/ui/tabs/tab_close_types_data.h"
-@@ -3015,6 +3018,34 @@
+@@ -3064,6 +3067,34 @@
        return helium_pins::CanUseCurrentUrlAsPinnedUrl(
            GetTabAtIndex(context_index));
  
@@ -378,7 +422,7 @@
      case CommandGoBack:
        CHECK(delegate()->IsForWebApp(), base::NotFatalUntil::M162);
        return delegate()->CanGoBack(GetWebContentsAt(context_index));
-@@ -3264,6 +3295,21 @@
+@@ -3313,6 +3344,21 @@
        helium_pins::UseCurrentUrlAsPinnedUrl(GetTabAtIndex(context_index));
        break;
  
@@ -400,7 +444,7 @@
      case CommandToggleTabMuted: {
        const bool mute = WillContextMenuMuteTabs(context_index);
        for (int index : GetIndicesForCommand(context_index)) {
-@@ -3715,7 +3761,16 @@
+@@ -3764,7 +3810,16 @@
      }
    }
  
@@ -417,7 +461,7 @@
      RemoveSplit(split_id);
    }
    {
-@@ -3724,7 +3779,7 @@
+@@ -3773,7 +3828,7 @@
      for (tabs::TabInterface* tab : tabs) {
        indices.push_back(GetIndexOfTab(tab));
      }
@@ -465,7 +509,7 @@
  #include "chrome/browser/ui/tabs/pane_settings_menu_model.h"
  #include "chrome/browser/ui/tabs/split_layout_templates.h"
  #include "chrome/browser/ui/tabs/split_tab_menu_model.h"
-@@ -87,6 +98,197 @@
+@@ -87,6 +98,204 @@
  using base::UserMetricsAction;
  
  namespace {
@@ -479,14 +523,21 @@
 +        context_tab_(tab_strip && tab_strip->ContainsIndex(context_index)
 +                         ? tab_strip->GetTabAtIndex(context_index)->GetHandle()
 +                         : tabs::TabHandle::Null()) {
-+    auto* service = helium_spaces::HeliumSpacesServiceFactory::GetForProfile(
-+        tab_strip_->profile());
 +    tabs::TabInterface* context_tab = context_tab_.Get();
-+    if (!service || !context_tab) {
++    if (!tab_strip_ || !context_tab) {
 +      return;
 +    }
++    auto* service = helium_spaces::HeliumSpacesServiceFactory::GetForProfile(
++        tab_strip_->profile());
++    if (!service) {
++      return;
++    }
++    const bool is_shared_pin =
++        helium_spaces::IsGlobalPin(context_tab) ||
++        (context_tab->IsPinned() && !service->PinsArePerSpace());
 +    const std::string current_space =
-+        helium_spaces::GetTabSpaceId(context_tab);
++        is_shared_pin ? helium_spaces::GetActiveSpaceId(tab_strip_)
++                      : helium_spaces::GetTabSpaceId(context_tab);
 +    const auto& spaces = service->spaces();
 +    int cmd_id = kFirstSpaceCommandId;
 +    for (size_t i = 0; i < spaces.size(); ++i) {
@@ -663,7 +714,7 @@
  constexpr int kTabMenuIconSize = 16;
  #if BUILDFLAG(IS_MAC)
  // Separate from pane settings (2000-2099) and Chromium's context commands.
-@@ -744,6 +946,14 @@
+@@ -744,6 +953,14 @@
      }
    }
  
@@ -678,7 +729,7 @@
    AddSeparator(ui::NORMAL_SEPARATOR);
    AddItemWithStringId(TabStripModel::CommandCopyURL,
                        num_tabs == 1 ? IDS_TAB_CXMENU_COPY_URL
-@@ -766,14 +976,45 @@
+@@ -766,14 +983,45 @@
              ui::kColorMenuIcon, ui::SimpleMenuModel::kDefaultIconSize));
    }
  
@@ -801,7 +852,7 @@
      }
    }
  
-@@ -1226,6 +1238,14 @@
+@@ -1246,6 +1258,14 @@
      Dismiss();
      return;
    }
@@ -816,7 +867,7 @@
    if (entry.archived_tab_id) {
      if (ArchivedTabsService* archived_service =
              ArchivedTabsServiceFactory::GetForProfile(browser_->GetProfile())) {
-@@ -1459,6 +1479,25 @@
+@@ -1494,6 +1514,25 @@
      entry.title = FormatUrlForDisplay(url);
    }
    entry.detail = FormatUrlForDisplay(url);
@@ -842,7 +893,7 @@
  
    gfx::Image favicon;
    if (auto* driver =
-@@ -1580,6 +1619,38 @@
+@@ -1620,6 +1659,38 @@
      }
      scored.emplace_back(score, std::move(entry));
    }
@@ -880,4 +931,26 @@
 +  }
    std::ranges::stable_sort(scored, std::ranges::greater(),
                             &std::pair<int, Entry>::first);
+ 
+@@ -1708,6 +1779,9 @@
+   if (entry.tab.Get()) {
+     return base::StrCat({"tab:", base::NumberToString(entry.tab.raw_value())});
+   }
++  if (!entry.space_id.empty()) {
++    return base::StrCat({"space:", entry.space_id});
++  }
+   if (entry.archived_tab_id) {
+     return base::StrCat(
+         {"archived:", base::NumberToString(*entry.archived_tab_id)});
+--- a/chrome/browser/ui/browser_command_controller.h
++++ b/chrome/browser/ui/browser_command_controller.h
+@@ -278,6 +278,9 @@
+   // Updates commands that depend on the state of the tab strip model.
+   void UpdateCommandsForTabStripStateChanged();
+ 
++  // Updates Space-switching and Space-management commands.
++  void UpdateCommandsForSpaces();
++
+   // Updates commands that depend on the enabled state of glic.
+   void UpdateCommandsForEnableGlicChanged();
  
