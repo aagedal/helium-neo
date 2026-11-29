@@ -47,7 +47,7 @@
 +#endif  // CHROME_BROWSER_UI_COCOA_HELIUM_SPACES_MENU_BRIDGE_H_
 --- /dev/null
 +++ b/chrome/browser/ui/cocoa/helium_spaces_menu_bridge.mm
-@@ -0,0 +1,210 @@
+@@ -0,0 +1,211 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -171,7 +171,8 @@
 +  RemoveMenuItems(DynamicMenuItems());
 +  item_to_space_id_.clear();
 +
-+  if (!browser_ || !helium_spaces::HasSpaces(browser_.get())) {
++  if (!browser_ || browser_->IsDeleteScheduled() ||
++      !helium_spaces::HasSpaces(browser_.get())) {
 +    return;
 +  }
 +
@@ -1124,11 +1125,10 @@
 +  ~HeliumSpacesSwipeController() override;
 +
 +  // ui::EventHandler:
-+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
++#if !BUILDFLAG(IS_MAC)
 +  void OnMouseEvent(ui::MouseEvent* event) override;
-+#elif BUILDFLAG(IS_MAC)
-+  void OnScrollEvent(ui::ScrollEvent* event) override;
 +#endif
++  void OnScrollEvent(ui::ScrollEvent* event) override;
 +
 + private:
 +  enum class GestureState {
@@ -1138,7 +1138,10 @@
 +  };
 +
 +  bool CanSwipeSpaces() const;
-+  void ProcessSwipeOffset(float x_offset, float y_offset, ui::Event* event);
++  void ProcessSwipeOffset(float x_offset,
++                          float y_offset,
++                          ui::Event* event,
++                          bool use_timeout);
 +  void ResetGesture();
 +  void SwitchSpace(bool forward);
 +
@@ -1148,16 +1151,14 @@
 +  float cumulative_x_ = 0.0f;
 +  float cumulative_y_ = 0.0f;
 +  bool has_triggered_in_current_gesture_ = false;
-+#if BUILDFLAG(IS_MAC)
 +  bool suppress_horizontal_momentum_ = false;
-+#endif
 +  base::TimeTicks last_event_time_;
 +};
 +
 +#endif  // CHROME_BROWSER_UI_VIEWS_TABS_VERTICAL_HELIUM_SPACES_SWIPE_CONTROLLER_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/tabs/vertical/helium_spaces_swipe_controller.cc
-@@ -0,0 +1,200 @@
+@@ -0,0 +1,215 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1215,7 +1216,7 @@
 +  return true;
 +}
 +
-+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
++#if !BUILDFLAG(IS_MAC)
 +void HeliumSpacesSwipeController::OnMouseEvent(ui::MouseEvent* event) {
 +  if (!event->IsMouseWheelEvent()) {
 +    return;
@@ -1234,9 +1235,10 @@
 +      y_offset == 0.0f) {
 +    ResetGesture();
 +  }
-+  ProcessSwipeOffset(x_offset, y_offset, wheel_event);
++  ProcessSwipeOffset(x_offset, y_offset, wheel_event, /*use_timeout=*/true);
 +}
-+#elif BUILDFLAG(IS_MAC)
++#endif
++
 +void HeliumSpacesSwipeController::OnScrollEvent(ui::ScrollEvent* event) {
 +  if (!CanSwipeSpaces()) {
 +    if (gesture_state_ != GestureState::kNone ||
@@ -1247,8 +1249,19 @@
 +    return;
 +  }
 +
-+  if (event->type() == ui::EventType::kScrollFlingStart ||
-+      event->type() == ui::EventType::kScrollFlingCancel) {
++  if (event->type() == ui::EventType::kScrollFlingStart) {
++    const bool suppress = gesture_state_ == GestureState::kHorizontalSwipe ||
++                          suppress_horizontal_momentum_;
++    if (suppress) {
++      event->SetHandled();
++      event->StopPropagation();
++    }
++    ResetGesture();
++    suppress_horizontal_momentum_ = suppress;
++    return;
++  }
++
++  if (event->type() == ui::EventType::kScrollFlingCancel) {
 +    if (gesture_state_ == GestureState::kHorizontalSwipe ||
 +        suppress_horizontal_momentum_) {
 +      event->SetHandled();
@@ -1287,23 +1300,26 @@
 +    return;
 +  }
 +
-+  ProcessSwipeOffset(event->x_offset(), event->y_offset(), event);
++  const bool has_explicit_phase =
++      event->scroll_event_phase() != ui::ScrollEventPhase::kNone;
++  ProcessSwipeOffset(event->x_offset(), event->y_offset(), event,
++                     /*use_timeout=*/!has_explicit_phase);
 +}
-+#endif
 +
 +void HeliumSpacesSwipeController::ProcessSwipeOffset(float x_offset,
 +                                                     float y_offset,
-+                                                     ui::Event* event) {
++                                                     ui::Event* event,
++                                                     bool use_timeout) {
 +  base::TimeTicks now = base::TimeTicks::Now();
-+  if (!last_event_time_.is_null() &&
++  if (use_timeout && !last_event_time_.is_null() &&
 +      (now - last_event_time_) > kGestureResetTimeout) {
 +    ResetGesture();
 +  }
++  last_event_time_ = now;
 +
 +  if (gesture_state_ == GestureState::kVerticalPassthrough) {
 +    return;
 +  }
-+  last_event_time_ = now;
 +
 +  cumulative_x_ += x_offset;
 +  cumulative_y_ += y_offset;
@@ -1360,7 +1376,7 @@
 +}
 --- /dev/null
 +++ b/chrome/browser/ui/views/tabs/vertical/helium_spaces_switcher_view.h
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,104 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1414,6 +1430,7 @@
 +  gfx::Size CalculatePreferredSize(
 +      const views::SizeBounds& available_size) const override;
 +  gfx::Size GetMinimumSize() const override;
++  void Layout(PassKey) override;
 +
 +  // TabStripModelObserver:
 +  void OnTabStripModelChanged(
@@ -1452,6 +1469,7 @@
 +  raw_ptr<views::ImageButton> add_space_button_ = nullptr;
 +  raw_ptr<HeliumSpacesMenuButton> collapsed_button_ = nullptr;
 +  bool collapsed_ = false;
++  bool pending_scroll_to_active_ = false;
 +  std::string active_space_id_;
 +
 +  std::unique_ptr<HeliumSpaceContextMenuModel> context_menu_model_;
@@ -1465,13 +1483,14 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_TABS_VERTICAL_HELIUM_SPACES_SWITCHER_VIEW_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/tabs/vertical/helium_spaces_switcher_view.cc
-@@ -0,0 +1,663 @@
+@@ -0,0 +1,760 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
 +
 +#include "chrome/browser/ui/views/tabs/vertical/helium_spaces_switcher_view.h"
 +
++#include <algorithm>
 +#include <optional>
 +#include <utility>
 +
@@ -1532,8 +1551,7 @@
 +constexpr int kAddIconSize = 13;
 +constexpr float kCircleCornerRadius = kCircleButtonSize / 2.0f;
 +
-+class SpaceTitleLabel : public views::Label,
-+                        public views::ContextMenuController {
++class SpaceTitleLabel : public views::Label {
 +  METADATA_HEADER(SpaceTitleLabel, views::Label)
 +
 + public:
@@ -1610,6 +1628,44 @@
 +  ~SpaceCircleButton() override = default;
 +
 +  const std::string& space_id() const { return space_id_; }
++
++  void Update(const std::u16string& name,
++              const std::string& color_id,
++              const std::u16string& container_name,
++              const gfx::VectorIcon& icon,
++              bool is_active,
++              bool is_audible) {
++    bool changed = false;
++    if (name_ != name) {
++      name_ = name;
++      GetViewAccessibility().SetName(name_);
++      changed = true;
++    }
++    if (color_id_ != color_id) {
++      color_id_ = color_id;
++      changed = true;
++    }
++    if (container_name_ != container_name) {
++      container_name_ = container_name;
++      changed = true;
++    }
++    if (&*icon_ != &icon) {
++      icon_ = raw_ref(icon);
++      changed = true;
++    }
++    if (is_active_ != is_active) {
++      is_active_ = is_active;
++      changed = true;
++    }
++    if (is_audible_ != is_audible) {
++      is_audible_ = is_audible;
++      changed = true;
++    }
++    if (changed) {
++      UpdateTooltip();
++      SchedulePaint();
++    }
++  }
 +
 +  void SetAudible(bool audible) {
 +    if (is_audible_ == audible) {
@@ -1723,9 +1779,12 @@
 +  }
 +
 +  void OnPressed() {
++    // Copy `space_id_` before switching in case state notifications rebuild or
++    // destroy this button synchronously.
++    const std::string target_space_id = space_id_;
 +    if (auto* ctrl =
 +            helium_spaces::HeliumWindowSpacesController::From(browser_)) {
-+      ctrl->SwitchToSpace(space_id_);
++      ctrl->SwitchToSpace(target_space_id);
 +    }
 +  }
 +
@@ -1906,18 +1965,39 @@
 +}
 +
 +HeliumSpacesSwitcherView::~HeliumSpacesSwitcherView() {
-+  if (browser_ && browser_->GetTabStripModel()) {
-+    browser_->GetTabStripModel()->RemoveObserver(this);
-+  }
++  TabStripModelObserver::StopObservingAll(this);
 +}
 +
 +gfx::Size HeliumSpacesSwitcherView::CalculatePreferredSize(
 +    const views::SizeBounds& available_size) const {
-+  return gfx::Size(0, collapsed_ ? kCollapsedHeight : kExpandedHeight);
++  if (collapsed_) {
++    return gfx::Size(0, kCollapsedHeight);
++  }
++  const int expanded_height =
++      expanded_container_
++          ? std::max(kExpandedHeight,
++                     expanded_container_->GetPreferredSize(available_size)
++                         .height())
++          : kExpandedHeight;
++  return gfx::Size(0, expanded_height);
 +}
 +
 +gfx::Size HeliumSpacesSwitcherView::GetMinimumSize() const {
 +  return CalculatePreferredSize({});
++}
++
++void HeliumSpacesSwitcherView::Layout(PassKey) {
++  LayoutSuperclass<views::View>(this);
++  if (pending_scroll_to_active_ && !collapsed_ && dots_row_) {
++    pending_scroll_to_active_ = false;
++    for (views::View* child : dots_row_->children()) {
++      auto* btn = views::AsViewClass<SpaceCircleButton>(child);
++      if (btn && btn->space_id() == active_space_id_) {
++        btn->ScrollViewToVisible();
++        break;
++      }
++    }
++  }
 +}
 +
 +void HeliumSpacesSwitcherView::OnTabStripModelChanged(
@@ -2037,11 +2117,11 @@
 +}
 +
 +void HeliumSpacesSwitcherView::RebuildDots() {
-+  dots_row_->RemoveAllChildViews();
++  const std::string previous_active_space = active_space_id_;
 +  active_space_id_.clear();
 +  std::u16string active_label;
 +  std::u16string active_tooltip;
-+  views::View* active_button = nullptr;
++  bool structure_changed = false;
 +
 +  if (browser_) {
 +    TabStripModel* const model = browser_->GetTabStripModel();
@@ -2049,6 +2129,26 @@
 +            browser_->GetProfile())) {
 +      active_space_id_ = helium_spaces::GetActiveSpaceId(browser_);
 +      const auto& spaces = service->spaces();
++
++      // Update existing SpaceCircleButtons in place whenever the ordered list
++      // of Space IDs hasn't changed, avoiding synchronous self-destruction
++      // during click callbacks and preserving focus/ink-drop/scroll state.
++      bool can_update_in_place = dots_row_->children().size() == spaces.size();
++      if (can_update_in_place) {
++        for (size_t i = 0; i < spaces.size(); ++i) {
++          auto* existing =
++              views::AsViewClass<SpaceCircleButton>(dots_row_->children()[i]);
++          if (!existing || existing->space_id() != spaces[i].id) {
++            can_update_in_place = false;
++            break;
++          }
++        }
++      }
++      if (!can_update_in_place) {
++        dots_row_->RemoveAllChildViews();
++        structure_changed = true;
++      }
++
 +      for (size_t i = 0; i < spaces.size(); ++i) {
 +        const helium_spaces::Space& space = spaces[i];
 +        const bool is_active = space.id == active_space_id_;
@@ -2077,25 +2177,40 @@
 +        }
 +        const bool is_audible =
 +            model && helium_spaces::IsSpaceAudible(model, space.id);
-+        auto* btn = dots_row_->AddChildView(std::make_unique<SpaceCircleButton>(
-+            this, browser_, space.id, space.name, space.color, container_name,
-+            helium_spaces::GetSpaceIcon(space.icon, i), is_active, is_audible));
-+        if (is_active) {
-+          active_button = btn;
++        const gfx::VectorIcon& icon =
++            helium_spaces::GetSpaceIcon(space.icon, i);
++        if (can_update_in_place) {
++          views::AsViewClass<SpaceCircleButton>(dots_row_->children()[i])
++              ->Update(space.name, space.color, container_name, icon, is_active,
++                       is_audible);
++        } else {
++          dots_row_->AddChildView(std::make_unique<SpaceCircleButton>(
++              this, browser_, space.id, space.name, space.color, container_name,
++              icon, is_active, is_audible));
 +        }
 +      }
++    } else if (!dots_row_->children().empty()) {
++      dots_row_->RemoveAllChildViews();
++      structure_changed = true;
 +    }
++  } else if (!dots_row_->children().empty()) {
++    dots_row_->RemoveAllChildViews();
++    structure_changed = true;
 +  }
 +
 +  active_space_label_->SetText(active_label);
 +  active_space_label_->SetTooltipText(active_tooltip);
-+  dots_row_->SizeToPreferredSize();
-+  dots_row_->InvalidateLayout();
-+  dots_scroll_view_->InvalidateLayout();
-+  expanded_container_->InvalidateLayout();
-+  InvalidateLayout();
-+  if (active_button) {
-+    active_button->ScrollViewToVisible();
++  if (structure_changed || active_space_id_ != previous_active_space) {
++    pending_scroll_to_active_ = !active_space_id_.empty();
++  }
++  if (structure_changed) {
++    dots_row_->SizeToPreferredSize();
++    dots_row_->InvalidateLayout();
++    dots_scroll_view_->InvalidateLayout();
++    expanded_container_->InvalidateLayout();
++    InvalidateLayout();
++  } else if (pending_scroll_to_active_) {
++    InvalidateLayout();
 +  }
 +}
 +
@@ -2166,7 +2281,7 @@
        <message name="IDS_TAB_CXMENU_MOVE_TO_SPACE" desc="Tab context menu submenu for moving selected tabs to another Space.">Move to Space</message>
 --- a/chrome/browser/ui/tabs/helium_spaces_util.h
 +++ b/chrome/browser/ui/tabs/helium_spaces_util.h
-@@ -51,6 +51,9 @@
+@@ -93,6 +93,9 @@
  void PromptToDeleteSpace(BrowserWindowInterface* browser,
                           const std::string& space_id);
  
@@ -2178,14 +2293,15 @@
  #endif  // CHROME_BROWSER_UI_TABS_HELIUM_SPACES_UTIL_H_
 --- a/chrome/browser/ui/tabs/helium_spaces_util.cc
 +++ b/chrome/browser/ui/tabs/helium_spaces_util.cc
-@@ -51,5 +51,6 @@
+@@ -55,6 +55,7 @@
  namespace {
  
  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kCreateContainerTextfieldId);
 +DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kRenameSpaceTextfieldId);
  
  constexpr char kRestoredPinIdKey[] = "helium.pinned_tab_id";
-@@ -326,6 +327,58 @@
+ 
+@@ -118,6 +119,58 @@
            .AddCancelButton(base::DoNothing())
            .Build();
  
@@ -2256,7 +2372,7 @@
  // These values are persisted to logs. Entries should not be renumbered
 --- a/chrome/browser/ui/browser_commands.cc
 +++ b/chrome/browser/ui/browser_commands.cc
-@@ -2005,6 +2005,13 @@
+@@ -2012,6 +2012,13 @@
    }
  }
  
@@ -2272,7 +2388,7 @@
      return;
 --- a/chrome/browser/ui/browser_command_controller.cc
 +++ b/chrome/browser/ui/browser_command_controller.cc
-@@ -947,6 +947,9 @@
+@@ -953,6 +953,9 @@
      case IDC_HELIUM_DELETE_SPACE:
        DeleteCurrentSpace(browser_);
        break;
@@ -2282,16 +2398,15 @@
      case IDC_HELIUM_SWITCH_SPACE_1:
      case IDC_HELIUM_SWITCH_SPACE_2:
      case IDC_HELIUM_SWITCH_SPACE_3:
-@@ -3070,7 +3073,8 @@
-       !profile()->IsOffTheRecord();
-   for (int command :
-        {IDC_HELIUM_NEXT_SPACE, IDC_HELIUM_PREV_SPACE, IDC_HELIUM_NEW_SPACE,
--        IDC_HELIUM_DELETE_SPACE, IDC_HELIUM_SWITCH_SPACE_1,
-+        IDC_HELIUM_DELETE_SPACE, IDC_HELIUM_RENAME_SPACE,
-+        IDC_HELIUM_SWITCH_SPACE_1,
-         IDC_HELIUM_SWITCH_SPACE_2, IDC_HELIUM_SWITCH_SPACE_3,
-         IDC_HELIUM_SWITCH_SPACE_4, IDC_HELIUM_SWITCH_SPACE_5,
-         IDC_HELIUM_SWITCH_SPACE_6, IDC_HELIUM_SWITCH_SPACE_7,
+@@ -3092,6 +3095,8 @@
+   }
+   const bool multiple_spaces = spaces_enabled && space_count > 1;
+   command_updater_->UpdateCommandEnabled(IDC_HELIUM_NEW_SPACE, spaces_enabled);
++  command_updater_->UpdateCommandEnabled(IDC_HELIUM_RENAME_SPACE,
++                                         spaces_enabled);
+   command_updater_->UpdateCommandEnabled(IDC_HELIUM_NEXT_SPACE,
+                                          multiple_spaces);
+   command_updater_->UpdateCommandEnabled(IDC_HELIUM_PREV_SPACE,
 --- a/chrome/browser/ui/browser_shortcuts/browser_shortcut_metadata.cc
 +++ b/chrome/browser/ui/browser_shortcuts/browser_shortcut_metadata.cc
 @@ -120,6 +120,8 @@
@@ -2303,6 +2418,14 @@
      case IDC_HELIUM_SWITCH_SPACE_1:
        return Label(IDS_HELIUM_SWITCH_SPACE_N, u"1");
      case IDC_HELIUM_SWITCH_SPACE_2:
+@@ -382,6 +384,7 @@
+   commands.push_back(IDC_BROWSER_LAYOUT_VERTICAL);
+   commands.push_back(IDC_OPTIONS);
+   commands.push_back(IDC_HELIUM_NEW_SPACE);
++  commands.push_back(IDC_HELIUM_RENAME_SPACE);
+   commands.push_back(IDC_HELIUM_DELETE_SPACE);
+   return commands;
+ }
 --- a/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
 +++ b/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
 @@ -474,6 +474,7 @@
@@ -2474,7 +2597,7 @@
      "history_menu_bridge.mm",
      "history_menu_cocoa_controller.mm",
      "history_overlay_controller.mm",
-@@ -141,6 +143,7 @@
+@@ -137,6 +139,7 @@
  
    deps = [
      "//chrome/app:command_ids",
@@ -2573,7 +2696,7 @@
    raw_ptr<views::View> gemini_button_ = nullptr;
    raw_ptr<views::ResizeArea> resize_area_ = nullptr;
    raw_ptr<ShadowFrameView> shadow_frame_ = nullptr;
-@@ -291,10 +295,13 @@
+@@ -290,10 +294,13 @@
  
    RegionViewFocusListener focus_listener_{this};
    std::unique_ptr<VerticalTabStripFocusSwipeController> focus_swipe_controller_;
@@ -2589,7 +2712,7 @@
    base::OneShotTimer mouse_exit_timer_;
 --- a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
 +++ b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
-@@ -18,6 +18,7 @@
+@@ -17,6 +17,7 @@
  #include "base/metrics/user_metrics_action.h"
  #include "base/numerics/safe_conversions.h"
  #include "base/time/time.h"
@@ -2650,7 +2773,8 @@
    gemini_button_ =
        content_area_view_->AddChildView(std::make_unique<views::View>());
  
-@@ -214,9 +241,14 @@
+@@ -210,6 +237,11 @@
+       kExpandOnHoverShadowElevation, kExpandOnHoverShadowAlpha));
    shadow_frame_->SetProperty(views::kViewIgnoredByLayoutKey, true);
  
 +  if (helium_spaces::HasSpaces(browser_view->browser())) {
@@ -2661,10 +2785,6 @@
    if (base::FeatureList::IsEnabled(features::kTabGroupsFocusing)) {
      focus_swipe_controller_ =
          std::make_unique<VerticalTabStripFocusSwipeController>(this);
-   }
- 
-   SetNotifyEnterExitOnChild(true);
-   UpdateInteriorMargin();
 @@ -310,6 +342,14 @@
      return bottom_button_container_->IsPositionInWindowCaption(point_in_child);
    }
@@ -2680,7 +2800,7 @@
    if (organizer_panel_view_ && organizer_panel_view_->GetVisible() &&
        IsHitInView(organizer_panel_view_, point)) {
      const gfx::Point point_in_child =
-@@ -435,4 +475,27 @@
+@@ -428,6 +468,31 @@
    BaseTabStripRegionView::RemovedFromWidget();
  }
  
@@ -2701,14 +2821,18 @@
 +  if (auto* corners_bg =
 +          background() ? background()->AsA<CustomCornersBackground>()
 +                       : nullptr) {
-+    canvas->DrawPath(corners_bg->GetBackgroundPath(), flags);
++    if (corners_bg->is_visible()) {
++      canvas->DrawPath(corners_bg->GetBackgroundPath(), flags);
++    }
 +  } else {
 +    canvas->DrawRect(GetLocalBounds(), flags);
 +  }
 +}
 +
  views::ProposedLayout VerticalTabStripRegionView::CalculateProposedLayout(
-@@ -979,9 +1042,14 @@
+     const views::SizeBounds& size_bounds) const {
+   views::ProposedLayout layout;
+@@ -979,9 +1044,14 @@
    // tab strip's max size, saving space for the bottom button container and
    // padding.
    gfx::Rect tab_strip_draggable_bounds = tab_strip_view()->GetBoundsInScreen();
@@ -2733,7 +2857,7 @@
  class NewTabButton;
  class TabStripActionContainer;
  class TabStripComboButton;
-@@ -59,6 +60,7 @@
+@@ -58,6 +59,7 @@
    // Calls the parent Layout, but in some cases may also need to manually
    // position the TabSearchButton to layer over the TabStrip.
    void Layout(PassKey) override;
@@ -2757,7 +2881,7 @@
  };
  
  class HorizontalTabStripRegionViewNew : public BaseTabStripRegionView {
-@@ -152,6 +156,7 @@
+@@ -153,6 +157,7 @@
    bool IsPositionInWindowCaption(const gfx::Point& point) override;
    views::View::Views GetChildrenInZOrder() override;
    void Layout(PassKey) override;
@@ -2765,7 +2889,7 @@
  
    // views::AccessiblePaneView:
    void ChildPreferredSizeChanged(views::View* child) override;
-@@ -180,9 +185,11 @@
+@@ -180,11 +185,13 @@
    raw_ptr<TabStripActionContainer> tab_strip_action_container_ = nullptr;
    raw_ptr<views::View> reserved_grab_handle_space_ = nullptr;
    raw_ptr<TabStripComboButton> combo_button_ = nullptr;
@@ -2777,6 +2901,8 @@
    base::CallbackListSubscription subscription_;
 +  base::CallbackListSubscription spaces_state_subscription_;
  };
+ 
+ using HorizontalTabStripRegionView = HorizontalTabStripRegionViewOld;
 --- a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
 +++ b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
 @@ -9,6 +9,7 @@
@@ -2805,7 +2931,7 @@
  #include "chrome/browser/ui/views/tabs/shared/new_tab_button.h"
  #include "chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.h"
  #include "chrome/browser/ui/views/tabs/shared/tab_strip_flat_edge_button.h"
-@@ -57,6 +62,7 @@
+@@ -60,6 +65,7 @@
  #include "ui/compositor/layer.h"
  #include "ui/color/color_id.h"
  #include "ui/color/color_provider.h"
@@ -2869,14 +2995,18 @@
    if (tab_strip_action_container_) {
      children.emplace_back(tab_strip_action_container_.get());
    }
-@@ -439,5 +473,21 @@
-     button_to_paint_to_layer->SetBoundsRect(button_new_bounds);
+@@ -421,6 +455,27 @@
    }
  }
  
 +void HorizontalTabStripRegionViewOld::OnPaintBackground(gfx::Canvas* canvas) {
 +  TabStripRegionView::OnPaintBackground(canvas);
 +  if (!browser_view_ || !browser_view_->browser()) {
++    return;
++  }
++  if (const auto* layout_controller =
++          HeliumLayoutStateController::From(browser_view_->browser());
++      layout_controller && layout_controller->IsCompactLayout()) {
 +    return;
 +  }
 +  const std::optional<SkColor> tint = helium_spaces::GetActiveSpaceTintColor(
@@ -2891,7 +3021,9 @@
 +}
 +
  bool HorizontalTabStripRegionViewOld::CanDrop(const OSExchangeData& data) {
-@@ -614,6 +664,9 @@
+   return TabDragController::IsSystemDnDSessionRunning() &&
+          data.HasCustomFormat(ui::ClipboardFormatType::CustomPlatformType(
+@@ -614,6 +669,9 @@
  }
  
  bool HorizontalTabStripRegionViewOld::HasLeadingButtons() const {
@@ -2901,7 +3033,7 @@
    if (combo_button_ && combo_button_->GetVisible() &&
        ((combo_button_->start_button() &&
          combo_button_->start_button()->GetVisible()) ||
-@@ -653,6 +706,10 @@
+@@ -653,6 +711,10 @@
    if (combo_button_) {
      UpdateBorderInsetsIfNeeded(combo_button_, border_insets);
    }
@@ -2912,7 +3044,7 @@
    if (new_tab_button_) {
      UpdateBorderInsetsIfNeeded(new_tab_button_, border_insets);
    }
-@@ -786,6 +843,23 @@
+@@ -786,6 +848,23 @@
      }
    }
  
@@ -2936,7 +3068,7 @@
    if (browser && CanCreateNewTabButton(browser)) {
      auto new_tab_button = std::make_unique<shared::NewTabButton>(
          browser, TabStripControlButton::GetButtonSize().width(),
-@@ -822,6 +896,9 @@
+@@ -822,6 +901,9 @@
    if (combo_button_) {
      RemoveChildViewT(std::exchange(combo_button_, nullptr));
    }
@@ -2946,7 +3078,7 @@
    if (new_tab_button_) {
      RemoveChildViewT(std::exchange(new_tab_button_, nullptr));
    }
-@@ -835,6 +912,9 @@
+@@ -835,6 +917,9 @@
    if (combo_button_ && IsHitInView(combo_button_, point)) {
      return false;
    }
@@ -2956,7 +3088,7 @@
    if (tab_strip_view() && IsHitInView(tab_strip_view(), point)) {
      gfx::Point point_in_tab_strip = point;
      views::View::ConvertPointToTarget(this, tab_strip_view(),
-@@ -860,6 +940,9 @@
+@@ -860,6 +945,9 @@
    if (combo_button_) {
      children.emplace_back(combo_button_.get());
    }
@@ -2966,12 +3098,18 @@
    if (reserved_grab_handle_space_) {
      children.emplace_back(reserved_grab_handle_space_.get());
    }
-@@ -875,6 +958,25 @@
+@@ -874,7 +962,31 @@
+   PreferredSizeChanged();
  }
  
 +void HorizontalTabStripRegionViewNew::OnPaintBackground(gfx::Canvas* canvas) {
 +  BaseTabStripRegionView::OnPaintBackground(canvas);
 +  if (!browser_view() || !browser_view()->browser()) {
++    return;
++  }
++  if (const auto* layout_controller =
++          HeliumLayoutStateController::From(browser_view()->browser());
++      layout_controller && layout_controller->IsCompactLayout()) {
 +    return;
 +  }
 +  const std::optional<SkColor> tint = helium_spaces::GetActiveSpaceTintColor(
@@ -2992,7 +3130,7 @@
    if (combo_button_ && combo_button_->GetVisible() &&
        ((combo_button_->start_button() &&
          combo_button_->start_button()->GetVisible()) ||
-@@ -1068,7 +1170,13 @@
+@@ -1068,7 +1180,13 @@
        views::kFlexBehaviorKey,
        views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToZero,
                                 views::MaximumFlexSizeRule::kPreferred));
@@ -3007,7 +3145,7 @@
    AddChildViewAt(std::move(view), index);
    UpdateTabStripMargin();
  }
-@@ -1090,6 +1198,10 @@
+@@ -1090,6 +1208,10 @@
    if (combo_button_) {
      UpdateBorderInsetsIfNeeded(combo_button_, border_insets);
    }
@@ -3719,7 +3857,7 @@
  #include "ui/base/mojom/ui_base_types.mojom-shared.h"
  #include "ui/base/page_transition_types.h"
  #include "ui/base/pointer/touch_ui_controller.h"
-@@ -112,6 +117,8 @@
+@@ -110,6 +115,8 @@
  #include "ui/views/controls/button/md_text_button.h"
  #include "ui/views/controls/image_view.h"
  #include "ui/views/controls/label.h"
@@ -3838,7 +3976,8 @@
  
    RemoveAllChildViews();
  
-@@ -644,5 +747,9 @@
+@@ -643,6 +746,10 @@
+     }
      simple_menu_items_.push_back(
          AddChildView(BuildMoveGroupToNewWindowButton()));
 +    if (helium_spaces::HasSpaces(browser_)) {
@@ -3848,7 +3987,8 @@
      if (base::FeatureList::IsEnabled(features::kTabGroupsFocusing)) {
        if (browser_->GetTabStripModel()->GetFocusedGroup() == group_) {
          simple_menu_items_.push_back(AddChildView(BuildUnfocusGroupButton()));
-@@ -665,5 +772,9 @@
+@@ -664,6 +771,10 @@
+     }
      simple_menu_items_.push_back(
          AddChildView(BuildMoveGroupToNewWindowButton()));
 +    if (helium_spaces::HasSpaces(browser_)) {
@@ -3858,11 +3998,10 @@
  
      if (base::FeatureList::IsEnabled(features::kTabGroupsFocusing)) {
        if (browser_->GetTabStripModel()->GetFocusedGroup() == group_) {
-@@ -944,6 +1055,19 @@
-   return menu_item;
+@@ -945,6 +1056,19 @@
  }
  
-+std::unique_ptr<views::LabelButton>
+ std::unique_ptr<views::LabelButton>
 +TabGroupEditorBubbleView::BuildMoveGroupToSpaceButton() {
 +  return CreateMenuItem(
 +      TAB_GROUP_HEADER_CXMENU_MOVE_GROUP_TO_SPACE,
@@ -3875,9 +4014,10 @@
 +                                     ui::kColorMenuIcon, kDefaultIconSize));
 +}
 +
- std::unique_ptr<views::LabelButton>
++std::unique_ptr<views::LabelButton>
  TabGroupEditorBubbleView::BuildFocusGroupButton() {
    auto menu_item = CreateMenuItem(
+       TAB_GROUP_HEADER_CXMENU_FOCUS_GROUP,
 @@ -1217,6 +1341,28 @@
    }
  }
@@ -3936,8 +4076,7 @@
         IDS_SETTINGS_AUTO_ARCHIVE_TABS_DESCRIPTION},
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -343,7 +343,13 @@
-     </message>
+@@ -345,6 +345,12 @@
      <message name="IDS_SETTINGS_KEEP_PINS_DESCRIPTION" desc="Description for the toggle which makes all windows and sessions keep the same pinned tabs.">
        Pinned tabs show up in every window and stay pinned when closed. When disabled, each window keeps its own pinned tabs.
      </message>
@@ -3950,3 +4089,42 @@
      <message name="IDS_SETTINGS_AUTO_ARCHIVE_TABS" desc="Label for the dropdown which configures automatic archival of inactive tabs.">
        Automatically archive inactive tabs
      </message>
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -23,6 +23,9 @@
+ #include "chrome/browser/ui/helium/helium_layout_state_controller.h"
+ #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
+ #include "chrome/browser/ui/layout_constants.h"
++#include "chrome/browser/ui/tabs/helium_spaces_service.h"
++#include "chrome/browser/ui/tabs/helium_spaces_service_factory.h"
++#include "chrome/browser/ui/tabs/helium_spaces_util.h"
+ #include "chrome/browser/ui/tabs/organizer/organizer_panel_controller.h"
+ #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+@@ -835,11 +838,22 @@
+     return true;
+   }
+ 
+-  const auto* browser_view =
++  auto* browser_view =
+       views::AsViewClass<BrowserView>(views().browser_view.get());
+-  const auto* browser = browser_view ? browser_view->browser() : nullptr;
+-  return !browser || !browser->GetTabStripModel() ||
+-         browser->GetTabStripModel()->count() > 1;
++  auto* browser = browser_view ? browser_view->browser() : nullptr;
++  if (!browser || !browser->GetTabStripModel() ||
++      browser->GetTabStripModel()->count() > 1) {
++    return true;
++  }
++  if (helium_spaces::HasSpaces(browser)) {
++    if (const auto* service =
++            helium_spaces::HeliumSpacesServiceFactory::GetForProfile(
++                browser->GetProfile());
++        service && service->spaces().size() > 1) {
++      return true;
++    }
++  }
++  return false;
+ }
+ 
+ BrowserViewTabbedLayoutImpl::VerticalTabStripCollapsedState

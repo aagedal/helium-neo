@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/omnibox/omnibox_edit_model.cc
 +++ b/chrome/browser/ui/omnibox/omnibox_edit_model.cc
-@@ -2663,7 +2663,26 @@
+@@ -2663,7 +2663,29 @@
    // is needed earlier for metrics.
    bool is_tab_switch_action =
        action && action->ActionId() == OmniboxActionId::TAB_SWITCH;
@@ -10,11 +10,14 @@
 +  // still open a new copy, explicit WebKit matches keep their navigation, and
 +  // explicit reload / `#fragment` navigations stay in the current tab.
 +  const GURL current_url = controller_->client()->GetURL();
++  const bool is_same_page =
++      current_url.is_valid() &&
++      match.destination_url.EqualsIgnoringRef(current_url);
++  const bool is_typed_url =
++      match.type == omnibox::AutocompleteMatchType::kUrlWhatYouTyped;
 +  const bool is_same_page_or_fragment_nav =
-+      match.destination_url.has_ref() ||
-+      (match.type == omnibox::AutocompleteMatchType::kUrlWhatYouTyped &&
-+       current_url.is_valid() &&
-+       match.destination_url.EqualsIgnoringRef(current_url));
++      (is_same_page && (match.destination_url.has_ref() || is_typed_url)) ||
++      (is_typed_url && match.destination_url.has_ref());
 +  bool has_tab_switch_action =
 +      selection.line != OmniboxPopupSelection::kNoMatch &&
 +      selection.state == OmniboxPopupSelection::LineState::kNormal && !action &&
@@ -30,7 +33,7 @@
  
 --- a/chrome/browser/ui/omnibox/omnibox_edit_model_unittest.cc
 +++ b/chrome/browser/ui/omnibox/omnibox_edit_model_unittest.cc
-@@ -1488,6 +1488,60 @@
+@@ -1488,6 +1488,87 @@
              WindowOpenDisposition::kSwitchToTab);
    histogram_tester.ExpectUniqueSample("Omnibox.EventCount", 1, 1);
  }
@@ -38,7 +41,7 @@
 +TEST_F(OmniboxEditModelPopupTest,
 +       OpenNormalSelectionWithTabSwitchActionSwitchesToTab) {
 +  ACMatches matches;
-+  for (size_t i = 0; i < 3; ++i) {
++  for (size_t i = 0; i < 5; ++i) {
 +    AutocompleteMatch match(nullptr, 1000, false,
 +                            omnibox::AutocompleteMatchType::kUrlWhatYouTyped);
 +    match.keyword = u"match";
@@ -57,6 +60,19 @@
 +  matches[2].extra_headers[kHeliumWebKitHeader] = "open";
 +  matches[2].actions.push_back(
 +      base::MakeRefCounted<TabSwitchAction>(matches[2].destination_url));
++
++  matches[3].type = omnibox::AutocompleteMatchType::kHistoryUrl;
++  matches[3].destination_url = GURL("https://mail.example.com/#inbox");
++  matches[3].provider =
++      controller()->autocomplete_controller()->search_provider();
++  matches[3].actions.push_back(
++      base::MakeRefCounted<TabSwitchAction>(matches[3].destination_url));
++
++  matches[4].destination_url = GURL("https://docs.example.com/#section-2");
++  matches[4].provider =
++      controller()->autocomplete_controller()->search_provider();
++  matches[4].actions.push_back(
++      base::MakeRefCounted<TabSwitchAction>(matches[4].destination_url));
 +
 +  AutocompleteResult* result = &AutocompleteControllerPublishedResult();
 +  result->AppendMatches(matches);
@@ -84,6 +100,20 @@
 +  // Explicit WebKit matches do not switch to an existing tab.
 +  model()->OpenSelection(
 +      OmniboxPopupSelection(2, OmniboxPopupSelection::LineState::kNormal),
++      base::TimeTicks(), WindowOpenDisposition::kCurrentTab);
++  EXPECT_EQ(client()->last_log_disposition(),
++            WindowOpenDisposition::kCurrentTab);
++
++  // History/autocomplete matches with #fragments (e.g. SPAs) still switch.
++  model()->OpenSelection(
++      OmniboxPopupSelection(3, OmniboxPopupSelection::LineState::kNormal),
++      base::TimeTicks(), WindowOpenDisposition::kCurrentTab);
++  EXPECT_EQ(client()->last_log_disposition(),
++            WindowOpenDisposition::kSwitchToTab);
++
++  // Explicitly typed #fragment URLs keep navigating in the current tab.
++  model()->OpenSelection(
++      OmniboxPopupSelection(4, OmniboxPopupSelection::LineState::kNormal),
 +      base::TimeTicks(), WindowOpenDisposition::kCurrentTab);
 +  EXPECT_EQ(client()->last_log_disposition(),
 +            WindowOpenDisposition::kCurrentTab);
