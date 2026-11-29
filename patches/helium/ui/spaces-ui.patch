@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/chrome/browser/ui/cocoa/helium_spaces_menu_bridge.h
-@@ -0,0 +1,43 @@
+@@ -0,0 +1,44 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -36,6 +36,7 @@
 +  NSMutableArray* DynamicMenuItems();
 +  void RebuildMenu();
 +  void OnDynamicItemChosen(NSMenuItem* item);
++  bool ValidateDynamicItem(NSMenuItem* item) const;
 +
 +  base::WeakPtr<BrowserWindowInterface> browser_;
 +  NSMenuItem* __weak menu_item_;
@@ -46,7 +47,7 @@
 +#endif  // CHROME_BROWSER_UI_COCOA_HELIUM_SPACES_MENU_BRIDGE_H_
 --- /dev/null
 +++ b/chrome/browser/ui/cocoa/helium_spaces_menu_bridge.mm
-@@ -0,0 +1,167 @@
+@@ -0,0 +1,210 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -58,13 +59,17 @@
 +#include "base/functional/bind.h"
 +#include "base/functional/callback.h"
 +#include "base/strings/sys_string_conversions.h"
++#include "chrome/app/chrome_command_ids.h"
 +#include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/ui/browser_window.h"
 +#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 +#include "chrome/browser/ui/tabs/helium_spaces_service.h"
 +#include "chrome/browser/ui/tabs/helium_spaces_service_factory.h"
 +#include "chrome/browser/ui/tabs/helium_spaces_util.h"
 +#include "chrome/browser/ui/tabs/helium_window_spaces_controller.h"
 +#include "chrome/grit/generated_resources.h"
++#include "ui/base/accelerators/accelerator.h"
++#include "ui/base/accelerators/platform_accelerator_cocoa.h"
 +#include "ui/base/l10n/l10n_util.h"
 +#include "ui/gfx/mac/menu_text_elider_mac.h"
 +
@@ -79,32 +84,45 @@
 +
 +}  // namespace
 +
-+@interface HeliumSpacesMenuListener : NSObject <NSMenuDelegate>
++@interface HeliumSpacesMenuListener
++    : NSObject <NSMenuDelegate, NSMenuItemValidation>
 +- (instancetype)initWithSelectCallback:
 +                    (base::RepeatingCallback<void(NSMenuItem*)>)selectCallback
 +                       rebuildCallback:
-+                           (base::RepeatingClosure)rebuildCallback;
++                           (base::RepeatingClosure)rebuildCallback
++                      validateCallback:
++                          (base::RepeatingCallback<bool(NSMenuItem*)>)
++                              validateCallback;
 +- (IBAction)selectSpace:(id)sender;
 +@end
 +
 +@implementation HeliumSpacesMenuListener {
 +  base::RepeatingCallback<void(NSMenuItem*)> _selectCallback;
 +  base::RepeatingClosure _rebuildCallback;
++  base::RepeatingCallback<bool(NSMenuItem*)> _validateCallback;
 +}
 +
 +- (instancetype)initWithSelectCallback:
 +                    (base::RepeatingCallback<void(NSMenuItem*)>)selectCallback
 +                       rebuildCallback:
-+                           (base::RepeatingClosure)rebuildCallback {
++                           (base::RepeatingClosure)rebuildCallback
++                      validateCallback:
++                          (base::RepeatingCallback<bool(NSMenuItem*)>)
++                              validateCallback {
 +  if ((self = [super init])) {
 +    _selectCallback = std::move(selectCallback);
 +    _rebuildCallback = std::move(rebuildCallback);
++    _validateCallback = std::move(validateCallback);
 +  }
 +  return self;
 +}
 +
 +- (void)menuNeedsUpdate:(NSMenu*)menu {
 +  _rebuildCallback.Run();
++}
++
++- (BOOL)validateMenuItem:(NSMenuItem*)item {
++  return _validateCallback.Run(item) ? YES : NO;
 +}
 +
 +- (IBAction)selectSpace:(id)sender {
@@ -120,6 +138,9 @@
 +                                 base::Unretained(this))
 +             rebuildCallback:base::BindRepeating(
 +                                 &HeliumSpacesMenuBridge::RebuildMenu,
++                                 base::Unretained(this))
++            validateCallback:base::BindRepeating(
++                                 &HeliumSpacesMenuBridge::ValidateDynamicItem,
 +                                 base::Unretained(this))];
 +  [menu_item_.submenu setDelegate:menu_listener_];
 +}
@@ -139,7 +160,7 @@
 +  NSMutableArray* array =
 +      [[NSMutableArray alloc] initWithCapacity:[menu numberOfItems]];
 +  for (NSMenuItem* item in menu.itemArray) {
-+    if (item.target == menu_listener_) {
++    if (item.target == menu_listener_ || item_to_space_id_.contains(item)) {
 +      [array addObject:item];
 +    }
 +  }
@@ -184,16 +205,33 @@
 +    }
 +    NSString* title =
 +        base::SysUTF16ToNSString(gfx::ElideMenuItemTitle(label));
-+    NSString* key_equivalent =
-+        i < 9 ? [NSString stringWithFormat:@"%zu", i + 1] : @"";
-+    NSMenuItem* item = [[NSMenuItem alloc] initWithTitle:title
-+                                                  action:@selector(selectSpace:)
-+                                           keyEquivalent:key_equivalent];
++    NSMenuItem* item = nil;
 +    if (i < 9) {
-+      item.keyEquivalentModifierMask =
-+          NSEventModifierFlagControl | NSEventModifierFlagOption;
++      const int command_id = IDC_HELIUM_SWITCH_SPACE_1 + static_cast<int>(i);
++      NSString* key_equivalent = @"";
++      NSUInteger modifier_mask = 0;
++      if (BrowserWindow* window = BrowserWindow::FromBrowser(browser_.get());
++          window && window->GetAcceleratorProvider()) {
++        ui::Accelerator accel;
++        if (window->GetAcceleratorProvider()->GetAcceleratorForCommandId(
++                command_id, &accel)) {
++          KeyEquivalentAndModifierMask* equivalent =
++              ui::GetKeyEquivalentAndModifierMaskFromAccelerator(accel);
++          key_equivalent = equivalent.keyEquivalent;
++          modifier_mask = equivalent.modifierMask;
++        }
++      }
++      item = [[NSMenuItem alloc] initWithTitle:title
++                                        action:@selector(commandDispatch:)
++                                 keyEquivalent:key_equivalent];
++      item.keyEquivalentModifierMask = modifier_mask;
++      item.tag = command_id;
++    } else {
++      item = [[NSMenuItem alloc] initWithTitle:title
++                                        action:@selector(selectSpace:)
++                                 keyEquivalent:@""];
++      item.target = menu_listener_;
 +    }
-+    item.target = menu_listener_;
 +    item.state = (space.id == active_space_id) ? NSControlStateValueOn
 +                                               : NSControlStateValueOff;
 +    item_to_space_id_[item] = space.id;
@@ -201,8 +239,14 @@
 +  }
 +}
 +
++bool HeliumSpacesMenuBridge::ValidateDynamicItem(NSMenuItem* item) const {
++  return browser_ && !browser_->IsDeleteScheduled() &&
++         helium_spaces::HasSpaces(browser_.get()) &&
++         item_to_space_id_.contains(item);
++}
++
 +void HeliumSpacesMenuBridge::OnDynamicItemChosen(NSMenuItem* item) {
-+  if (!browser_) {
++  if (!browser_ || browser_->IsDeleteScheduled()) {
 +    return;
 +  }
 +  auto it = item_to_space_id_.find(item);
@@ -846,7 +890,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_TABS_SHARED_HELIUM_SPACES_MENU_BUTTON_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/tabs/shared/helium_spaces_menu_button.cc
-@@ -0,0 +1,198 @@
+@@ -0,0 +1,199 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -990,6 +1034,7 @@
 +    on_menu_will_show_.Run();
 +  }
 +
++  menu_runner_.reset();
 +  menu_model_ =
 +      std::make_unique<HeliumSpacesMenuModel>(browser_, GetColorProvider());
 +  menu_runner_ = std::make_unique<views::MenuRunner>(
@@ -1047,7 +1092,7 @@
 +END_METADATA
 --- /dev/null
 +++ b/chrome/browser/ui/views/tabs/vertical/helium_spaces_swipe_controller.h
-@@ -0,0 +1,59 @@
+@@ -0,0 +1,62 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1103,13 +1148,16 @@
 +  float cumulative_x_ = 0.0f;
 +  float cumulative_y_ = 0.0f;
 +  bool has_triggered_in_current_gesture_ = false;
++#if BUILDFLAG(IS_MAC)
++  bool suppress_horizontal_momentum_ = false;
++#endif
 +  base::TimeTicks last_event_time_;
 +};
 +
 +#endif  // CHROME_BROWSER_UI_VIEWS_TABS_VERTICAL_HELIUM_SPACES_SWIPE_CONTROLLER_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/tabs/vertical/helium_spaces_swipe_controller.cc
-@@ -0,0 +1,178 @@
+@@ -0,0 +1,200 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1169,49 +1217,71 @@
 +
 +#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
 +void HeliumSpacesSwipeController::OnMouseEvent(ui::MouseEvent* event) {
-+  if (!event->IsMouseWheelEvent() || !CanSwipeSpaces()) {
++  if (!event->IsMouseWheelEvent()) {
++    return;
++  }
++  if (!CanSwipeSpaces()) {
++    if (gesture_state_ != GestureState::kNone) {
++      ResetGesture();
++    }
 +    return;
 +  }
 +
 +  ui::MouseWheelEvent* wheel_event = event->AsMouseWheelEvent();
-+  ProcessSwipeOffset(static_cast<float>(wheel_event->x_offset()),
-+                     static_cast<float>(wheel_event->y_offset()), wheel_event);
++  const float x_offset = static_cast<float>(wheel_event->x_offset());
++  const float y_offset = static_cast<float>(wheel_event->y_offset());
++  if (gesture_state_ == GestureState::kVerticalPassthrough && x_offset != 0.0f &&
++      y_offset == 0.0f) {
++    ResetGesture();
++  }
++  ProcessSwipeOffset(x_offset, y_offset, wheel_event);
 +}
 +#elif BUILDFLAG(IS_MAC)
 +void HeliumSpacesSwipeController::OnScrollEvent(ui::ScrollEvent* event) {
 +  if (!CanSwipeSpaces()) {
++    if (gesture_state_ != GestureState::kNone ||
++        suppress_horizontal_momentum_) {
++      ResetGesture();
++      suppress_horizontal_momentum_ = false;
++    }
 +    return;
 +  }
 +
 +  if (event->type() == ui::EventType::kScrollFlingStart ||
 +      event->type() == ui::EventType::kScrollFlingCancel) {
-+    if (gesture_state_ == GestureState::kHorizontalSwipe) {
++    if (gesture_state_ == GestureState::kHorizontalSwipe ||
++        suppress_horizontal_momentum_) {
 +      event->SetHandled();
 +      event->StopPropagation();
 +    }
 +    ResetGesture();
++    suppress_horizontal_momentum_ = false;
 +    return;
 +  }
 +
 +  if (event->momentum_phase() != ui::EventMomentumPhase::NONE) {
-+    if (gesture_state_ == GestureState::kHorizontalSwipe) {
++    if (gesture_state_ == GestureState::kHorizontalSwipe ||
++        suppress_horizontal_momentum_) {
 +      event->SetHandled();
 +      event->StopPropagation();
 +    }
 +    if (event->momentum_phase() == ui::EventMomentumPhase::END) {
 +      ResetGesture();
++      suppress_horizontal_momentum_ = false;
 +    }
 +    return;
 +  }
 +
 +  if (event->scroll_event_phase() == ui::ScrollEventPhase::kBegan) {
 +    ResetGesture();
++    suppress_horizontal_momentum_ = false;
 +  }
 +
 +  if (event->scroll_event_phase() == ui::ScrollEventPhase::kEnd) {
 +    if (gesture_state_ == GestureState::kHorizontalSwipe) {
 +      event->SetHandled();
 +      event->StopPropagation();
++      suppress_horizontal_momentum_ = true;
 +    }
 +    ResetGesture();
 +    return;
@@ -1229,11 +1299,11 @@
 +      (now - last_event_time_) > kGestureResetTimeout) {
 +    ResetGesture();
 +  }
-+  last_event_time_ = now;
 +
 +  if (gesture_state_ == GestureState::kVerticalPassthrough) {
 +    return;
 +  }
++  last_event_time_ = now;
 +
 +  cumulative_x_ += x_offset;
 +  cumulative_y_ += y_offset;
@@ -1395,7 +1465,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_TABS_VERTICAL_HELIUM_SPACES_SWITCHER_VIEW_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/tabs/vertical/helium_spaces_switcher_view.cc
-@@ -0,0 +1,662 @@
+@@ -0,0 +1,663 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1928,6 +1998,7 @@
 +  const ui::ColorProvider* cp = GetColorProvider();
 +  const bool dark_mode =
 +      cp ? color_utils::IsDark(cp->GetColor(kColorToolbar)) : true;
++  context_menu_runner_.reset();
 +  context_menu_model_ = std::make_unique<HeliumSpaceContextMenuModel>(
 +      browser_, space_id, dark_mode);
 +  context_menu_runner_ = std::make_unique<views::MenuRunner>(
@@ -2579,15 +2650,18 @@
    gemini_button_ =
        content_area_view_->AddChildView(std::make_unique<views::View>());
  
-@@ -217,6 +244,11 @@
-     focus_swipe_controller_ =
-         std::make_unique<VerticalTabStripFocusSwipeController>(this);
-   }
-+
+@@ -214,9 +241,14 @@
+   shadow_frame_->SetProperty(views::kViewIgnoredByLayoutKey, true);
+ 
 +  if (helium_spaces::HasSpaces(browser_view->browser())) {
 +    spaces_swipe_controller_ =
 +        std::make_unique<HeliumSpacesSwipeController>(this);
 +  }
++
+   if (base::FeatureList::IsEnabled(features::kTabGroupsFocusing)) {
+     focus_swipe_controller_ =
+         std::make_unique<VerticalTabStripFocusSwipeController>(this);
+   }
  
    SetNotifyEnterExitOnChild(true);
    UpdateInteriorMargin();
@@ -3317,7 +3391,7 @@
  
 -    layouts.child_layouts.emplace_back(child, true, bounds);
 +  layout_section(global_children);
-+  if (!global_children.empty() && !space_children.empty()) {
++  if (!global_children.empty() && !space_children.empty() && total_height > 0) {
 +    y = total_height + PinnedTabContainerView::kGlobalPinSectionGap;
    }
 +  layout_section(space_children);
@@ -3355,25 +3429,29 @@
    return gfx::Size(min_width, TabStyle::Get()->GetStandardHeight());
  }
  
-@@ -57,6 +67,8 @@
+@@ -57,6 +67,9 @@
    int x = 0;
    const int container_height = TabStyle::Get()->GetStandardHeight();
    size_t visible_count = 0;
-+  bool saw_global = false;
++  bool has_prev_child = false;
++  bool prev_is_global = false;
 +  bool added_section_gap = false;
  
    for (auto* child : children) {
      views::SizeBounds child_size_bounds =
-@@ -73,6 +85,14 @@
+@@ -73,6 +86,17 @@
        continue;
      }
  
++    const bool is_floating = drag_data && drag_data->should_float;
 +    const bool is_global = IsChildGlobalPin(child);
-+    if (is_global) {
-+      saw_global = true;
-+    } else if (saw_global && !added_section_gap) {
-+      x += PinnedTabContainerView::kGlobalPinHorizontalGap;
-+      added_section_gap = true;
++    if (!is_floating) {
++      if (has_prev_child && prev_is_global != is_global && !added_section_gap) {
++        x += PinnedTabContainerView::kGlobalPinHorizontalGap;
++        added_section_gap = true;
++      }
++      has_prev_child = true;
++      prev_is_global = is_global;
 +    }
 +
      bounds.set_x(drag_data ? drag_data->offset.x() : x);
@@ -3650,7 +3728,7 @@
  #include "ui/views/controls/separator.h"
  #include "ui/views/controls/styled_label.h"
  #include "ui/views/interaction/element_tracker_views.h"
-@@ -201,6 +208,98 @@
+@@ -201,6 +208,101 @@
    return accelerator.GetShortcutText();
  }
  
@@ -3724,6 +3802,9 @@
 +      }
 +      target_space_id = space_ids_[offset];
 +    }
++    if (target_space_id.empty() || !service->FindSpace(target_space_id)) {
++      return;
++    }
 +    const gfx::Range range =
 +        model->group_model()->GetTabGroup(group_)->ListTabs();
 +    if (!range.is_empty()) {
@@ -3749,7 +3830,7 @@
  }  // namespace
  
  namespace saved_tab_group_prefs = tab_groups::saved_tab_groups::prefs;
-@@ -620,6 +719,7 @@
+@@ -620,6 +722,7 @@
    save_group_icon_ = nullptr;
    save_group_label_ = nullptr;
    footer_ = nullptr;
@@ -3757,7 +3838,7 @@
  
    RemoveAllChildViews();
  
-@@ -644,5 +744,9 @@
+@@ -644,5 +747,9 @@
      simple_menu_items_.push_back(
          AddChildView(BuildMoveGroupToNewWindowButton()));
 +    if (helium_spaces::HasSpaces(browser_)) {
@@ -3767,7 +3848,7 @@
      if (base::FeatureList::IsEnabled(features::kTabGroupsFocusing)) {
        if (browser_->GetTabStripModel()->GetFocusedGroup() == group_) {
          simple_menu_items_.push_back(AddChildView(BuildUnfocusGroupButton()));
-@@ -665,5 +769,9 @@
+@@ -665,5 +772,9 @@
      simple_menu_items_.push_back(
          AddChildView(BuildMoveGroupToNewWindowButton()));
 +    if (helium_spaces::HasSpaces(browser_)) {
@@ -3777,7 +3858,7 @@
  
      if (base::FeatureList::IsEnabled(features::kTabGroupsFocusing)) {
        if (browser_->GetTabStripModel()->GetFocusedGroup() == group_) {
-@@ -944,6 +1052,19 @@
+@@ -944,6 +1055,19 @@
    return menu_item;
  }
  
@@ -3797,7 +3878,7 @@
  std::unique_ptr<views::LabelButton>
  TabGroupEditorBubbleView::BuildFocusGroupButton() {
    auto menu_item = CreateMenuItem(
-@@ -1217,6 +1338,27 @@
+@@ -1217,6 +1341,28 @@
    }
  }
  
@@ -3806,6 +3887,7 @@
 +    return;
 +  }
 +  base::WeakPtr<views::Widget> widget = GetWidget()->GetWeakPtr();
++  move_to_space_menu_runner_.reset();
 +  move_to_space_menu_model_ = std::make_unique<MoveGroupToSpaceMenuModel>(
 +      browser_, group_, GetColorProvider(),
 +      base::BindOnce(

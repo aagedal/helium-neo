@@ -1,11 +1,12 @@
 --- a/chrome/browser/ui/tabs/tab_strip_model.h
 +++ b/chrome/browser/ui/tabs/tab_strip_model.h
-@@ -1601,6 +1601,9 @@
+@@ -1601,6 +1601,10 @@
    // Position of the active tab in `mru_cycle_list_`.
    size_t mru_cycle_position_ = 0;
  
-+  // Space ID that `mru_cycle_list_` was built for.
++  // Space ID and total tab count that `mru_cycle_list_` was built for.
 +  std::string mru_cycle_space_id_;
++  int mru_cycle_total_count_ = 0;
 +
    base::WeakPtrFactory<TabStripModel> weak_factory_{this};
  };
@@ -20,15 +21,72 @@
  #include "chrome/browser/ui/tabs/split_tab_metrics.h"
  #include "chrome/browser/ui/tabs/tab_change_type.h"
  #include "chrome/browser/ui/tabs/tab_close_types_data.h"
-@@ -1378,6 +1379,7 @@
+@@ -1378,6 +1379,8 @@
    for (int index = 0; index < count() && !has_replacement; ++index) {
      has_replacement = (index < static_cast<int>(group_range.start()) ||
                         index >= static_cast<int>(group_range.end())) &&
 +                      helium_spaces::IsTabInActiveSpace(this, index) &&
++                      !IsTabCollapsed(index) &&
                        !helium_pins::WouldShowHibernatedPin(*this, index);
    }
    if (!has_replacement) {
-@@ -3966,8 +3968,28 @@
+@@ -1431,9 +1434,32 @@
+   if ((close_types & TabCloseTypes::CLOSE_USER_GESTURE) && !closing_all_ &&
+       delegate_
+           ->HandleUserClosingTabs({GetTabForWebContents(contents)->GetHandle()})
+           .empty()) {
+     return;
+   }
+ 
++  if (!closing_all_ && delegate_->IsNormalWindow() &&
++      helium_spaces::HasSpaces(this)) {
++    tabs::TabInterface* closing_tab = GetTabForWebContents(contents);
++    if (closing_tab && helium_spaces::IsTabInActiveSpace(this, closing_tab) &&
++        !helium_pins::IsPersistentPin(closing_tab)) {
++      std::set<tabs::TabInterface*> closing_set = {closing_tab};
++      bool any_remaining_in_space = false;
++      for (int i = 0; i < count(); ++i) {
++        tabs::TabInterface* t = GetTabAtIndex(i);
++        if (t != closing_tab && helium_spaces::IsTabInActiveSpace(this, t) &&
++            !IsTabCollapsed(i) &&
++            !helium_pins::WouldShowHibernatedPin(*this, i)) {
++          any_remaining_in_space = true;
++          break;
++        }
++      }
++      if (!any_remaining_in_space &&
++          helium_spaces::HasTabsInOtherSpaces(this, closing_set)) {
++        delegate_->AddTabAt(GURL(), -1, true);
++      }
++    }
++  }
++
+   CloseTabs({contents}, close_types);
+ }
+@@ -1969,5 +1995,22 @@
+ void TabStripModel::SelectLastTab(TabStripUserGestureDetails detail) {
+   if (!empty()) {
++    if (helium_spaces::HasSpaces(this)) {
++      const std::optional<tab_groups::TabGroupId> focused_group =
++          GetFocusedGroup();
++      for (int i = count() - 1; i >= 0; --i) {
++        tabs::TabInterface* tab = GetTabAtIndex(i);
++        if (!helium_spaces::IsTabInActiveSpace(this, tab) ||
++            IsTabCollapsed(i)) {
++          continue;
++        }
++        if (focused_group.has_value() && tab->GetGroup() != focused_group) {
++          continue;
++        }
++        ActivateTab(tab, detail);
++        return;
++      }
++      return;
++    }
+     ActivateTab(*rbegin(), detail);
+   }
+ }
+@@ -3966,8 +4009,29 @@
        web_contents_to_close.push_back(t->GetContents());
      }
    }
@@ -44,6 +102,7 @@
 +      tabs::TabInterface* t = GetTabAtIndex(i);
 +      if (!closing_set.contains(t) &&
 +          helium_spaces::IsTabInActiveSpace(this, t) &&
++          !IsTabCollapsed(i) &&
 +          !helium_pins::WouldShowHibernatedPin(*this, i)) {
 +        any_remaining_in_space = true;
 +        break;
@@ -59,7 +118,7 @@
        delegate()->IsNormalWindow()) {
      delegate()->AddTabAt(GURL(), -1, true);
    }
-@@ -4412,7 +4434,10 @@
+@@ -4412,7 +4476,10 @@
    for (auto it = start_it; it != end(); ++it) {
      tabs::TabInterface* tab = *it;
  
@@ -71,7 +130,7 @@
      if (focused_group.has_value() && tab->GetGroup() != focused_group) {
        continue;
      }
-@@ -4980,8 +5005,18 @@
+@@ -4980,8 +5047,24 @@
  
  void TabStripModel::SelectMRUTab(TabRelativeDirection direction,
                                   TabStripUserGestureDetails detail) {
@@ -85,18 +144,25 @@
 +    }
 +  }
 +
-+  // Tabs opened or closed while cycling, or switching spaces, leave stale
-+  // indices, so start over.
++  // Tabs opened or closed while cycling (in any Space), or switching spaces,
++  // leave stale indices, so start over.
++  const bool has_stale_index =
++      std::ranges::any_of(mru_cycle_list_, [this](int idx) {
++        return !ContainsIndex(idx) ||
++               !helium_spaces::IsTabInActiveSpace(this, idx);
++      });
 +  if (mru_cycle_list_.size() != visible_count ||
-+      mru_cycle_space_id_ != active_space) {
++      mru_cycle_total_count_ != count() ||
++      mru_cycle_space_id_ != active_space || has_stale_index) {
      StopMRUCycling();
    }
  
-@@ -4993,8 +5028,11 @@
+@@ -4993,8 +5076,12 @@
        return;
      }
  
 +    mru_cycle_space_id_ = active_space;
++    mru_cycle_total_count_ = count();
      for (int i = 0; i < count(); ++i) {
 -      mru_cycle_list_.push_back(i);
 +      if (helium_spaces::IsTabInActiveSpace(this, i)) {
@@ -105,15 +171,16 @@
      }
  
      std::sort(mru_cycle_list_.begin(), mru_cycle_list_.end(),
-@@ -5028,6 +5066,7 @@
+@@ -5028,6 +5115,8 @@
  void TabStripModel::StopMRUCycling() {
    mru_cycle_list_.clear();
    mru_cycle_position_ = 0;
 +  mru_cycle_space_id_.clear();
++  mru_cycle_total_count_ = 0;
  }
  
  std::vector<int> TabStripModel::GetTabCycleOrder(
-@@ -5046,6 +5085,7 @@
+@@ -5046,6 +5135,7 @@
      if (i == active_index()) {
        active_position = order.size();
      } else if (IsTabCollapsed(i) ||
@@ -121,7 +188,7 @@
                 (focused_group.has_value() &&
                  !tabs::TabStripModelSelectionState::IsTabValidInFocusedGroup(
                      GetTabAtIndex(i), focused_group))) {
-@@ -5084,6 +5124,10 @@
+@@ -5084,6 +5174,10 @@
        return true;
      }
  
@@ -132,7 +199,7 @@
      // Do not select the tab if it is not part of the focused state.
      return focused_group.has_value() &&
             !tabs::TabStripModelSelectionState::IsTabValidInFocusedGroup(
-@@ -5150,19 +5194,37 @@
+@@ -5150,19 +5244,37 @@
  
    // Calculate the target index the tabs needs to moved to. This will be the
    // destination index of the current tab at moving_index_range.start().
@@ -174,7 +241,7 @@
    }
  
    std::optional<tab_groups::TabGroupId> current_group =
-@@ -5198,7 +5260,12 @@
+@@ -5198,7 +5310,12 @@
                             : tabs_in_group.start();
          target_group = std::nullopt;
        } else {
@@ -188,7 +255,7 @@
        }
      }
    }
-@@ -6623,6 +6690,9 @@
+@@ -6623,6 +6740,9 @@
        if (!ContainsIndex(index)) {
          return false;
        }
@@ -217,7 +284,7 @@
  #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
  #include "chrome/browser/ui/tabs/split_tab_metrics.h"
  #include "chrome/browser/ui/tabs/tab_enums.h"
-@@ -477,6 +480,26 @@
+@@ -477,6 +480,27 @@
  
    if (model->count() == 1 && IsNormalWindow() && KeepsWindowsWithoutTabs()) {
      AddTabAt(GURL(), -1, true, std::nullopt, false);
@@ -232,6 +299,7 @@
 +      tabs::TabInterface* candidate = model->GetTabAtIndex(i);
 +      if (candidate != tab_interface &&
 +          helium_spaces::IsTabInActiveSpace(model, candidate) &&
++          !model->IsTabCollapsed(i) &&
 +          !helium_pins::WouldShowHibernatedPin(*model, i)) {
 +        has_other_in_space = true;
 +        break;

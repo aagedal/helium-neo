@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/archived_tabs_service.h
-@@ -0,0 +1,167 @@
+@@ -0,0 +1,168 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -115,6 +115,7 @@
 +      TabStripModel* tab_strip_model,
 +      const TabStripModelChange& change,
 +      const TabStripSelectionChange& selection) override;
++  void OnTabStripModelDestroyed(TabStripModel* tab_strip_model) override;
 +
 +  bool IsTrackedBrowser(BrowserWindowInterface* browser) const;
 +  void TrackExistingBrowsers();
@@ -170,7 +171,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_ARCHIVED_TABS_SERVICE_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/archived_tabs_service.cc
-@@ -0,0 +1,607 @@
+@@ -0,0 +1,657 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -192,6 +193,7 @@
 +#include "chrome/browser/ui/navigator/browser_navigator.h"
 +#include "chrome/browser/ui/navigator/browser_navigator_params.h"
 +#include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
++#include "chrome/browser/ui/tabs/pane_settings.h"
 +#include "chrome/browser/ui/tabs/tab_enums.h"
 +#include "chrome/browser/ui/tabs/tab_strip_model.h"
 +#include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
@@ -202,6 +204,7 @@
 +#include "components/tabs/public/split_tab_data.h"
 +#include "components/tabs/public/tab_alert.h"
 +#include "components/tabs/public/tab_interface.h"
++#include "content/public/browser/devtools_agent_host.h"
 +#include "content/public/browser/web_contents.h"
 +#include "content/public/common/url_constants.h"
 +#include "ui/base/base_window.h"
@@ -240,19 +243,26 @@
 +             : contents->GetVisibleURL();
 +}
 +
-+bool IsNewTabOrBlankUrl(const GURL& url) {
-+  if (!url.is_valid() || url.is_empty() || url.IsAboutBlank()) {
-+    return true;
++constexpr size_t kMaxArchivableUrlBytes = 32 * 1024;
++
++bool IsArchivableUrl(const GURL& url) {
++  if (!url.is_valid() || url.is_empty() || url.IsAboutBlank() ||
++      url.spec().size() > kMaxArchivableUrlBytes) {
++    return false;
 +  }
 +  if (url.spec() == chrome::kChromeUISplitViewNewTabPageURL) {
-+    return true;
++    return false;
 +  }
 +  if (url.SchemeIs(content::kChromeUIScheme) &&
 +      (url.host() == chrome::kChromeUINewTabHost ||
 +       url.host() == chrome::kChromeUINewTabPageHost)) {
-+    return true;
++    return false;
 +  }
-+  return false;
++  // Exclude ephemeral or pref-bloating schemes (data:, blob:, javascript:,
++  // devtools:).
++  return url.SchemeIsHTTPOrHTTPS() || url.SchemeIsFile() ||
++         url.SchemeIs(content::kChromeUIScheme) ||
++         url.SchemeIs(content::kViewSourceScheme);
 +}
 +
 +bool HasBlockingTabAlert(tabs::TabInterface* tab) {
@@ -349,11 +359,15 @@
 +  }
 +
 +  const GURL url = it->url;
-+  archived_tabs_.erase(it);
-+  SaveToPrefs();
-+  NotifyObservers();
++  if (!url.is_valid()) {
++    archived_tabs_.erase(it);
++    SaveToPrefs();
++    NotifyObservers();
++    return false;
++  }
 +
-+  BrowserWindowInterface* target_browser = browser;
++  BrowserWindowInterface* target_browser =
++      IsTrackedBrowser(browser) ? browser : nullptr;
 +  if (!target_browser && profile_) {
 +    ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
 +        [&](BrowserWindowInterface* candidate) {
@@ -365,15 +379,23 @@
 +        });
 +  }
 +
-+  if (!target_browser || !url.is_valid()) {
-+    return true;
++  if (!target_browser) {
++    return false;
 +  }
++
++  archived_tabs_.erase(it);
++  SaveToPrefs();
++  NotifyObservers();
 +
 +  NavigateParams params(target_browser, url, ui::PAGE_TRANSITION_AUTO_BOOKMARK);
 +  params.disposition = disposition;
-+  params.window_action = NavigateParams::WindowAction::kShowWindow;
++  params.window_action =
++      disposition == WindowOpenDisposition::kNewBackgroundTab
++          ? NavigateParams::WindowAction::kNoAction
++          : NavigateParams::WindowAction::kShowWindow;
 +  Navigate(&params);
-+  if (target_browser->GetWindow()) {
++  if (disposition != WindowOpenDisposition::kNewBackgroundTab &&
++      target_browser->GetWindow()) {
 +    target_browser->GetWindow()->Activate();
 +  }
 +  return true;
@@ -413,7 +435,7 @@
 +  }
 +
 +  const base::TimeDelta max_inactivity = base::Days(archive_after_days);
-+  std::vector<std::pair<BrowserWindowInterface*, tabs::TabHandle>> candidates;
++  std::vector<tabs::TabHandle> candidates;
 +
 +  ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
 +      [&](BrowserWindowInterface* browser) {
@@ -429,27 +451,30 @@
 +
 +        for (int i = 0; i < tab_strip->count(); ++i) {
 +          if (CanAutoArchiveTab(tab_strip, i, now, max_inactivity)) {
-+            candidates.emplace_back(browser,
-+                                    tab_strip->GetTabAtIndex(i)->GetHandle());
++            candidates.push_back(tab_strip->GetTabAtIndex(i)->GetHandle());
 +          }
 +        }
 +        return true;
 +      });
 +
 +  size_t archived_count = 0;
-+  for (const auto& [browser, handle] : candidates) {
++  for (tabs::TabHandle handle : candidates) {
 +    tabs::TabInterface* tab = handle.Get();
-+    if (!tab || !IsTrackedBrowser(browser)) {
++    if (!tab) {
++      continue;
++    }
++    BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
++    if (!IsTrackedBrowser(browser)) {
 +      continue;
 +    }
 +    TabStripModel* tab_strip = browser->GetTabStripModel();
-+    if (!tab_strip || tab_strip->count() <= 1 || tab_strip->closing_all()) {
++    if (!tab_strip || tab_strip->count() <= 1 || tab_strip->closing_all() ||
++        !tab_strip->delegate() || !tab_strip->delegate()->IsTabStripEditable()) {
 +      continue;
 +    }
 +    const int index = tab_strip->GetIndexOfTab(tab);
 +    if (index == TabStripModel::kNoTab ||
-+        !IsSingleTabEligibleForAutoArchive(tab_strip, index, now,
-+                                           max_inactivity)) {
++        !CanAutoArchiveTab(tab_strip, index, now, max_inactivity)) {
 +      continue;
 +    }
 +
@@ -461,10 +486,14 @@
 +    }
 +    const base::Time last_active = GetEffectiveLastActiveTime(contents, now);
 +
-+    AddArchivedEntry(url, title, now, last_active);
-+    fallback_active_times_.erase(contents);
 +    tab_strip->CloseWebContentsAt(index, TabCloseTypes::CLOSE_NONE);
-+    ++archived_count;
++    // Only record the archived entry if the tab actually closed.
++    if (!handle.Get() ||
++        tab_strip->GetIndexOfTab(handle.Get()) == TabStripModel::kNoTab) {
++      fallback_active_times_.erase(contents);
++      AddArchivedEntry(url, title, now, last_active);
++      ++archived_count;
++    }
 +  }
 +
 +  if (archived_count > 0) {
@@ -479,9 +508,7 @@
 +  periodic_check_timer_.Stop();
 +  pref_change_registrar_.Reset();
 +  browser_collection_observation_.Reset();
-+  for (TabStripModel* tab_strip : observed_tab_strips_) {
-+    tab_strip->RemoveObserver(this);
-+  }
++  TabStripModelObserver::StopObservingAll(this);
 +  observed_tab_strips_.clear();
 +  fallback_active_times_.clear();
 +}
@@ -502,6 +529,16 @@
 +      }
 +    }
 +    tab_strip->RemoveObserver(this);
++  }
++}
++
++void ArchivedTabsService::OnTabStripModelDestroyed(
++    TabStripModel* tab_strip_model) {
++  observed_tab_strips_.erase(tab_strip_model);
++  for (int i = 0; i < tab_strip_model->count(); ++i) {
++    if (content::WebContents* contents = tab_strip_model->GetWebContentsAt(i)) {
++      fallback_active_times_.erase(contents);
++    }
 +  }
 +}
 +
@@ -532,8 +569,13 @@
 +      break;
 +  }
 +
-+  if (selection.active_tab_changed() && selection.new_contents) {
-+    fallback_active_times_[selection.new_contents] = now;
++  if (selection.active_tab_changed()) {
++    if (selection.old_contents) {
++      fallback_active_times_[selection.old_contents] = now;
++    }
++    if (selection.new_contents) {
++      fallback_active_times_[selection.new_contents] = now;
++    }
 +  }
 +}
 +
@@ -585,6 +627,12 @@
 +    return now;
 +  }
 +  base::Time last_active = contents->GetLastActiveTime();
++  if (auto it = fallback_active_times_.find(contents);
++      it != fallback_active_times_.end()) {
++    if (last_active.is_null() || it->second > last_active) {
++      return it->second;
++    }
++  }
 +  if (!last_active.is_null()) {
 +    return last_active;
 +  }
@@ -602,15 +650,23 @@
 +    return false;
 +  }
 +  if (tab->IsPinned() || tab->IsActivated() || tab->IsVisible() ||
-+      tab_strip->IsTabInForeground(index)) {
++      tab_strip->IsTabInForeground(index) || !tab_strip->IsTabClosable(tab)) {
 +    return false;
 +  }
 +  content::WebContents* contents = tab->GetContents();
-+  if (!contents || HasBlockingTabAlert(tab)) {
++  if (!contents || HasBlockingTabAlert(tab) ||
++      contents->NeedToFireBeforeUnload() ||
++      content::DevToolsAgentHost::IsDebuggerAttached(contents)) {
++    return false;
++  }
++  if (const tabs::PaneSettings* pane_settings =
++          tabs::PaneSettings::FromWebContents(contents);
++      pane_settings && (pane_settings->refresh_seconds() > 0 ||
++                        !pane_settings->monitor_selector().empty())) {
 +    return false;
 +  }
 +  const GURL url = GetArchivableUrl(contents);
-+  if (IsNewTabOrBlankUrl(url)) {
++  if (!IsArchivableUrl(url)) {
 +    return false;
 +  }
 +  const base::Time last_active = GetEffectiveLastActiveTime(contents, now);
@@ -656,7 +712,6 @@
 +  }
 +
 +  const base::ListValue& list = prefs_->GetList(prefs::kHeliumArchivedTabs);
-+  int32_t max_id = 0;
 +  for (const base::Value& value : list) {
 +    const base::DictValue* dict = value.GetIfDict();
 +    if (!dict) {
@@ -672,12 +727,9 @@
 +    }
 +
 +    ArchivedTab tab;
-+    tab.id = dict->FindInt(kKeyId).value_or(0);
-+    if (tab.id <= 0) {
-+      tab.id = ++max_id;
-+    } else {
-+      max_id = std::max(max_id, tab.id);
-+    }
++    // Assign fresh monotonic runtime IDs on load so malformed or duplicate
++    // persisted IDs can never collide or overflow.
++    tab.id = next_id_++;
 +    tab.url = std::move(url);
 +    if (const std::string* title = dict->FindString(kKeyTitle)) {
 +      tab.title = base::UTF8ToUTF16(*title);
@@ -700,7 +752,6 @@
 +      break;
 +    }
 +  }
-+  next_id_ = max_id + 1;
 +}
 +
 +void ArchivedTabsService::SaveToPrefs() {
@@ -1640,7 +1691,7 @@
  constexpr size_t kMaxTabsWithoutQuery = 6;
  constexpr size_t kMaxCommandEntries = 10;
  constexpr size_t kMaxCommandsWithQuery = 2;
-@@ -958,6 +961,32 @@
+@@ -958,6 +961,46 @@
      tabs.resize(kMaxTabsWithQuery);
    }
  
@@ -1668,12 +1719,26 @@
 +                    std::u16string(), /*keep_search_intent_params=*/true);
 +      return std::ranges::contains(archived_urls, stripped);
 +    });
++    if (default_entry && default_entry->match &&
++        !AutocompleteMatch::IsSearchType(default_entry->match->type) &&
++        !default_entry->match->extra_headers.contains(kHeliumWebKitHeader)) {
++      const GURL stripped =
++          default_entry->match->stripped_destination_url.is_valid()
++              ? default_entry->match->stripped_destination_url
++              : AutocompleteMatch::GURLToStrippedGURL(
++                    default_entry->match->destination_url, input_,
++                    template_url_service, std::u16string(),
++                    /*keep_search_intent_params=*/true);
++      if (std::ranges::contains(archived_urls, stripped)) {
++        default_entry.reset();
++      }
++    }
 +  }
 +
    // Tabs whose title or host matches every term are listed before a default
    // search, so typing part of a tab's name and pressing Enter switches to it.
    // A default URL match stays first, as in the address bar.
-@@ -980,6 +1009,9 @@
+@@ -980,6 +1023,9 @@
    }
    if (default_entry) {
      entries_.push_back(std::move(*default_entry));
@@ -1683,15 +1748,19 @@
    }
    for (Entry& entry : match_entries) {
      entries_.push_back(std::move(entry));
-@@ -1194,6 +1226,15 @@
+@@ -1194,6 +1240,19 @@
      Dismiss();
      return;
    }
 +  if (entry.archived_tab_id) {
 +    if (ArchivedTabsService* archived_service =
 +            ArchivedTabsServiceFactory::GetForProfile(browser_->GetProfile())) {
++      const WindowOpenDisposition restore_disposition =
++          disposition == WindowOpenDisposition::kCurrentTab
++              ? WindowOpenDisposition::kNewForegroundTab
++              : disposition;
 +      archived_service->RestoreArchivedTab(*entry.archived_tab_id, browser_,
-+                                           disposition);
++                                           restore_disposition);
 +    }
 +    Dismiss();
 +    return;
@@ -1699,7 +1768,7 @@
    if (entry.command) {
      // Run once the overlay has closed, so commands that move focus, such as
      // find in page, keep it.
-@@ -1336,6 +1377,72 @@
+@@ -1336,6 +1395,88 @@
    return tabs;
  }
  
@@ -1719,6 +1788,21 @@
 +    return {};
 +  }
 +
++  GURL active_stripped;
++  if (TabStripModel* tab_strip = browser_->GetTabStripModel()) {
++    if (content::WebContents* active_contents =
++            tab_strip->GetActiveWebContents()) {
++      const GURL& active_url = active_contents->GetLastCommittedURL().is_valid()
++                                   ? active_contents->GetLastCommittedURL()
++                                   : active_contents->GetVisibleURL();
++      if (active_url.is_valid()) {
++        active_stripped = AutocompleteMatch::GURLToStrippedGURL(
++            active_url, input_, template_url_service, std::u16string(),
++            /*keep_search_intent_params=*/true);
++      }
++    }
++  }
++
 +  struct ScoredArchived {
 +    raw_ptr<const ArchivedTabsService::ArchivedTab> tab;
 +    int score = 0;
@@ -1729,7 +1813,8 @@
 +    const GURL stripped = AutocompleteMatch::GURLToStrippedGURL(
 +        archived.url, input_, template_url_service, std::u16string(),
 +        /*keep_search_intent_params=*/true);
-+    if (std::ranges::contains(open_urls, stripped,
++    if (stripped == active_stripped ||
++        std::ranges::contains(open_urls, stripped,
 +                              &std::pair<GURL, tabs::TabHandle>::first)) {
 +      continue;
 +    }
@@ -1772,7 +1857,7 @@
  CommandBarView::Entry CommandBarView::CreateTabEntry(
      tabs::TabInterface* tab) const {
    Entry entry;
-@@ -1561,6 +1668,10 @@
+@@ -1561,6 +1702,10 @@
    if (entry.tab.Get()) {
      return base::StrCat({"tab:", base::NumberToString(entry.tab.raw_value())});
    }

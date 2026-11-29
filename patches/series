@@ -462,3 +462,4 @@ helium/core/spaces/spaces-pins.patch
 helium/core/spaces/spaces-tab-filtering.patch
 helium/core/spaces/spaces-commands.patch
 helium/ui/spaces-ui.patch
+helium/ui/spaces-auto-archive-and-omnibox.patch
