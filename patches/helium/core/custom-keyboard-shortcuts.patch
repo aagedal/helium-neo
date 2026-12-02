@@ -104,7 +104,7 @@
 +#endif  // CHROME_BROWSER_UI_BROWSER_SHORTCUTS_BROWSER_SHORTCUT_METADATA_H_
 --- /dev/null
 +++ b/chrome/browser/ui/browser_shortcuts/browser_shortcut_metadata.cc
-@@ -0,0 +1,350 @@
+@@ -0,0 +1,356 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -355,6 +355,8 @@
 +      return Label(IDS_SHORTCUT_COMMAND_SHOW_APP_MENU);
 +    case IDC_TOGGLE_ZEN_MODE_TOP_CHROME_PIN:
 +      return Label(IDS_SHORTCUT_COMMAND_TOGGLE_ZEN_MODE_TOP_CHROME_PIN);
++    case IDC_TOGGLE_ZEN_MODE:
++      return Label(IDS_SHORTCUT_COMMAND_TOGGLE_ZEN_MODE);
 +    case IDC_CARET_BROWSING_TOGGLE:
 +      return Label(IDS_SETTINGS_ENABLE_CARET_BROWSING_TITLE);
 +    case IDC_CLEAR_BROWSING_DATA:
@@ -371,6 +373,8 @@
 +      return Label(IDS_SHOW_PERFORMANCE);
 +    case IDC_BROWSER_LAYOUT_CLASSIC:
 +      return Label(IDS_SHORTCUT_COMMAND_SWITCH_TO_CLASSIC_LAYOUT);
++    case IDC_BROWSER_LAYOUT_DYNAMIC:
++      return Label(IDS_SHORTCUT_COMMAND_SWITCH_TO_DYNAMIC_LAYOUT);
 +    case IDC_BROWSER_LAYOUT_COMPACT:
 +      return Label(IDS_SHORTCUT_COMMAND_SWITCH_TO_COMPACT_LAYOUT);
 +    case IDC_BROWSER_LAYOUT_VERTICAL:
@@ -444,8 +448,10 @@
 +  commands.push_back(IDC_SHOW_MANAGEMENT_PAGE);
 +  commands.push_back(IDC_PERFORMANCE);
 +  commands.push_back(IDC_BROWSER_LAYOUT_CLASSIC);
++  commands.push_back(IDC_BROWSER_LAYOUT_DYNAMIC);
 +  commands.push_back(IDC_BROWSER_LAYOUT_COMPACT);
 +  commands.push_back(IDC_BROWSER_LAYOUT_VERTICAL);
++  commands.push_back(IDC_TOGGLE_ZEN_MODE);
 +  commands.push_back(IDC_OPTIONS);
 +  return commands;
 +}
@@ -1642,7 +1648,7 @@
 +#endif  // CHROME_BROWSER_UI_BROWSER_SHORTCUTS_BROWSER_SHORTCUT_SERVICE_FACTORY_H_
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -1902,6 +1902,114 @@ are declared in tools/grit/grit_args.gni
+@@ -1904,6 +1904,120 @@ are declared in tools/grit/grit_args.gni
        <message name="IDS_IMPORT_SETTINGS_MENU_LABEL" desc="The app menu label to import bookmarks and settings.">
          Import bookmarks and settings...
        </message>
@@ -1684,6 +1690,9 @@
 +      </message>
 +      <message name="IDS_SHORTCUT_COMMAND_SWITCH_TO_CLASSIC_LAYOUT" desc="Command name shown on the Settings shortcuts page for switching to the Classic browser layout.">
 +        Switch to Classic layout
++      </message>
++      <message name="IDS_SHORTCUT_COMMAND_SWITCH_TO_DYNAMIC_LAYOUT" desc="Command name shown on the Settings shortcuts page for switching to the Dynamic browser layout.">
++        Switch to Dynamic layout
 +      </message>
 +      <message name="IDS_SHORTCUT_COMMAND_SWITCH_TO_COMPACT_LAYOUT" desc="Command name shown on the Settings shortcuts page for switching to the Compact browser layout.">
 +        Switch to Compact layout
@@ -1745,6 +1754,9 @@
 +      <message name="IDS_SHORTCUT_COMMAND_TOGGLE_ZEN_MODE_TOP_CHROME_PIN" desc="Command name shown on the Settings shortcuts page for pinning or unpinning the top toolbar in zen mode.">
 +        Pin top toolbar
 +      </message>
++      <message name="IDS_SHORTCUT_COMMAND_TOGGLE_ZEN_MODE" desc="Command name shown on the Settings shortcuts page for turning frameless mode on or off.">
++        Toggle frameless mode
++      </message>
 +      <message name="IDS_SHORTCUT_COMMAND_TOGGLE_DEV_TOOLS" desc="Command name shown on the Settings shortcuts page for toggling Developer Tools.">
 +        Toggle developer tools
 +      </message>
@@ -1792,7 +1804,7 @@
    RegisterGeminiSettingsPrefs(registry);
 --- a/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
 +++ b/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
-@@ -650,6 +650,7 @@
+@@ -651,6 +651,7 @@
  
  #if defined(TOOLKIT_VIEWS)
  #include "chrome/browser/bookmarks/bookmark_merged_surface_service_factory.h"
@@ -1800,7 +1812,7 @@
  #endif
  
  #if BUILDFLAG(USE_NSS_CERTS)
-@@ -843,6 +844,9 @@ void ChromeBrowserMainExtraPartsProfiles
+@@ -844,6 +845,9 @@ void ChromeBrowserMainExtraPartsProfiles
  #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
    browser_switcher::BrowserSwitcherServiceFactory::GetInstance();
  #endif
@@ -2204,7 +2216,7 @@
        "//chrome/browser/ui/performance_controls",
 --- a/chrome/browser/profiles/BUILD.gn
 +++ b/chrome/browser/profiles/BUILD.gn
-@@ -974,6 +974,7 @@ source_set("profiles_extra_parts_impl")
+@@ -975,6 +975,7 @@ source_set("profiles_extra_parts_impl")
        "//chrome/browser/search_engine_choice",
        "//chrome/browser/sharing_hub",
        "//chrome/browser/ui:browser_manager_service",
