@@ -509,7 +509,7 @@
  #include "chrome/browser/ui/tabs/pane_settings_menu_model.h"
  #include "chrome/browser/ui/tabs/split_layout_templates.h"
  #include "chrome/browser/ui/tabs/split_tab_menu_model.h"
-@@ -87,6 +99,354 @@
+@@ -87,6 +99,357 @@
  using base::UserMetricsAction;
  
  namespace {
@@ -738,7 +738,10 @@
 +    } else {
 +      for (tabs::TabInterface* selected :
 +           tab_strip_->selection_model().selected_tabs()) {
-+        if (selected) {
++        if (selected &&
++            !(selected->IsPinned() &&
++              (helium_spaces::IsGlobalPin(selected) ||
++               !spaces_service->PinsArePerSpace()))) {
 +          target_handles_.push_back(selected->GetHandle());
 +        }
 +      }

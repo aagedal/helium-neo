@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/archived_tabs_service.h
-@@ -0,0 +1,181 @@
+@@ -0,0 +1,189 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -18,6 +18,7 @@
 +#include "base/memory/raw_ptr.h"
 +#include "base/observer_list.h"
 +#include "base/observer_list_types.h"
++#include "base/power_monitor/power_observer.h"
 +#include "base/scoped_observation.h"
 +#include "base/time/time.h"
 +#include "base/timer/timer.h"
@@ -43,6 +44,7 @@
 +// them in a persistent archived list so users can browse, search, and restore
 +// them later.
 +class ArchivedTabsService : public KeyedService,
++                            public base::PowerSuspendObserver,
 +                            public BrowserCollectionObserver,
 +                            public TabStripModelObserver {
 + public:
@@ -140,6 +142,7 @@
 +    std::u16string title;
 +    base::Time archived_time;
 +    base::Time last_active_time;
++    base::TimeTicks pending_since;
 +  };
 +
 +  void LoadFromPrefs();
@@ -149,6 +152,9 @@
 +                        const std::u16string& title,
 +                        base::Time archived_time,
 +                        base::Time last_active_time);
++
++  // base::PowerSuspendObserver:
++  void OnResume() override;
 +
 +  void OnAutoArchivePrefChanged();
 +  void ScheduleTimers(base::TimeDelta initial_delay);
@@ -177,6 +183,8 @@
 +  PrefChangeRegistrar pref_change_registrar_;
 +  base::OneShotTimer initial_check_timer_;
 +  base::RepeatingTimer periodic_check_timer_;
++  base::TimeTicks resume_grace_until_;
++  bool observing_power_monitor_ = false;
 +
 +  base::ObserverList<Observer> observers_;
 +};
@@ -184,7 +192,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_ARCHIVED_TABS_SERVICE_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/archived_tabs_service.cc
-@@ -0,0 +1,716 @@
+@@ -0,0 +1,769 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -196,11 +204,13 @@
 +
 +#include "base/auto_reset.h"
 +#include "base/functional/bind.h"
++#include "base/power_monitor/power_monitor.h"
 +#include "base/strings/utf_string_conversions.h"
 +#include "base/values.h"
 +#include "build/build_config.h"
 +#include "chrome/browser/lifetime/browser_shutdown.h"
 +#include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/sessions/session_restore.h"
 +#include "chrome/browser/tab_list/tab_removed_reason.h"
 +#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 +#include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
@@ -348,6 +358,11 @@
 +        prefs::kHeliumAutoArchiveTabsAfterDays,
 +        base::BindRepeating(&ArchivedTabsService::OnAutoArchivePrefChanged,
 +                            base::Unretained(this)));
++    if (auto* power_monitor = base::PowerMonitor::GetInstance();
++        power_monitor && power_monitor->IsInitialized()) {
++      power_monitor->AddPowerSuspendObserver(this);
++      observing_power_monitor_ = true;
++    }
 +    ScheduleTimers(kInitialCheckDelay);
 +  }
 +}
@@ -441,7 +456,8 @@
 +}
 +
 +size_t ArchivedTabsService::ArchiveInactiveTabsNow(base::Time now) {
-+  if (!profile_ || !prefs_ || browser_shutdown::HasShutdownStarted()) {
++  if (!profile_ || !prefs_ || browser_shutdown::HasShutdownStarted() ||
++      SessionRestore::IsRestoring(profile_)) {
 +    return 0;
 +  }
 +
@@ -452,9 +468,10 @@
 +  }
 +
 +  const base::TimeDelta max_inactivity = base::Days(archive_after_days);
++  const base::TimeTicks now_ticks = base::TimeTicks::Now();
 +  // Drop stale pending close markers if an earlier unload never closed the tab.
 +  for (auto it = pending_archives_.begin(); it != pending_archives_.end();) {
-+    if (now - it->second.archived_time > base::Seconds(30)) {
++    if (now_ticks - it->second.pending_since > base::Seconds(30)) {
 +      it = pending_archives_.erase(it);
 +    } else {
 +      ++it;
@@ -504,25 +521,52 @@
 +      continue;
 +    }
 +
-+    content::WebContents* contents = tab->GetContents();
-+    const GURL url = GetArchivableUrl(contents);
-+    std::u16string title = contents->GetTitle();
-+    if (title.empty()) {
-+      title = base::UTF8ToUTF16(url.spec());
++    std::vector<tabs::TabInterface*> unit_tabs;
++    if (const std::optional<split_tabs::SplitTabId> split_id =
++            tab->GetSplit();
++        split_id.has_value()) {
++      if (const split_tabs::SplitTabData* split_data =
++              tab_strip->GetSplitData(*split_id)) {
++        unit_tabs = split_data->ListTabs();
++      }
 +    }
-+    const base::Time last_active = GetEffectiveLastActiveTime(contents, now);
++    if (unit_tabs.empty()) {
++      unit_tabs.push_back(tab);
++    }
++    if (tab_strip->count() <= static_cast<int>(unit_tabs.size())) {
++      continue;
++    }
 +
-+    // Record pending metadata before closing so both synchronous closes and
-+    // asynchronous closes (pages with unload/pagehide/visibilitychange
-+    // handlers) are recorded in OnTabStripModelChanged(kRemoved) when the tab
-+    // is actually deleted.
-+    pending_archives_[contents] = PendingArchive{
-+        .url = url,
-+        .title = std::move(title),
-+        .archived_time = now,
-+        .last_active_time = last_active,
-+    };
-+    tab_strip->CloseWebContentsAt(index, TabCloseTypes::CLOSE_NONE);
++    // Record pending metadata for every pane in the unit before closing any
++    // pane so an asynchronous close on pane 1 never causes sibling panes to
++    // fail re-validation and half-close a split view.
++    std::vector<tabs::TabHandle> unit_handles;
++    unit_handles.reserve(unit_tabs.size());
++    for (tabs::TabInterface* unit_tab : unit_tabs) {
++      content::WebContents* contents = unit_tab->GetContents();
++      const GURL url = GetArchivableUrl(contents);
++      std::u16string title = contents->GetTitle();
++      if (title.empty()) {
++        title = base::UTF8ToUTF16(url.spec());
++      }
++      const base::Time last_active = GetEffectiveLastActiveTime(contents, now);
++      pending_archives_[contents] = PendingArchive{
++          .url = url,
++          .title = std::move(title),
++          .archived_time = now,
++          .last_active_time = last_active,
++          .pending_since = now_ticks,
++      };
++      unit_handles.push_back(unit_tab->GetHandle());
++    }
++    for (auto it = unit_handles.rbegin(); it != unit_handles.rend(); ++it) {
++      if (tabs::TabInterface* unit_tab = it->Get()) {
++        const int unit_index = tab_strip->GetIndexOfTab(unit_tab);
++        if (unit_index != TabStripModel::kNoTab && tab_strip->count() > 1) {
++          tab_strip->CloseWebContentsAt(unit_index, TabCloseTypes::CLOSE_NONE);
++        }
++      }
++    }
 +  }
 +
 +  const size_t archived_count = batch_archived_count_;
@@ -534,6 +578,10 @@
 +}
 +
 +void ArchivedTabsService::Shutdown() {
++  if (observing_power_monitor_) {
++    base::PowerMonitor::GetInstance()->RemovePowerSuspendObserver(this);
++    observing_power_monitor_ = false;
++  }
 +  initial_check_timer_.Stop();
 +  periodic_check_timer_.Stop();
 +  pref_change_registrar_.Reset();
@@ -875,6 +923,15 @@
 +  }
 +}
 +
++void ArchivedTabsService::OnResume() {
++  // Avoid mass-archiving tabs the instant a laptop wakes from sleep.
++  resume_grace_until_ = base::TimeTicks::Now() + base::Minutes(10);
++  if (prefs_ &&
++      prefs_->GetInteger(prefs::kHeliumAutoArchiveTabsAfterDays) > 0) {
++    ScheduleTimers(base::Minutes(10));
++  }
++}
++
 +void ArchivedTabsService::OnAutoArchivePrefChanged() {
 +  ScheduleTimers(kPrefChangeCheckDelay);
 +}
@@ -899,6 +956,10 @@
 +}
 +
 +void ArchivedTabsService::RunScheduledCheck() {
++  if (!resume_grace_until_.is_null() &&
++      base::TimeTicks::Now() < resume_grace_until_) {
++    return;
++  }
 +  ArchiveInactiveTabsNow(base::Time::Now());
 +}
 --- /dev/null
@@ -1807,7 +1868,7 @@
  constexpr size_t kMaxTabsWithoutQuery = 6;
  constexpr size_t kMaxCommandEntries = 10;
  constexpr size_t kMaxCommandsWithQuery = 2;
-@@ -958,6 +961,52 @@ void CommandBarView::RebuildEntries() {
+@@ -958,6 +961,55 @@ void CommandBarView::RebuildEntries() {
      tabs.resize(kMaxTabsWithQuery);
    }
  
@@ -1837,7 +1898,10 @@
 +    });
 +    if (default_entry && default_entry->match &&
 +        !AutocompleteMatch::IsSearchType(default_entry->match->type) &&
-+        !default_entry->match->extra_headers.contains(kHeliumWebKitHeader)) {
++        !default_entry->match->extra_headers.contains(kHeliumWebKitHeader) &&
++        !(default_entry->match->type ==
++              omnibox::AutocompleteMatchType::kUrlWhatYouTyped &&
++          default_entry->match->destination_url.has_ref())) {
 +      const GURL stripped =
 +          default_entry->match->stripped_destination_url.is_valid()
 +              ? default_entry->match->stripped_destination_url
