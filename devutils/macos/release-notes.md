@@ -1,24 +1,22 @@
-Helium Neo 0.22.5.1 updates to Helium 0.22.5 (including 0.22.3 and 0.22.4) and Chromium 158.0.8127.88.
+Helium Neo 0.22.6.1 updates to Helium 0.22.6 and Chromium 158.0.8127.107, and adds Spaces, automatic tab archival, drag-to-split, and broad stability fixes across Neo features.
 
-Download **Helium-Neo-0.22.5.1-macOS-arm64-signed.dmg**, open it, and drag **Helium Neo** to Applications, replacing an existing copy. Requires an Apple Silicon Mac running macOS 13 or later. WebKit streaming tabs require macOS 14 or later. Installations of 0.19.4.1 or later with browser updates enabled receive this release automatically. Users of earlier betas must install it manually once.
+Download **Helium-Neo-0.22.6.1-macOS-arm64-signed.dmg**, open it, and drag **Helium Neo** to Applications, replacing an existing copy. Requires an Apple Silicon Mac running macOS 13 or later. WebKit streaming tabs require macOS 14 or later. Installations of 0.19.4.1 or later with browser updates enabled receive this release automatically. Users of earlier betas must install it manually once.
 
 **New in Neo**
 
-- Turning **Keep pinned tabs across windows and sessions** off and back on preserves Neo's per-pane settings (mobile preview, auto-refresh, page monitoring) alongside pinned splits.
-- Updated Neo's mirror speed-probing and fallback updater integration for upstream's refactored macOS Sparkle updater.
-- Reserved Neo's internal command IDs in their own range so upstream's new **Update Helium** approval menu item does not conflict with Neo actions.
+- **Spaces:** added Spaces workspaces with Global Pins, custom switcher icons and accents, macOS shortcuts, swipe/audio/group polish, collapsed Space right-click, reusable session containers, per-tab container overrides, and cleaner new-tab opener handling in empty Spaces.
+- **Automatic tab archival & URL bar switch-to-tab:** added automatic archival for inactive tabs and fixed URL bar switch-to-tab matching across tabs and Spaces.
+- **Command+Shift drag-to-split:** drag a tab in the tab bar while holding Command+Shift to drop it directly into a split view, plus fixes for split resize persistence, handle safety, modifier drops, and pinned splits.
+- **Helium Neo onboarding:** updated the setup screen branding and design for Helium Neo.
+- **Stability, security, and bug fixes:** resolved issues across Spaces, containers, auto-archive, splits, macOS WebKit domain allowlists and URL handling, overlay teardown safety, page monitor, tab preview, find-image, archive-page, screenshot documentation/quick-save, update feeds, and Neo team signing configuration.
 
 **From upstream Helium**
 
-- Helium 0.22.3, 0.22.4, and 0.22.5, updated to Chromium 158.0.8127.88.
-- **Clear data on exit:** added a Settings option to automatically clear selected browsing data when quitting.
-- **Per-window pinned tabs option:** added a **Keep pinned tabs across windows and sessions** toggle in Appearance & Behavior so each window can keep its own pins when disabled.
-- **Drag to pin/unpin:** in the vertical tab strip, dragging tabs into or out of the pinned area pins or unpins them, and canceling a drag restores their original state.
-- **Pinned tab fixes:** unpinning or removing a pin keeps loaded copies open as regular tabs in other windows instead of closing them, and dragging a pin out and dropping it back among regular tabs unpins it cleanly.
-- **Scrollable horizontal tab strip:** added behind a flag in `chrome://flags`.
-- **UI & animation polish:** compositor-driven animations for frameless reveal and address bar progress, fractional scale gap fix, contents background in every window, protocol handler radio selection fix, and updated default window bounds (16:10, max height 960).
-- Updated bundled uBlock Origin to 1.77.0, store extension updates via `update_client`, vault sync delta improvements, and an experimental **HTTP cache encryption** flag in `chrome://flags`.
-- macOS updater improvements, including an app menu approval item when an update cannot be installed silently.
+- Helium 0.22.6, updated to Chromium 158.0.8127.107.
+- **Container tabs (behind flag):** imported container tabs support with persistence, pinned-tab container retention, and `--container` / `--temporary-container` CLI flags.
+- **Component server & CRLSet:** switched to Helium's own component server and compact CRLSet storage.
+- **UI, shortcuts & performance:** added a frameless mode toggle and dynamic keyboard layout option in shortcuts, tab-icon spinner when address bar progress is hidden, more vibrant toned theme colors, faster canvas readback noising, and Send Tab to Self support with custom sync backends.
+- Updated bundled uBlock Origin to 1.77.2 and applied services changes on the first reload.
 
 The installer is Developer ID signed and Apple notarized. `SHA256SUMS` covers the final stapled installer. Release feeds and `update-manifest.json` accompany the download for update delivery and verification.
 
