@@ -101,16 +101,20 @@
  bool SplitTabMuteMenuModel::IsItemForCommandIdDynamic(int command_id) const {
    // Every item's label and icon depend on the current mute state.
    return true;
-@@ -68,6 +104,15 @@ std::u16string SplitTabMuteMenuModel::Ge
+@@ -68,6 +104,19 @@ std::u16string SplitTabMuteMenuModel::Ge
    const CommandId id = static_cast<CommandId>(command_id);
    const bool will_mute = WillMute(id);
  
 +  if (command_id >= kFirstSiteCommandId) {
++    const size_t site = static_cast<size_t>(command_id - kFirstSiteCommandId);
++    if (site >= sites_.size()) {
++      return std::u16string();
++    }
 +    return l10n_util::GetStringFUTF16(
 +        will_mute ? IDS_HELIUM_SPLIT_TAB_MUTE_SITE
 +                  : IDS_HELIUM_SPLIT_TAB_UNMUTE_SITE,
 +        url_formatter::FormatOriginForSecurityDisplay(
-+            sites_[command_id - kFirstSiteCommandId],
++            sites_[site],
 +            url_formatter::SchemeDisplay::OMIT_HTTP_AND_HTTPS));
 +  }
 +
@@ -126,9 +130,18 @@
    }
    NOTREACHED();
  }
-@@ -117,6 +164,9 @@ bool SplitTabMuteMenuModel::IsCommandIdE
-     return tab_strip_model_->IsContextMenuCommandEnabled(
-         tab_index_, TabStripModel::CommandToggleSiteMuted);
+@@ -115,8 +162,16 @@ bool SplitTabMuteMenuModel::IsCommandIdE
+   const CommandId id = static_cast<CommandId>(command_id);
+   if (id == CommandId::kToggleAllSitesMuted) {
+-    return tab_strip_model_->IsContextMenuCommandEnabled(
+-        tab_index_, TabStripModel::CommandToggleSiteMuted);
++    if (!tab_strip_model_->ContainsSplit(split_id_)) {
++      return false;
++    }
++    const int split_index =
++        tab_strip_model_->GetSplitData(split_id_)->GetIndexRange().start();
++    return tab_strip_model_->IsContextMenuCommandEnabled(
++        split_index, TabStripModel::CommandToggleSiteMuted);
    }
 +  if (command_id >= kFirstSiteCommandId) {
 +    return !GetTabIndicesForSite(command_id - kFirstSiteCommandId).empty();
@@ -136,7 +149,20 @@
  
    // A site can only be muted once its tab has committed a navigation.
    const std::optional<int> index = GetTabIndexForCommand(id);
-@@ -138,8 +188,13 @@ void SplitTabMuteMenuModel::ExecuteComma
+@@ -134,15 +187,25 @@ void SplitTabMuteMenuModel::ExecuteComma
+   if (id == CommandId::kToggleAllSitesMuted) {
+     // Route through the existing tab context menu command so that muting both
+     // sites behaves and is logged exactly like the "Mute sites" item shown for
+     // tabs that aren't in a split.
++    if (!tab_strip_model_->ContainsSplit(split_id_)) {
++      return;
++    }
++    const int split_index =
++        tab_strip_model_->GetSplitData(split_id_)->GetIndexRange().start();
+     tab_strip_model_->ExecuteContextMenuCommand(
+-        tab_index_, TabStripModel::CommandToggleSiteMuted);
++        split_index, TabStripModel::CommandToggleSiteMuted);
+     return;
    }
  
    // The split may have been removed while the menu was open.
@@ -163,7 +189,7 @@
 +std::vector<int> SplitTabMuteMenuModel::GetTabIndicesForSite(
 +    size_t site) const {
 +  std::vector<int> indices;
-+  if (!tab_strip_model_->ContainsSplit(split_id_)) {
++  if (site >= sites_.size() || !tab_strip_model_->ContainsSplit(split_id_)) {
 +    return indices;
 +  }
 +  for (tabs::TabInterface* tab :
@@ -178,9 +204,16 @@
  }
  
  std::optional<int> SplitTabMuteMenuModel::GetTabIndexForCommand(
-@@ -182,6 +254,11 @@ bool SplitTabMuteMenuModel::WillMute(Com
-     return !tab_strip_model_->ContainsIndex(tab_index_) ||
-            tab_strip_model_->WillContextMenuMuteSites(tab_index_);
+@@ -181,7 +253,16 @@ bool SplitTabMuteMenuModel::WillMute(Com
+   if (id == CommandId::kToggleAllSitesMuted) {
+-    return !tab_strip_model_->ContainsIndex(tab_index_) ||
+-           tab_strip_model_->WillContextMenuMuteSites(tab_index_);
++    if (!tab_strip_model_->ContainsSplit(split_id_)) {
++      return true;
++    }
++    const int split_index =
++        tab_strip_model_->GetSplitData(split_id_)->GetIndexRange().start();
++    return tab_strip_model_->WillContextMenuMuteSites(split_index);
    }
 +  if (static_cast<int>(id) >= kFirstSiteCommandId) {
 +    const std::vector<int> indices =

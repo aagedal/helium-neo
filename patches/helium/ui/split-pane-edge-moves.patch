@@ -8,7 +8,7 @@
  #include "chrome/browser/ui/views/frame/multi_contents_view.h"
  #include "components/split_tabs/split_tab_visual_data.h"
  #include "components/tabs/public/split_tab_data.h"
-@@ -50,6 +51,9 @@ constexpr int kCornerRadius = 8;
+@@ -50,7 +51,10 @@ constexpr int kCornerRadius = 8;
  // rather than placing the dragged one beside it.
  constexpr float kSwapAreaStart = 0.3f;
  constexpr float kSwapAreaEnd = 0.7f;
@@ -17,6 +17,7 @@
 +constexpr int kSplitEdgeZone = 24;
  constexpr int kModifiers = ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN |
                             ui::EF_ALT_DOWN | ui::EF_COMMAND_DOWN;
+ #if BUILDFLAG(IS_MAC)
  constexpr int kRevealModifiers = ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN;
 @@ -277,8 +281,44 @@ gfx::Rect SplitPaneMover::PaneBoundsInSc
        ->GetBoundsInScreen();
@@ -100,24 +101,29 @@
    gfx::Rect bounds = PaneBoundsInScreen(target_->pane);
    if (target_->edge) {
      const bool rtl = base::i18n::IsRTL();
-@@ -393,31 +454,74 @@ void SplitPaneMover::HideIndicator() {
+@@ -393,40 +454,93 @@ void SplitPaneMover::HideIndicator() {
    }
  }
  
--void SplitPaneMover::Apply(size_t pane, const Target& target) {
+-void SplitPaneMover::Apply(tabs::TabHandle dragged_tab,
+-                           std::optional<split_tabs::SplitTabId> dragged_split,
+-                           size_t pane,
+-                           const Target& target) {
 +std::optional<SplitPaneMover::Rearrangement> SplitPaneMover::Rearrange(
 +    size_t pane,
 +    const Target& target) const {
    const tabs::TabInterface* active = tab_strip_model_->GetActiveTab();
-   if (!active || !active->GetSplit()) {
+-  if (!active || !active->GetSplit() || !dragged_split ||
+-      *active->GetSplit() != *dragged_split) {
 -    return;
++  if (!active || !active->GetSplit()) {
 +    return std::nullopt;
    }
 -  const split_tabs::SplitTabId split = *active->GetSplit();
 -  const split_tabs::SplitTabData* data = tab_strip_model_->GetSplitData(split);
 -  std::vector<tabs::TabInterface*> tabs = data->ListTabs();
 -  if (pane >= tabs.size() || target.pane >= tabs.size() ||
--      pane == target.pane) {
+-      pane == target.pane || tabs[pane] != dragged_tab.Get()) {
 -    return;
 +  const split_tabs::SplitTabData* data =
 +      tab_strip_model_->GetSplitData(*active->GetSplit());
@@ -151,8 +157,11 @@
 +            : static_cast<double>(bounds.height()) / split.height();
 +    result.tree.RemovePane(pane);
 +    result.tabs.erase(result.tabs.begin() + pane);
-+    const size_t position = result.tree.InsertPaneAtEdge(
-+        *target.edge, std::clamp(share, 0.1, 0.9));
++    // A full-span pane moving to a perpendicular edge gets an equal share
++    // instead of clamping 1.0 to 0.9 and crushing the remaining panes.
++    const double edge_share = share >= 0.95 ? 0 : std::clamp(share, 0.1, 0.9);
++    const size_t position =
++        result.tree.InsertPaneAtEdge(*target.edge, edge_share);
 +    result.tabs.insert(result.tabs.begin() + position, moved);
 +    // The pane already spans that side.
 +    if (result.tabs == tabs && result.tree.HasSameShape(tree)) {
@@ -177,18 +186,34 @@
 +  return result;
 +}
 +
-+void SplitPaneMover::Apply(size_t pane, const Target& target) {
++void SplitPaneMover::Apply(tabs::TabHandle dragged_tab,
++                           std::optional<split_tabs::SplitTabId> dragged_split,
++                           size_t pane,
++                           const Target& target) {
++  const tabs::TabInterface* active = tab_strip_model_->GetActiveTab();
++  if (!active || !active->GetSplit() || !dragged_split ||
++      *active->GetSplit() != *dragged_split) {
++    return;
++  }
++  const split_tabs::SplitTabId split = *active->GetSplit();
++  const std::vector<tabs::TabInterface*> current_tabs =
++      tab_strip_model_->GetSplitData(split)->ListTabs();
++  if (pane >= current_tabs.size() || current_tabs[pane] != dragged_tab.Get()) {
++    return;
++  }
 +  std::optional<Rearrangement> result = Rearrange(pane, target);
 +  if (!result) {
 +    return;
    }
 -  if (tab_strip_model_->SetSplitPanes(split, tabs, std::move(tree))) {
-+  const split_tabs::SplitTabId split =
-+      *tab_strip_model_->GetActiveTab()->GetSplit();
-+  tabs::TabInterface* const moved = result->tabs[result->moved];
 +  if (tab_strip_model_->SetSplitPanes(split, result->tabs,
 +                                      std::move(result->tree))) {
-     tab_strip_model_->ActivateTabAt(tab_strip_model_->GetIndexOfTab(moved));
+     if (tabs::TabInterface* const resolved = dragged_tab.Get()) {
+       const int index = tab_strip_model_->GetIndexOfTab(resolved);
+       if (index != TabStripModel::kNoTab) {
+         tab_strip_model_->ActivateTabAt(index);
+       }
+     }
    }
  }
 --- a/chrome/browser/ui/views/frame/split_pane_mover.h
@@ -201,17 +226,6 @@
  
  #include "base/memory/raw_ptr.h"
  #include "base/memory/weak_ptr.h"
-@@ -18,6 +19,10 @@
- class MultiContentsView;
- class TabStripModel;
- 
-+namespace tabs {
-+class TabInterface;
-+}
-+
- namespace views {
- class EventMonitor;
- class Widget;
 @@ -26,7 +31,8 @@ class Widget;
  // Lets the user rearrange the panes of a split with the pointer. While Cmd+Shift
  // is held, the pane under the pointer shows a handle in its top-left corner.
@@ -219,7 +233,7 @@
 -// of it; dropping it in the middle of a pane swaps the two.
 +// of it; dropping it in the middle of a pane swaps the two. Dropping it close
 +// to the border of the split moves it along that whole side.
- class SplitPaneMover : public ui::EventObserver {
+ class SplitPaneMover : public ui::EventObserver, public views::WidgetObserver {
   public:
    SplitPaneMover(MultiContentsView* multi_contents_view,
 @@ -45,19 +51,30 @@ class SplitPaneMover : public ui::EventO
@@ -254,7 +268,7 @@
    std::optional<Target> TargetAt(const gfx::Point& point_in_screen) const;
  
    // Called by the handle.
-@@ -67,6 +84,10 @@ class SplitPaneMover : public ui::EventO
+@@ -67,9 +84,13 @@ class SplitPaneMover : public ui::EventO
  
    void ShowIndicator(const gfx::Rect& bounds_in_screen);
    void HideIndicator();
@@ -263,7 +277,10 @@
 +  std::optional<Rearrangement> Rearrange(size_t pane,
 +                                         const Target& target) const;
    // Moves or swaps the dragged pane.
-   void Apply(size_t pane, const Target& target);
+   void Apply(tabs::TabHandle dragged_tab,
+              std::optional<split_tabs::SplitTabId> dragged_split,
+              size_t pane,
+              const Target& target);
  
 --- a/components/split_tabs/split_layout_tree.cc
 +++ b/components/split_tabs/split_layout_tree.cc

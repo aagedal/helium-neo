@@ -1,3 +1,16 @@
+--- a/chrome/app/chrome_dll.rc
++++ b/chrome/app/chrome_dll.rc
+@@ -76,6 +76,10 @@ BEGIN
+     "N",            IDC_NEW_INCOGNITO_WINDOW,   VIRTKEY, CONTROL, SHIFT
+     "T",            IDC_NEW_TAB,                VIRTKEY, CONTROL
+     "N",            IDC_NEW_WINDOW,             VIRTKEY, CONTROL
++    VK_LEFT,        IDC_HELIUM_FOCUS_SPLIT_PANE_LEFT,  VIRTKEY, SHIFT, ALT
++    VK_RIGHT,       IDC_HELIUM_FOCUS_SPLIT_PANE_RIGHT, VIRTKEY, SHIFT, ALT
++    VK_UP,          IDC_HELIUM_FOCUS_SPLIT_PANE_UP,    VIRTKEY, SHIFT, ALT
++    VK_DOWN,        IDC_HELIUM_FOCUS_SPLIT_PANE_DOWN,  VIRTKEY, SHIFT, ALT
+     "O",            IDC_OPEN_FILE,              VIRTKEY, CONTROL
+     "P",            IDC_PRINT,                  VIRTKEY, CONTROL
+     "R",            IDC_RELOAD,                 VIRTKEY, CONTROL
 --- a/chrome/browser/ui/accelerator_table.cc
 +++ b/chrome/browser/ui/accelerator_table.cc
 @@ -256,6 +256,19 @@ constexpr AcceleratorMapping kLinuxAndWi

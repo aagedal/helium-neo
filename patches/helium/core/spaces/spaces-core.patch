@@ -629,7 +629,7 @@
 +}  // namespace helium_spaces
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/helium_spaces_tab_controller.h
-@@ -0,0 +1,88 @@
+@@ -0,0 +1,93 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -690,6 +690,8 @@
 +
 +  const std::string& space_id() const { return space_id_; }
 +  bool has_explicit_space_id() const { return has_explicit_space_id_; }
++  bool moved_between_windows() const { return moved_between_windows_; }
++  void clear_moved_between_windows() { moved_between_windows_ = false; }
 +  const std::optional<std::string>& container_override() const {
 +    return container_override_;
 +  }
@@ -705,10 +707,13 @@
 +
 + private:
 +  void OnDidInsert(tabs::TabInterface* tab);
++  void OnWillDetach(tabs::TabInterface* tab,
++                    tabs::TabInterface::DetachReason reason);
 +
 +  const raw_ref<tabs::TabInterface> tab_;
 +  std::string space_id_;
 +  bool has_explicit_space_id_ = false;
++  bool moved_between_windows_ = false;
 +  std::optional<std::string> container_override_;
 +  std::vector<base::CallbackListSubscription> tab_subscriptions_;
 +  ui::ScopedUnownedUserData<HeliumSpacesTabController>
@@ -720,7 +725,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_HELIUM_SPACES_TAB_CONTROLLER_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/helium_spaces_tab_controller.cc
-@@ -0,0 +1,226 @@
+@@ -0,0 +1,236 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -843,6 +848,8 @@
 +
 +  tab_subscriptions_.push_back(tab.RegisterDidInsert(base::BindRepeating(
 +      &HeliumSpacesTabController::OnDidInsert, base::Unretained(this))));
++  tab_subscriptions_.push_back(tab.RegisterWillDetach(base::BindRepeating(
++      &HeliumSpacesTabController::OnWillDetach, base::Unretained(this))));
 +}
 +
 +HeliumSpacesTabController::~HeliumSpacesTabController() = default;
@@ -919,6 +926,14 @@
 +void HeliumSpacesTabController::OnDidInsert(tabs::TabInterface* tab) {
 +  if (!space_id_.empty() || container_override_.has_value()) {
 +    PersistSessionData();
++  }
++}
++
++void HeliumSpacesTabController::OnWillDetach(
++    tabs::TabInterface* tab,
++    tabs::TabInterface::DetachReason reason) {
++  if (reason == tabs::TabInterface::DetachReason::kInsertIntoOtherWindow) {
++    moved_between_windows_ = true;
 +  }
 +}
 +
@@ -1936,7 +1951,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_HELIUM_WINDOW_SPACES_CONTROLLER_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/helium_window_spaces_controller.cc
-@@ -0,0 +1,930 @@
+@@ -0,0 +1,927 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -2323,6 +2338,8 @@
 +      if (!tab_ctrl) {
 +        continue;
 +      }
++      const bool moved_between_windows = tab_ctrl->moved_between_windows();
++      tab_ctrl->clear_moved_between_windows();
 +
 +      if (tab->IsPinned() &&
 +          helium_pins::ArePersistentPinsEnabled(browser_->GetProfile())) {
@@ -2427,18 +2444,15 @@
 +        if (!container_space.empty() && tab_ctrl->space_id() != container_space) {
 +          tab_ctrl->SetSpaceId(container_space);
 +          if (!tab->GetContents() || !tab->GetContents()->HasOpener()) {
-+            ScheduleRebindTabToContainer(
-+                browser_, tab,
-+                GetSpaceContainerId(browser_->GetProfile(), container_space));
++            ScheduleRebindTabToContainer(browser_, tab, GetTabContainerId(tab));
 +          }
 +          visual_changed = true;
 +        } else if (!is_restoring && !window_was_empty && !tab->IsPinned() &&
-+                   !tab_strip_model->delegate()->IsTabStripEditable() &&
++                   (!tab_strip_model->delegate()->IsTabStripEditable() ||
++                    moved_between_windows) &&
 +                   tab_ctrl->space_id() != active_space_id_) {
 +          tab_ctrl->SetSpaceId(active_space_id_);
-+          ScheduleRebindTabToContainer(
-+              browser_, tab,
-+              GetSpaceContainerId(browser_->GetProfile(), active_space_id_));
++          ScheduleRebindTabToContainer(browser_, tab, GetTabContainerId(tab));
 +          visual_changed = true;
 +        } else if (!is_restoring && window_was_empty && !tab->IsPinned()) {
 +          // If a tab dragged over another window was detached into this new
@@ -2629,14 +2643,12 @@
 +    return;
 +  }
 +  bool changed = false;
-+  const std::string target_container =
-+      GetSpaceContainerId(browser_->GetProfile(), target_space);
 +  for (tabs::TabInterface* member : members) {
 +    HeliumSpacesTabController* tab_ctrl =
 +        HeliumSpacesTabController::From(member);
 +    if (tab_ctrl && tab_ctrl->space_id() != target_space) {
 +      tab_ctrl->SetSpaceId(target_space);
-+      ScheduleRebindTabToContainer(browser_, member, target_container);
++      ScheduleRebindTabToContainer(browser_, member, GetTabContainerId(member));
 +      changed = true;
 +    }
 +  }

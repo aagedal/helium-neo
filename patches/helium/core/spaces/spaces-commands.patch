@@ -144,9 +144,11 @@
      case IDC_NAME_WINDOW:
        PromptToNameWindow(browser_);
        break;
-@@ -3050,12 +3079,40 @@ void BrowserCommandController::UpdateCom
-         command,
-         browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL);
+@@ -3050,14 +3079,42 @@ void BrowserCommandController::UpdateCom
+   for (int command :
+        {IDC_HELIUM_FOCUS_SPLIT_PANE_LEFT, IDC_HELIUM_FOCUS_SPLIT_PANE_RIGHT,
+         IDC_HELIUM_FOCUS_SPLIT_PANE_UP, IDC_HELIUM_FOCUS_SPLIT_PANE_DOWN}) {
+     command_updater_->UpdateCommandEnabled(command, in_normal_split);
    }
 +  UpdateCommandsForSpaces();
    command_updater_->UpdateCommandEnabled(IDC_GROUP_UNGROUPED_TABS,

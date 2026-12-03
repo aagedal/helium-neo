@@ -54,15 +54,21 @@
    TabStripModel* const tab_strip_model = browser->GetTabStripModel();
    const int active_index = tab_strip_model->active_index();
    // In Incognito or Enterprise Isolated modes, we can't show the regular Split
-@@ -1891,7 +1892,8 @@ void NewSplitTab(BrowserWindowInterface*
+@@ -1891,7 +1892,12 @@ void NewSplitTab(BrowserWindowInterface*
                tab_strip_model->count() > 1
            ? GURL(chrome::kChromeUISplitViewNewTabPageURL)
            : chrome::ChromeUINewTabURLAsGURL();
 -  // In a split, add a pane next to the active one.
 +  // In a split, add a pane next to the active one, or along the end of the
 +  // split.
-   if (const std::optional<split_tabs::SplitTabId> split =
-           tab_strip_model->GetActiveTab()->GetSplit()) {
+-  if (const std::optional<split_tabs::SplitTabId> split =
+-          tab_strip_model->GetActiveTab()->GetSplit()) {
++  const tabs::TabInterface* const active_tab = tab_strip_model->GetActiveTab();
++  if (!active_tab) {
++    return;
++  }
++  if (const std::optional<split_tabs::SplitTabId> split =
++          active_tab->GetSplit()) {
      const split_tabs::SplitTabData* data = tab_strip_model->GetSplitData(*split);
 @@ -1899,9 +1901,13 @@ void NewSplitTab(BrowserWindowInterface*
      if (pane_count >= split_tabs::kMaxSplitPanes) {

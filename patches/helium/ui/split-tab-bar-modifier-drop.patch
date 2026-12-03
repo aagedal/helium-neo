@@ -23,14 +23,14 @@
    bool SupportsTabGroups() const { return group_model_.get() != nullptr; }
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
-@@ -3914,6 +3914,111 @@
+@@ -3914,6 +3914,140 @@
    }
  }
  
 +namespace {
 +
 +bool IsEmptySplitTab(content::WebContents* contents) {
-+  if (!contents) {
++  if (!contents || contents->GetController().GetEntryCount() > 1) {
 +    return false;
 +  }
 +  const GURL& url = contents->GetVisibleURL();
@@ -62,13 +62,23 @@
 +  if (!dragged_tab || !target_tab || dragged_tab->IsSplit()) {
 +    return false;
 +  }
++  // Don't silently unpin/delete a persistent pin or pin an unpinned tab.
++  if (dragged_tab->IsPinned() != target_tab->IsPinned()) {
++    return false;
++  }
++  // Moving the last tab out of a group would delete the group without
++  // confirmation.
++  if (dragged_tab->GetGroup() != target_tab->GetGroup() &&
++      !GetGroupsDestroyedFromRemovingIndices({dragged_index}).empty()) {
++    return false;
++  }
 +  if (const std::optional<split_tabs::SplitTabId> split_id =
 +          target_tab->GetSplit()) {
 +    const split_tabs::SplitTabData* const data = GetSplitData(*split_id);
 +    if (!data) {
 +      return false;
 +    }
-+    if (IsEmptySplitTab(target_tab->GetContents())) {
++    if (!target_tab->IsPinned() && IsEmptySplitTab(target_tab->GetContents())) {
 +      if (replaces_empty_tab) {
 +        *replaces_empty_tab = true;
 +      }
@@ -88,6 +98,8 @@
 +  }
 +  tabs::TabInterface* const dragged_tab = GetTabAtIndex(dragged_index);
 +  tabs::TabInterface* const target_tab = GetTabAtIndex(target_index);
++  const tabs::TabHandle dragged_handle = dragged_tab->GetHandle();
++  const tabs::TabHandle target_handle = target_tab->GetHandle();
 +
 +  if (const std::optional<split_tabs::SplitTabId> split_id =
 +          target_tab->GetSplit()) {
@@ -106,10 +118,17 @@
 +      if (!SetSplitPanes(*split_id, panes, std::move(tree))) {
 +        return false;
 +      }
-+      ActivateTabAt(GetIndexOfTab(dragged_tab));
-+      const int empty_index = GetIndexOfTab(target_tab);
-+      if (empty_index != kNoTab) {
-+        CloseWebContentsAt(empty_index, TabCloseTypes::CLOSE_NONE);
++      if (tabs::TabInterface* const resolved_dragged = dragged_handle.Get()) {
++        const int new_dragged_index = GetIndexOfTab(resolved_dragged);
++        if (new_dragged_index != kNoTab) {
++          ActivateTabAt(new_dragged_index);
++        }
++      }
++      if (tabs::TabInterface* const resolved_target = target_handle.Get()) {
++        const int empty_index = GetIndexOfTab(resolved_target);
++        if (empty_index != kNoTab) {
++          CloseWebContentsAt(empty_index, TabCloseTypes::CLOSE_NONE);
++        }
 +      }
 +      return true;
 +    }
@@ -119,7 +138,12 @@
 +    if (!InsertTabIntoSplit(*split_id, dragged_index, pane_pos, edge)) {
 +      return false;
 +    }
-+    ActivateTabAt(GetIndexOfTab(dragged_tab));
++    if (tabs::TabInterface* const resolved_dragged = dragged_handle.Get()) {
++      const int new_dragged_index = GetIndexOfTab(resolved_dragged);
++      if (new_dragged_index != kNoTab) {
++        ActivateTabAt(new_dragged_index);
++      }
++    }
 +    return true;
 +  }
 +
@@ -128,7 +152,12 @@
 +                     split_tabs::SplitLayoutTree())) {
 +    return false;
 +  }
-+  ActivateTabAt(GetIndexOfTab(dragged_tab));
++  if (tabs::TabInterface* const resolved_dragged = dragged_handle.Get()) {
++    const int new_dragged_index = GetIndexOfTab(resolved_dragged);
++    if (new_dragged_index != kNoTab) {
++      ActivateTabAt(new_dragged_index);
++    }
++  }
 +  return true;
 +}
 +
@@ -744,12 +773,14 @@
      } else if (event.IsShiftDown()) {
        controller->ExtendSelectionTo(GetTabInterface());
        base::RecordAction(
-@@ -695,11 +712,18 @@
+@@ -695,11 +712,20 @@
  
    auto* controller = collection_node_->GetController();
    base::WeakPtr<TabView> self = weak_ptr_factory_.GetWeakPtr();
++  const bool was_dragging = controller->GetDragHandler().IsDragging();
 +  const bool should_add_selection_from_anchor =
-+      std::exchange(deferred_add_selection_from_anchor_, false);
++      std::exchange(deferred_add_selection_from_anchor_, false) &&
++      !was_dragging;
    if (event.IsOnlyMiddleMouseButton()) {
      if (HitTestPoint(event.location())) {
        controller->CloseTab(GetTabInterface(), CloseTabSource::kFromMouse);
@@ -775,6 +806,19 @@
  void TabView::OnMouseMoved(const ui::MouseEvent& event) {
    // Hover state is handled by the parent if it is split.
    if (split_) {
+@@ -767,5 +797,11 @@
+ 
+   auto* controller = collection_node_->GetController();
+   CHECK(controller);
+-  return controller->GetDragHandler().ContinueDrag(*this, event);
++  base::WeakPtr<TabView> self = weak_ptr_factory_.GetWeakPtr();
++  const bool handled = controller->GetDragHandler().ContinueDrag(*this, event);
++  if (self && collection_node_ &&
++      controller->GetDragHandler().IsDragging()) {
++    deferred_add_selection_from_anchor_ = false;
++  }
++  return handled;
+ }
 @@ -861,6 +890,33 @@
    // pane receiving browser commands remains visible in both sidebar modes.
    tab_styling()->PaintTab(canvas);
@@ -1160,12 +1204,25 @@
      } else if (event.IsShiftDown()) {
        controller_->ExtendSelectionTo(this);
        base::RecordAction(UserMetricsAction("TabMultiSelect_ExtendSelectionTo"));
-@@ -797,6 +804,8 @@
+@@ -793,11 +800,19 @@
+ bool Tab::OnMouseDragged(const ui::MouseEvent& event) {
+-  // TODO: ensure ignoring return value is ok.
+-  std::ignore = controller_->ContinueDrag(this, event);
++  base::WeakPtr<Tab> self = weak_ptr_factory_.GetWeakPtr();
++  const TabSlotController::Liveness liveness =
++      controller_->ContinueDrag(this, event);
++  if (liveness == TabSlotController::Liveness::kAlive && self && dragging()) {
++    deferred_add_selection_from_anchor_ = false;
++  }
+   return true;
+ }
  
  void Tab::OnMouseReleased(const ui::MouseEvent& event) {
    base::WeakPtr<Tab> self = weak_ptr_factory_.GetWeakPtr();
++  const bool was_dragging = dragging();
 +  const bool should_add_selection_from_anchor =
-+      std::exchange(deferred_add_selection_from_anchor_, false);
++      std::exchange(deferred_add_selection_from_anchor_, false) &&
++      !was_dragging;
    controller_->OnMouseEventInTab(this, event);
  
    // Notify the drag helper that we're done with any potential drag operations.

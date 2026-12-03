@@ -58,16 +58,19 @@
      case IDC_NAME_WINDOW:
        PromptToNameWindow(browser_);
        break;
-@@ -3031,6 +3043,13 @@ void BrowserCommandController::UpdateCom
+@@ -3031,6 +3043,16 @@ void BrowserCommandController::UpdateCom
    command_updater_->UpdateCommandEnabled(
        IDC_HELIUM_NEW_SPLIT_PANE_ON_RIGHT,
        browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL);
++  const tabs::TabInterface* const active_tab =
++      browser_->tab_strip_model()->GetActiveTab();
++  const bool in_normal_split =
++      browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL &&
++      active_tab && active_tab->IsSplit();
 +  for (int command :
 +       {IDC_HELIUM_FOCUS_SPLIT_PANE_LEFT, IDC_HELIUM_FOCUS_SPLIT_PANE_RIGHT,
 +        IDC_HELIUM_FOCUS_SPLIT_PANE_UP, IDC_HELIUM_FOCUS_SPLIT_PANE_DOWN}) {
-+    command_updater_->UpdateCommandEnabled(
-+        command,
-+        browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL);
++    command_updater_->UpdateCommandEnabled(command, in_normal_split);
 +  }
    command_updater_->UpdateCommandEnabled(IDC_GROUP_UNGROUPED_TABS,
                                           CanGroupAllUngroupedTabs(browser_));
@@ -149,7 +152,7 @@
      case IDC_EXIT:
 --- a/components/split_tabs/split_layout_tree.cc
 +++ b/components/split_tabs/split_layout_tree.cc
-@@ -553,6 +553,48 @@ SplitLayoutBounds SplitLayoutTree::Calcu
+@@ -553,6 +553,51 @@ SplitLayoutBounds SplitLayoutTree::Calcu
    return result;
  }
  
@@ -166,6 +169,9 @@
 +  std::optional<size_t> best;
 +  int best_shared = 0;
 +  for (size_t i = 0; i < panes.size(); ++i) {
++    if (i == pane) {
++      continue;
++    }
 +    const SplitRect& to = panes[i];
 +    bool touches = false;
 +    switch (edge) {

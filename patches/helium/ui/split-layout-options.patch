@@ -349,7 +349,7 @@
        break;
      }
  
-@@ -3645,6 +3619,56 @@ void TabStripModel::ExecuteAddToExisting
+@@ -3645,6 +3619,80 @@ void TabStripModel::ExecuteAddToExisting
                                     browser_index);
  }
  
@@ -361,10 +361,11 @@
 +    return;
 +  }
 +  tabs::TabInterface* context_tab = GetTabAtIndex(context_index);
-+  std::vector<tabs::TabInterface*> panes = {context_tab};
++  const tabs::TabHandle context_handle = context_tab->GetHandle();
++  std::vector<tabs::TabHandle> pane_handles = {context_handle};
 +  if (const auto split = context_tab->GetSplit()) {
 +    auto* data = GetSplitData(*split);
-+    panes = data->ListTabs();
++    const std::vector<tabs::TabInterface*> panes = data->ListTabs();
 +    if (panes.size() > pane_count) {
 +      return;
 +    }
@@ -379,26 +380,49 @@
 +      }
 +      return;
 +    }
++    pane_handles.clear();
++    for (tabs::TabInterface* pane : panes) {
++      pane_handles.push_back(pane->GetHandle());
++    }
 +  }
 +  const auto group = context_tab->GetGroup();
 +  const bool pinned = context_tab->IsPinned();
-+  while (panes.size() < pane_count) {
-+    const int insertion_index = GetIndexOfTab(panes.back()) + 1;
-+    const int previous_count = count();
-+    delegate_->AddTabAt(GURL(), insertion_index, false, group, pinned);
-+    if (count() != previous_count + 1) {
++  while (pane_handles.size() < pane_count) {
++    tabs::TabInterface* const last_pane = pane_handles.back().Get();
++    const int last_index = last_pane ? GetIndexOfTab(last_pane) : kNoTab;
++    if (last_index == kNoTab) {
 +      return;
 +    }
-+    panes.push_back(GetTabAtIndex(insertion_index));
++    const int insertion_index = last_index + 1;
++    const int previous_count = count();
++    delegate_->AddTabAt(GURL(), insertion_index, false, group, pinned);
++    if (count() != previous_count + 1 || !ContainsIndex(insertion_index)) {
++      return;
++    }
++    pane_handles.push_back(GetTabAtIndex(insertion_index)->GetHandle());
++  }
++  context_tab = context_handle.Get();
++  if (!context_tab || GetIndexOfTab(context_tab) == kNoTab) {
++    return;
 +  }
 +  if (const auto split = context_tab->GetSplit()) {
 +    RemoveSplit(*split);
 +  }
 +  std::vector<int> indices;
-+  for (auto* pane : panes) {
-+    indices.push_back(GetIndexOfTab(pane));
++  for (tabs::TabHandle handle : pane_handles) {
++    tabs::TabInterface* const pane = handle.Get();
++    const int index = pane ? GetIndexOfTab(pane) : kNoTab;
++    if (index == kNoTab) {
++      return;
++    }
++    indices.push_back(index);
 +  }
-+  ActivateTabAt(GetIndexOfTab(context_tab));
++  context_tab = context_handle.Get();
++  const int active_target = context_tab ? GetIndexOfTab(context_tab) : kNoTab;
++  if (active_target == kNoTab) {
++    return;
++  }
++  ActivateTabAt(active_target);
 +  AddToNewSplit(indices, visual_data,
 +                split_tabs::SplitTabCreatedSource::kTabContextMenu);
 +}

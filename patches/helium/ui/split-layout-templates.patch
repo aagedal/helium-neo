@@ -263,7 +263,7 @@
  
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/split_layout_templates.cc
-@@ -0,0 +1,200 @@
+@@ -0,0 +1,215 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -376,6 +376,9 @@
 +  std::vector<SplitLayoutTemplate> templates;
 +  for (const base::Value& entry :
 +       prefs.GetList(prefs::kHeliumSplitLayoutTemplates)) {
++    if (templates.size() >= kMaxSplitLayoutTemplates) {
++      break;
++    }
 +    const base::DictValue* dict = entry.GetIfDict();
 +    const std::string* name = dict ? dict->FindString(kNameKey) : nullptr;
 +    const std::string* layout = dict ? dict->FindString(kLayoutKey) : nullptr;
@@ -397,6 +400,18 @@
 +                             const split_tabs::SplitLayoutTree& tree) {
 +  const std::string utf8_name = base::UTF16ToUTF8(name);
 +  ScopedListPrefUpdate update(prefs, prefs::kHeliumSplitLayoutTemplates);
++  update->EraseIf([](const base::Value& entry) {
++    const base::DictValue* dict = entry.GetIfDict();
++    const std::string* saved_name =
++        dict ? dict->FindString(kNameKey) : nullptr;
++    const std::string* layout = dict ? dict->FindString(kLayoutKey) : nullptr;
++    if (!saved_name || !layout) {
++      return true;
++    }
++    std::optional<split_tabs::SplitLayoutTree> parsed =
++        split_tabs::SplitLayoutTree::Parse(*layout, split_tabs::kMaxSplitPanes);
++    return !parsed || parsed->pane_count() < 2;
++  });
 +  for (base::Value& entry : *update) {
 +    base::DictValue* dict = entry.GetIfDict();
 +    const std::string* saved_name =
