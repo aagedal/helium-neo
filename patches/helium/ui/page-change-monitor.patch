@@ -1,6 +1,6 @@
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -21318,6 +21318,175 @@ Please help our engineers fix this probl
+@@ -21338,6 +21338,175 @@ Please help our engineers fix this probl
      <message name="IDS_OSCRYPTASYNC_AVAILABILITY_INFOBAR_BUTTON" desc="The text of the button to proceed with relaunching the entire browser to resolve keychain permission issues.">
        Relaunch
      </message>
@@ -178,7 +178,7 @@
  </grit>
 --- a/chrome/browser/ui/BUILD.gn
 +++ b/chrome/browser/ui/BUILD.gn
-@@ -509,6 +509,7 @@ if (!is_android) {
+@@ -517,6 +517,7 @@ if (!is_android) {
        "//chrome/browser/sessions",
        "//chrome/browser/ui/browser_window",
        "//chrome/browser/ui/send_tab_to_self",
@@ -248,7 +248,7 @@
        ":pane_settings",
        ":tab_group",
        ":tab_menu",
-@@ -574,6 +602,7 @@ if (!is_android) {
+@@ -586,6 +614,7 @@ if (!is_android) {
      }
  
      deps = [
@@ -256,7 +256,7 @@
        ":pane_settings",
        ":tab_group",
        ":tab_model",
-@@ -1082,9 +1111,9 @@ if (!is_android) {
+@@ -1101,9 +1130,9 @@ if (!is_android) {
    source_set("unit_tests") {
      testonly = true
      sources = [
@@ -267,7 +267,7 @@
        "split_view_iph_controller_unittest.cc",
        "tab_group_deletion_dialog_controller_unittest.cc",
        "tab_group_focus_iph_controller_unittest.cc",
-@@ -1106,8 +1135,8 @@ if (!is_android) {
+@@ -1125,8 +1154,8 @@ if (!is_android) {
      ]
  
      deps = [
@@ -2723,7 +2723,7 @@
  }  // namespace tabs
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -2966,6 +2966,8 @@ source_set("browser") {
+@@ -2968,6 +2968,8 @@ source_set("browser") {
        "//url",
      ]
    } else {
@@ -2734,7 +2734,7 @@
        "//chrome/browser/indigo/resources:indigo_strings",
 --- a/chrome/browser/ui/tabs/tab_features.cc
 +++ b/chrome/browser/ui/tabs/tab_features.cc
-@@ -167,6 +167,7 @@
+@@ -169,6 +169,7 @@
  #include "chrome/browser/ui/tabs/back_to_opener/back_to_opener_controller.h"
  #include "chrome/browser/ui/tabs/helium_pins_tab_controller.h"
  #include "chrome/browser/ui/tabs/inactive_window_mouse_event_controller.h"
@@ -2742,7 +2742,7 @@
  #include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
  #include "chrome/browser/ui/tabs/public/tab_dialog_manager.h"
  #include "chrome/browser/ui/tabs/saved_tab_groups/collaboration_messaging_page_action_controller.h"
-@@ -1323,6 +1324,7 @@ void TabFeatures::Init(TabInterface& tab
+@@ -1335,6 +1336,7 @@ void TabFeatures::Init(TabInterface& tab
            tab, tab, tab.GetContents());
  #endif
  
@@ -2750,7 +2750,7 @@
    webapps::PreRedirectionURLObserver::CreateForWebContents(tab.GetContents());
  
    if (search::IsInstantExtendedAPIEnabled()) {
-@@ -2021,6 +2023,7 @@ void TabFeatures::WillDiscardContents(ta
+@@ -2033,6 +2035,7 @@ void TabFeatures::WillDiscardContents(ta
            *tab, *tab, new_contents);
  #endif
  

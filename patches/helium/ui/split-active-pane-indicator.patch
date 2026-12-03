@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/views/tabs/tab.cc
 +++ b/chrome/browser/ui/views/tabs/tab.cc
-@@ -170,8 +170,14 @@ class TabStyleViewDelegateImpl : public
+@@ -177,8 +177,14 @@ class TabStyleViewDelegateImpl : public
    ~TabStyleViewDelegateImpl() override = default;
  
    const views::View* GetView() const override { return tab_; }
@@ -17,7 +17,7 @@
    bool IsHovering() const override { return tab_->IsHovering(); }
    bool IsClosing() const override { return tab_->closing(); }
    bool IsDragging() const override { return tab_->dragging(); }
-@@ -1073,6 +1079,7 @@ views::BubbleBorder::Arrow Tab::GetAncho
+@@ -1081,6 +1087,7 @@ views::BubbleBorder::Arrow Tab::GetAncho
  }
  
  void Tab::ActiveStateChanged() {

@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/tabs/helium_pins_list.h
 +++ b/chrome/browser/ui/tabs/helium_pins_list.h
-@@ -30,6 +30,13 @@
+@@ -30,6 +30,13 @@ struct Pin {
  
    // The settings of the pin's pane, as tabs::PaneSettings saves them.
    std::map<std::string, std::string> pane_settings;
@@ -14,7 +14,7 @@
  };
  
  // Returns a new, unique pin id.
-@@ -73,6 +80,7 @@
+@@ -73,6 +80,7 @@ class PinList {
  
    // Returns the pin id, or end() if the list doesn't have it.
    iterator Find(const std::string& id);
@@ -22,7 +22,7 @@
  
    iterator begin() { return pins_.begin(); }
    iterator end() { return pins_.end(); }
-@@ -85,6 +93,10 @@
+@@ -85,6 +93,10 @@ class PinList {
    iterator insert(const_iterator position, Pin pin);
    iterator erase(const_iterator position);
  
@@ -35,7 +35,7 @@
    std::set<std::string> migrated_ids_;
 --- a/chrome/browser/ui/tabs/helium_pins_list.cc
 +++ b/chrome/browser/ui/tabs/helium_pins_list.cc
-@@ -29,6 +29,9 @@
+@@ -29,6 +29,9 @@ constexpr char kStackedLayout[] = "stack
  // settings of each pane.
  constexpr char kSplitTreeKey[] = "split_tree";
  constexpr char kPaneSettingsKey[] = "pane_settings";
@@ -45,7 +45,7 @@
  
  std::map<std::string, std::string> ReadPaneSettings(
      const base::DictValue& dict) {
-@@ -145,6 +148,15 @@
+@@ -145,6 +148,15 @@ PinList PinList::FromPref(const base::Li
        }
  
        list.pins_.back().pane_settings = ReadPaneSettings(*dict);
@@ -61,7 +61,7 @@
        continue;
      }
  
-@@ -226,6 +238,16 @@
+@@ -226,6 +238,16 @@ base::ListValue PinList::ToPref() const
        entry.Set(kPaneSettingsKey, std::move(settings));
      }
  
@@ -78,7 +78,7 @@
      value.Append(std::move(entry));
    }
  
-@@ -236,6 +258,36 @@
+@@ -236,6 +258,36 @@ PinList::iterator PinList::Find(const st
    return std::ranges::find(pins_, id, &Pin::id);
  }
  
@@ -117,7 +117,7 @@
  }
 --- a/chrome/browser/ui/tabs/helium_pins_service.h
 +++ b/chrome/browser/ui/tabs/helium_pins_service.h
-@@ -72,6 +72,22 @@
+@@ -72,6 +72,22 @@ class HeliumPinsService : public KeyedSe
    // Replaces the URL of the pin id in the pin list and in all its tabs.
    void SetPinnedUrl(const std::string& id, const GURL& url);
  
@@ -162,7 +162,7 @@
  #include "chrome/browser/ui/tabs/pane_settings.h"
  #include "chrome/browser/ui/tabs/pinned_tab_service.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
-@@ -194,6 +200,7 @@
+@@ -194,6 +200,7 @@ HeliumPinsService::HeliumPinsService(Pro
      : profile_(profile), prefs_(prefs), history_(history) {
    if (prefs_ && ArePersistentPinsEnabled(profile_)) {
      pins_ = PinList::FromPref(prefs_->GetList(prefs::kPinnedTabs));
@@ -170,7 +170,7 @@
      unclaimed_migrated_pins_ = pins_.migrated_ids();
  
      // Lists migrated by PinList::FromPref() are saved right away.
-@@ -234,6 +241,421 @@
+@@ -234,6 +241,421 @@ void HeliumPinsService::UnpinAll() {
    }
  }
  
@@ -592,7 +592,7 @@
  void HeliumPinsService::Shutdown() {
    // The profile's remaining windows are destroyed after this, which must not
    // change the pin list.
-@@ -434,10 +856,76 @@
+@@ -434,10 +856,76 @@ void HeliumPinsService::OnSplitTabChange
  
    // Windows that pins were just added to, e.g. restored windows or a split
    // from Recently Closed, can show outdated splits until they're reconciled,
@@ -671,7 +671,7 @@
    }
  
    // Splits dragged between windows are handled once the drag is done.
-@@ -470,9 +958,16 @@
+@@ -470,9 +958,16 @@ void HeliumPinsService::OnSplitTabChange
        break;
    }
  
@@ -689,7 +689,7 @@
    }
  }
  
-@@ -518,6 +1013,7 @@
+@@ -518,6 +1013,7 @@ void HeliumPinsService::AdoptPins(Browse
  
      if (pins_.Find(id) == pins_.end()) {
        Pin pin{.id = id, .url = controller->pinned_url()};
@@ -697,7 +697,7 @@
        tabs::PaneSettings::PopulateExtraData(controller->tab().GetContents(),
                                              &pin.pane_settings);
        pins_.insert(pins_.end(), std::move(pin));
-@@ -526,15 +1022,37 @@
+@@ -526,15 +1022,37 @@ void HeliumPinsService::AdoptPins(Browse
    }
  
    // Tabs pinned meanwhile need ids before their splits are taken in.
@@ -738,7 +738,7 @@
      if (match != pins_.end()) {
        controller->SetPin(match->id, match->url);
      } else {
-@@ -544,6 +1062,7 @@
+@@ -544,6 +1062,7 @@ void HeliumPinsService::AdoptPins(Browse
    }
  
    UpdateSplits(browser);
@@ -746,7 +746,7 @@
  }
  
  void HeliumPinsService::UpdatePinnedTabService() {
-@@ -610,7 +1129,11 @@
+@@ -610,7 +1129,11 @@ void HeliumPinsService::AddPin(BrowserWi
  
    // Splits are pinned as a whole.
    UpdateSplits(browser);
@@ -758,7 +758,7 @@
    ScheduleReconcileOthers(browser);
  }
  
-@@ -776,10 +1299,15 @@
+@@ -776,10 +1299,15 @@ void HeliumPinsService::CloseWindowsEmpt
  }
  
  void HeliumPinsService::ReorderPins(BrowserWindowInterface* browser) {
@@ -775,7 +775,7 @@
      const auto it = pins_.Find(controller->pin_id());
  
      // A pin can have two tabs in a window for a moment, e.g. while it's
-@@ -801,19 +1329,28 @@
+@@ -801,19 +1329,28 @@ void HeliumPinsService::ReorderPins(Brow
      }
    }
  
@@ -805,7 +805,7 @@
  
      const auto it = pins_.Find(controller->pin_id());
      if (it != pins_.end()) {
-@@ -831,8 +1368,18 @@
+@@ -831,8 +1368,18 @@ std::string HeliumPinsService::InsertNew
    Pin pin{CreatePinId(), GetNewPinUrl(tab->GetContents())};
    tabs::PaneSettings::PopulateExtraData(tab->GetContents(),
                                          &pin.pane_settings);
@@ -824,7 +824,7 @@
  
    // A tab without a committed page may still be redirecting, so its pin
    // takes the first page it commits.
-@@ -943,12 +1490,39 @@
+@@ -943,12 +1490,39 @@ void HeliumPinsService::Reconcile(Browse
    }
  
    // Pins without an id, e.g. from startup or extensions, are matched by URL.
@@ -865,7 +865,7 @@
  
      // Pin lists saved before pins had ids kept the page URL of source views,
      // which sessions restore as view-source: URLs, so a migrated pin that no
-@@ -967,6 +1541,23 @@
+@@ -967,6 +1541,23 @@ void HeliumPinsService::Reconcile(Browse
      if (match != pins_.end()) {
        unclaimed_migrated_pins_.erase(match->id);
        controller->SetPin(match->id, match->url);
@@ -889,7 +889,7 @@
        present[match->id] = controller;
  
        // Pins opened at startup only have their URL.
-@@ -1060,6 +1651,12 @@
+@@ -1060,6 +1651,12 @@ void HeliumPinsService::Reconcile(Browse
    ReconcileSplits(browser);
    ReconcilePaneSettings(browser);
  
@@ -902,7 +902,7 @@
    if (pins_changed) {
      SavePins();
      ScheduleReconcileOthers(browser);
-@@ -1105,8 +1702,59 @@
+@@ -1105,8 +1702,59 @@ void HeliumPinsService::RemoveStaleSplit
  bool HeliumPinsService::UpdateSplits(BrowserWindowInterface* browser) {
    TabStripModel* const model = browser->GetTabStripModel();
  
@@ -963,7 +963,7 @@
    bool changed = false;
    for (HeliumPinsTabController* controller : GetPinnedTabControllers(browser)) {
      const auto it = pins_.Find(controller->pin_id());
-@@ -1120,6 +1768,38 @@
+@@ -1120,6 +1768,38 @@ bool HeliumPinsService::UpdateSplits(Bro
              controller->tab().GetSplit()) {
        split = first_pins.try_emplace(*split_id, it->id).first->second;
        visual_data = *model->GetSplitData(*split_id)->visual_data();
@@ -1002,7 +1002,7 @@
      }
  
      if (it->split != split || it->split_visual_data != visual_data) {
-@@ -1129,6 +1809,27 @@
+@@ -1129,6 +1809,27 @@ bool HeliumPinsService::UpdateSplits(Bro
      }
    }
  
@@ -1030,7 +1030,7 @@
    return changed;
  }
  
-@@ -1294,10 +1995,35 @@
+@@ -1294,10 +1995,35 @@ void HeliumPinsService::InsertHibernated
      }
    }
  
@@ -1077,7 +1077,7 @@
  #include "chrome/browser/ui/tabs/pinned_tab_service_factory.h"
  #include "chrome/browser/ui/tabs/tab_close_types_data.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
-@@ -105,6 +106,7 @@
+@@ -105,6 +106,7 @@ tabs::TabInterface* FindReplacementTab(
      tabs::TabInterface* const tab = model->GetTabAtIndex(index);
      if (closing.contains(tab) || model->IsTabInForeground(index) ||
          model->IsTabCollapsed(index) ||
@@ -1085,7 +1085,7 @@
          WouldShowHibernatedPin(*model, index)) {
        continue;
      }
-@@ -123,7 +125,9 @@
+@@ -123,7 +125,9 @@ bool HasLoadedPin(TabStripModel* model,
                    const std::set<tabs::TabInterface*>& closing) {
    for (int index = 0; index < model->IndexOfFirstNonPinnedTab(); ++index) {
      tabs::TabInterface* const tab = model->GetTabAtIndex(index);
@@ -1096,7 +1096,7 @@
        return true;
      }
    }
-@@ -352,13 +356,24 @@
+@@ -352,13 +356,24 @@ std::vector<tabs::TabHandle> HandleUserC
  
    closing.insert(pins.begin(), pins.end());
  
@@ -1125,7 +1125,7 @@
  
    // Otherwise, Chromium picks the next tab by itself, which skips hibernated
    // pins.
-@@ -374,8 +389,9 @@
+@@ -374,8 +389,9 @@ std::vector<tabs::TabHandle> HandleUserC
    // close, HibernateTab() does that once their beforeunload handlers allowed
    // it, so that staying on a pin doesn't leave a New Tab behind.
    if (!tab_handles.empty() &&
@@ -1152,7 +1152,7 @@
  #include "chrome/browser/ui/tabs/shared_tab_group_version_upgrade_modal.h"
  #include "chrome/browser/ui/tabs/tab_enums.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
-@@ -709,6 +714,30 @@
+@@ -711,6 +716,30 @@ StartupBrowserCreatorImpl::DetermineStar
      whats_new::LogStartupType(whats_new::StartupType::kIneligible);
    }
  
@@ -1183,7 +1183,7 @@
    // Only the New Tab Page or command line URLs may be shown in incognito mode.
    // A similar policy exists for crash recovery launches, to prevent getting the
    // user stuck in a crash loop.
-@@ -721,7 +750,12 @@
+@@ -723,7 +752,12 @@ StartupBrowserCreatorImpl::DetermineStar
      // doesn't crash it again on launch. Restoring the crashed session replaces
      // them with its own.
      if (!is_incognito_or_guest && !HasTabbedBrowserForProfile(profile_)) {
@@ -1197,7 +1197,7 @@
      }
      return {std::move(tabs), launch_result};
    }
-@@ -734,7 +768,13 @@
+@@ -736,7 +770,13 @@ StartupBrowserCreatorImpl::DetermineStar
    // URLs passed on the command line supersede all others, except pinned tabs.
    PrependTabs(reset_tabs, &tabs);
  

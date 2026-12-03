@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/tabs/pinned_tab_codec.cc
 +++ b/chrome/browser/ui/tabs/pinned_tab_codec.cc
-@@ -114,8 +114,8 @@ std::optional<StartupTab> DecodeTab(const base::DictValue& value) {
+@@ -132,8 +132,8 @@ std::optional<StartupTab> DecodeTab(cons
      if (id && !id->empty() && layout && *layout >= 0 && *layout <= 1 &&
          arrangement && *arrangement >= 0 && *arrangement <= 4 && ratio &&
          std::isfinite(*ratio) && *ratio > 0 && *ratio < 1 && weights &&
@@ -26,7 +26,7 @@
            bool complete = true;
 --- a/components/split_tabs/split_tab_visual_data.cc
 +++ b/components/split_tabs/split_tab_visual_data.cc
-@@ -14,7 +14,7 @@ SplitLayoutTree SplitLayoutTreeFromArrangement(
+@@ -14,7 +14,7 @@ SplitLayoutTree SplitLayoutTreeFromArran
      SplitTabLayout layout,
      SplitTabArrangement arrangement,
      double ratio,
@@ -35,7 +35,7 @@
    count = std::min(count, kMaxSplitPanes);
    if (count < 2) {
      return SplitLayoutTree::Linear(count, SplitAxisForLayout(layout));
-@@ -34,7 +34,8 @@ SplitLayoutTree SplitLayoutTreeFromArrangement(
+@@ -34,7 +34,8 @@ SplitLayoutTree SplitLayoutTreeFromArran
                      ? SplitAxis::kColumn
                      : SplitAxis::kRow;
      for (size_t i = first; i < first + size; ++i) {
@@ -45,7 +45,7 @@
      }
      return node;
    };
-@@ -75,7 +76,7 @@ SplitTabVisualData SplitTabVisualData::FromArrangement(
+@@ -75,7 +76,7 @@ SplitTabVisualData SplitTabVisualData::F
      SplitTabLayout split_layout,
      double split_ratio,
      SplitTabArrangement arrangement,
@@ -54,7 +54,7 @@
    SplitTabVisualData data(split_layout, split_ratio);
    data.arrangement_ =
        Arrangement{split_layout, split_ratio, arrangement, weights};
-@@ -134,9 +135,11 @@ SplitTabArrangement SplitTabVisualData::arrangement() const {
+@@ -134,9 +135,11 @@ SplitTabArrangement SplitTabVisualData::
    return arrangement_ ? arrangement_->arrangement : SplitTabArrangement::kGrid;
  }
  
@@ -82,7 +82,7 @@
  
  // Orientation of a split view. Needs to be kept in sync with
  // tab_search::mojom::SplitTabLayout in
-@@ -88,7 +91,8 @@ SplitLayoutTree SplitLayoutTreeFromArrangement(
+@@ -88,7 +91,8 @@ SplitLayoutTree SplitLayoutTreeFromArran
      SplitTabLayout layout,
      SplitTabArrangement arrangement,
      double ratio,

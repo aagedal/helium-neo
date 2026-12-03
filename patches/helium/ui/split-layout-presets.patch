@@ -1,6 +1,6 @@
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -270,21 +270,10 @@
+@@ -279,21 +279,10 @@ are declared in tools/grit/grit_args.gni
      <messages fallback_to_english="true">
        <message name="IDS_HELIUM_SPLIT_LAYOUTS" desc="Submenu choosing the number and arrangement of split panes.">Split Layout</message>
        <message name="IDS_HELIUM_SPLIT_PANE_ACCESSIBLE" desc="Accessible title with pane index, total pane count, and page title.">Pane <ph name="INDEX">$1<ex>2</ex></ph> of <ph name="COUNT">$2<ex>4</ex></ph>: <ph name="TITLE">$3<ex>Page title</ex></ph></message>
@@ -25,7 +25,7 @@
        <message name="IDS_HELIUM_TAB_VIEW" desc="Tab menu submenu for individual tab preview and refresh settings.">Tab view</message>
 --- a/chrome/browser/ui/tabs/tab_menu_model.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model.cc
-@@ -105,37 +105,16 @@ struct PaneLayoutOption {
+@@ -106,37 +106,16 @@ struct PaneLayoutOption {
    split_tabs::SplitTabArrangement arrangement;
    int label;
  };
@@ -67,7 +67,7 @@
  };
  constexpr int kFirstPaneLayoutCommand = 2050;
  // Commands for layouts the user saved follow the built-in layouts.
-@@ -190,9 +169,6 @@ class PaneLayoutMenuModel : public ui::SimpleMenuModel,
+@@ -191,9 +170,6 @@ class PaneLayoutMenuModel : public ui::S
          tab_(tab->GetWeakPtr()),
          templates_(GetSplitLayoutTemplates(*model->profile()->GetPrefs())) {
      for (size_t i = 0; i < std::size(kPaneLayouts); ++i) {
@@ -79,7 +79,7 @@
        SetIcon(GetItemCount() - 1,
 --- a/chrome/browser/ui/tabs/tab_menu_model_browsertest.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model_browsertest.cc
-@@ -1267,20 +1267,22 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest, SplitLayoutSubmenu) {
+@@ -1265,20 +1265,22 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
    ASSERT_TRUE(index);
    auto* layouts = static_cast<ui::SimpleMenuModel*>(
        menu.GetSubmenuModelAt(*index));

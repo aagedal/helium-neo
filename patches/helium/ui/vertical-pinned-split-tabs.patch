@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.cc
 +++ b/chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.cc
-@@ -308,7 +308,10 @@ void TabStripCollectionController::Selec
+@@ -311,7 +311,10 @@ void TabStripCollectionController::Selec
    }
  
    std::optional<split_tabs::SplitTabId> split_id = tab_interface->GetSplit();
@@ -14,7 +14,7 @@
  
 --- a/chrome/browser/ui/views/tabs/common/tab_view.cc
 +++ b/chrome/browser/ui/views/tabs/common/tab_view.cc
-@@ -156,9 +156,15 @@ class TabStyleViewDelegateImpl : public
+@@ -157,9 +157,15 @@ class TabStyleViewDelegateImpl : public
  
    const views::View* GetView() const override { return tab_view_; }
  
@@ -31,7 +31,7 @@
      return tab_view_->GetSelectionState() ==
             TabStyle::TabSelectionState::kSelected;
    }
-@@ -841,12 +847,8 @@ void TabView::PaintChildren(const views:
+@@ -845,12 +851,8 @@ void TabView::PaintChildren(const views:
  }
  
  void TabView::OnPaint(gfx::Canvas* canvas) {
@@ -136,7 +136,7 @@
 +                         testing::Values(2, 3, 4, 5, 6));
 --- a/chrome/browser/ui/views/tabs/common/split_tab_view.cc
 +++ b/chrome/browser/ui/views/tabs/common/split_tab_view.cc
-@@ -99,25 +99,6 @@ void SplitTabView::OnMouseMoved(const ui
+@@ -98,25 +98,6 @@ void SplitTabView::OnMouseMoved(const ui
  }
  
  void SplitTabView::OnPaint(gfx::Canvas* canvas) {
@@ -162,7 +162,7 @@
    views::View::OnPaint(canvas);
  }
  
-@@ -314,6 +295,41 @@ views::ProposedLayout SplitTabView::Calc
+@@ -306,6 +287,41 @@ views::ProposedLayout SplitTabView::Calc
            ? GetLayoutConstant(LayoutConstant::kVerticalTabPinnedBorderThickness)
            : 0;
  

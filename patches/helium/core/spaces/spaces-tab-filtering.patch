@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/tabs/tab_strip_model.h
 +++ b/chrome/browser/ui/tabs/tab_strip_model.h
-@@ -1601,6 +1601,10 @@
+@@ -1601,6 +1601,10 @@ class TabStripModel {
    // Position of the active tab in `mru_cycle_list_`.
    size_t mru_cycle_position_ = 0;
  
@@ -87,7 +87,45 @@
  
      new_model.AppendTabsToSelection(
          {tabs_to_select.begin(), tabs_to_select.end()});
-@@ -1967,6 +2001,23 @@
+@@ -1842,7 +1876,8 @@
+ 
+     // The current active index is our opener. If the tab we are adding is not
+     // in a group, set the group of the tab to that of its opener.
+-    if (!group.has_value()) {
++    if (!group.has_value() && active_index() != kNoTab &&
++        helium_spaces::IsTabInActiveSpace(this, active_index())) {
+       group = GetTabGroupForTab(active_index());
+     }
+   } else {
+@@ -1851,9 +1886,13 @@
+     if (index < 0 || index > count()) {
+       const bool new_tab_next_to_active =
+           profile_->GetPrefs()->GetBoolean(prefs::kNewTabNextToActive);
+-      const auto opener_group = GetTabGroupForTab(active_index());
++      const bool active_in_space =
++          active_index() != kNoTab &&
++          helium_spaces::IsTabInActiveSpace(this, active_index());
++      const auto opener_group =
++          active_in_space ? GetTabGroupForTab(active_index()) : std::nullopt;
+ 
+-      if (count() >= 1 && new_tab_next_to_active) {
++      if (count() >= 1 && new_tab_next_to_active && active_in_space) {
+         if (group_model_ && opener_group && !(add_types & ADD_ACTIVE)) {
+           index = static_cast<int>(
+               group_model_->GetTabGroup(*opener_group)->ListTabs().end());
+@@ -1906,7 +1945,10 @@
+     // in the address bar and presses Alt+Enter. This allows for opening a new
+     // Tab to quickly look up something. When this Tab is closed, the old one
+     // is re-activated, not the next-adjacent.
+-    inherit_opener = true;
++    if (active_index() == kNoTab ||
++        helium_spaces::IsTabInActiveSpace(this, active_index())) {
++      inherit_opener = true;
++    }
+   }
+   tabs::TabModel* tab_ptr = tab.get();
+   tab->OnAddedToModel(this);
+@@ -1967,6 +2009,23 @@
  
  void TabStripModel::SelectLastTab(TabStripUserGestureDetails detail) {
    if (!empty()) {
@@ -111,7 +149,7 @@
      ActivateTab(*rbegin(), detail);
    }
  }
-@@ -3966,8 +4017,35 @@
+@@ -3966,8 +4025,35 @@
        web_contents_to_close.push_back(t->GetContents());
      }
    }
@@ -149,7 +187,7 @@
        delegate()->IsNormalWindow()) {
      delegate()->AddTabAt(GURL(), -1, true);
    }
-@@ -4259,7 +4337,10 @@
+@@ -4259,7 +4345,10 @@
    CHECK(group_model()->ContainsTabGroup(collapsing_group));
    gfx::Range group_tab_indices =
        group_model()->GetTabGroup(collapsing_group)->ListTabs();
@@ -161,7 +199,7 @@
  }
  
  void TabStripModel::ForgetAllOpeners() {
-@@ -4343,6 +4424,9 @@
+@@ -4343,6 +4432,9 @@
            : gfx::Range(index, index + 1);
  
    for (int i = 0; i < count(); ++i) {
@@ -171,7 +209,7 @@
      if (!indices_to_exclude.Contains(gfx::Range(i, i + 1)) &&
          (!is_selected || !IsTabSelected(i))) {
        indices.push_back(i);
-@@ -4412,7 +4496,10 @@
+@@ -4412,7 +4504,10 @@
    for (auto it = start_it; it != end(); ++it) {
      tabs::TabInterface* tab = *it;
  
@@ -183,7 +221,7 @@
      if (focused_group.has_value() && tab->GetGroup() != focused_group) {
        continue;
      }
-@@ -4980,8 +5067,24 @@
+@@ -4980,8 +5075,24 @@
  
  void TabStripModel::SelectMRUTab(TabRelativeDirection direction,
                                   TabStripUserGestureDetails detail) {
@@ -210,7 +248,7 @@
      StopMRUCycling();
    }
  
-@@ -4993,8 +5096,12 @@
+@@ -4993,8 +5104,12 @@
        return;
      }
  
@@ -224,7 +262,7 @@
      }
  
      std::sort(mru_cycle_list_.begin(), mru_cycle_list_.end(),
-@@ -5028,6 +5135,8 @@
+@@ -5028,6 +5143,8 @@
  void TabStripModel::StopMRUCycling() {
    mru_cycle_list_.clear();
    mru_cycle_position_ = 0;
@@ -233,7 +271,7 @@
  }
  
  std::vector<int> TabStripModel::GetTabCycleOrder(
-@@ -5046,6 +5155,7 @@
+@@ -5046,6 +5163,7 @@
      if (i == active_index()) {
        active_position = order.size();
      } else if (IsTabCollapsed(i) ||
@@ -241,7 +279,7 @@
                 (focused_group.has_value() &&
                  !tabs::TabStripModelSelectionState::IsTabValidInFocusedGroup(
                      GetTabAtIndex(i), focused_group))) {
-@@ -5084,6 +5194,10 @@
+@@ -5084,6 +5202,10 @@
        return true;
      }
  
@@ -252,7 +290,7 @@
      // Do not select the tab if it is not part of the focused state.
      return focused_group.has_value() &&
             !tabs::TabStripModelSelectionState::IsTabValidInFocusedGroup(
-@@ -5117,19 +5231,37 @@
+@@ -5117,19 +5239,37 @@
  
    // Calculate the target index the tabs needs to moved to. This will be the
    // destination index of the current tab at moving_index_range.start().
@@ -294,7 +332,7 @@
    }
  
    std::optional<tab_groups::TabGroupId> current_group =
-@@ -5168,7 +5300,12 @@
+@@ -5168,7 +5308,12 @@
                             : tabs_in_group.start();
          target_group = std::nullopt;
        } else {
@@ -308,7 +346,7 @@
        }
      }
    }
-@@ -6115,7 +6252,13 @@
+@@ -6115,7 +6260,13 @@
      end_tab = GetSplitData(split_id.value())->ListTabs().back();
    }
  
@@ -323,7 +361,7 @@
  }
  
  std::vector<std::pair<int, int>> TabStripModel::CalculateIncrementalTabMoves(
-@@ -6623,6 +6766,9 @@
+@@ -6623,6 +6774,9 @@
        if (!ContainsIndex(index)) {
          return false;
        }
@@ -352,7 +390,7 @@
  #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
  #include "chrome/browser/ui/tabs/split_tab_metrics.h"
  #include "chrome/browser/ui/tabs/tab_enums.h"
-@@ -477,6 +480,28 @@
+@@ -477,6 +480,28 @@ void BrowserTabStripModelDelegate::Close
  
    if (model->count() == 1 && IsNormalWindow() && KeepsWindowsWithoutTabs()) {
      AddTabAt(GURL(), -1, true, std::nullopt, false);
@@ -391,7 +429,7 @@
  #include "chrome/browser/ui/tabs/new_tab_grouping_user_data.h"
  #include "chrome/browser/ui/tabs/organizer/organizer_panel_controller.h"
  #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
-@@ -567,8 +568,10 @@
+@@ -567,8 +568,10 @@ tabs::TabInterface* GetMruTab(BrowserWin
    tabs::TabInterface* mru_tab = nullptr;
    base::Time max_time = base::Time::Min();
  
@@ -404,7 +442,7 @@
        continue;
      }
      auto* lifecycle_unit =
-@@ -605,6 +608,10 @@
+@@ -605,6 +608,10 @@ bool IsTabSelectable(
      TabStripModel* model,
      tabs::TabInterface* tab,
      const std::optional<tab_groups::TabGroupId>& focused_group) {
@@ -415,7 +453,7 @@
    // Do not select the tab if it is in a collapsed group.
    if (tab->GetGroup().has_value() &&
        model->IsGroupCollapsed(tab->GetGroup().value())) {
-@@ -637,6 +644,10 @@
+@@ -637,6 +644,10 @@ void FocusAdjacentTabGroupInFocusMode(Ta
  
    std::vector<tab_groups::TabGroupId> groups_in_order =
        group_model->ListTabGroups();
@@ -426,7 +464,7 @@
    if (groups_in_order.empty()) {
      return;
    }
-@@ -863,7 +874,8 @@
+@@ -863,7 +874,8 @@ std::vector<int> GetUngroupedTabIndices(
  
    int i = 0;
    for (const tabs::TabInterface* t : *tab_strip_model) {
@@ -436,7 +474,7 @@
        indices.push_back(i);
      }
      ++i;
-@@ -2015,7 +2027,9 @@
+@@ -2015,7 +2027,9 @@ void FocusNextTabGroup(BrowserWindowInte
      int new_index = (current_index + i) % count;
      std::optional<tab_groups::TabGroupId> new_group_id =
          tab_strip_model->GetTabGroupForTab(new_index);
@@ -447,7 +485,7 @@
        tab_strip_model->ActivateTabAt(
            new_index, TabStripUserGestureDetails(
                           TabStripUserGestureDetails::GestureType::kKeyboard));
-@@ -2046,7 +2060,9 @@
+@@ -2046,7 +2060,9 @@ void FocusPreviousTabGroup(BrowserWindow
      int new_index = (current_index + offset) % count;
      std::optional<tab_groups::TabGroupId> new_group_id =
          tab_strip_model->GetTabGroupForTab(new_index);
@@ -458,7 +496,7 @@
        tabs::TabInterface* first_tab_of_group =
            tab_strip_model->group_model()
                ->GetTabGroup(new_group_id.value())
-@@ -2067,9 +2083,11 @@
+@@ -2067,9 +2083,11 @@ bool CanGroupAllUngroupedTabs(BrowserWin
    if (!tab_strip_model->SupportsTabGroups()) {
      return false;
    }
@@ -473,7 +511,7 @@
  }
  
  bool GroupAllUngroupedTabs(BrowserWindowInterface* browser) {
-@@ -2097,10 +2115,21 @@
+@@ -2097,10 +2115,21 @@ void AddNewTabToRecentGroup(BrowserWindo
  
    std::optional<tab_groups::TabGroupId> group_id;
  
@@ -498,7 +536,7 @@
      return;
 --- a/chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h
 +++ b/chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h
-@@ -62,6 +62,8 @@
+@@ -62,6 +62,8 @@ class TabStripCollectionController : pub
        const tabs::TabInterface* tab_interface,
        bool leading) const;
    std::optional<tab_groups::TabGroupId> GetFocusedGroup() const;
@@ -507,7 +545,7 @@
    bool IsGroupCollapsed(const tab_groups::TabGroupId& group_id) const;
    std::optional<SkColor> GetGroupColor(
        const tabs::TabInterface* tab_interface) const;
-@@ -135,6 +137,8 @@
+@@ -135,6 +137,8 @@ class TabStripCollectionController : pub
        std::optional<tab_groups::TabGroupId> new_focused_group_id,
        std::optional<tab_groups::TabGroupId> old_focused_group_id);
  
@@ -516,7 +554,7 @@
    // Updates freezing votes on all tabs when the focused group changes.
    void UpdateAllTabsFocusFreezing();
  
-@@ -202,6 +206,7 @@
+@@ -202,6 +206,7 @@ class TabStripCollectionController : pub
  
    bool is_glass_frame_ = false;
    base::CallbackListSubscription glass_frame_service_subscription_;
@@ -535,7 +573,7 @@
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
  #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
  #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
-@@ -97,6 +99,18 @@
+@@ -97,6 +99,18 @@ TabStripCollectionController::TabStripCo
      OnGlassFrameEligibilityChanged(
          service->IsBrowserWindowEligible(browser_view_->browser()));
    }
@@ -554,7 +592,7 @@
  }
  
  TabStripCollectionController::~TabStripCollectionController() {
-@@ -141,6 +155,39 @@
+@@ -141,6 +155,39 @@ TabStripCollectionController::GetFocused
    return model_->GetFocusedGroup();
  }
  
@@ -594,7 +632,7 @@
  bool TabStripCollectionController::IsGroupCollapsed(
      const tab_groups::TabGroupId& group_id) const {
    return model_->SupportsTabGroups() && model_->IsGroupCollapsed(group_id);
-@@ -719,6 +766,9 @@
+@@ -719,6 +766,9 @@ void TabStripCollectionController::Expan
    const int start_index = std::min(anchor_index, target_index);
    const int end_index = std::max(anchor_index, target_index);
    for (int i = start_index; i <= end_index; ++i) {
@@ -604,7 +642,7 @@
      const std::optional<tab_groups::TabGroupId> group_id =
          model_->GetTabGroupForTab(i);
      if (group_id.has_value() && IsGroupCollapsed(group_id.value())) {
-@@ -742,6 +792,12 @@
+@@ -742,6 +792,12 @@ void TabStripCollectionController::Shift
  
    const int start_index = maybe_start_index.value();
    int target_index = start_index + offset;
@@ -619,7 +657,7 @@
    std::optional<tab_groups::TabGroupId> focused_group = GetFocusedGroup();
 --- a/chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.cc
 +++ b/chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.cc
-@@ -162,6 +162,33 @@
+@@ -162,6 +162,33 @@ bool UnpinnedTabContainerView::LayoutMan
        GetGroupIdForChild(child) != focused_group_id.value()) {
      return false;
    }
@@ -653,7 +691,7 @@
    return true;
  }
  
-@@ -195,6 +222,9 @@
+@@ -195,6 +222,9 @@ UnpinnedTabContainerView::GetLinkDropInd
    for (auto& child_node : collection_node_->children()) {
      auto* view = child_node->view();
      CHECK(view);
@@ -665,7 +703,7 @@
          continue;
 --- a/chrome/browser/ui/views/tabs/common/unpinned_tab_container_view_vertical_layout.cc
 +++ b/chrome/browser/ui/views/tabs/common/unpinned_tab_container_view_vertical_layout.cc
-@@ -40,15 +40,7 @@
+@@ -40,15 +40,7 @@ gfx::Size UnpinnedTabContainerViewVertic
    int num_children = 0;
    for (const auto* child :
         UnpinnedTabContainerView().collection_node_->GetDirectChildren()) {
@@ -684,7 +722,7 @@
    }
 --- a/chrome/browser/ui/views/tabs/common/pinned_tab_container_view.h
 +++ b/chrome/browser/ui/views/tabs/common/pinned_tab_container_view.h
-@@ -41,6 +41,7 @@
+@@ -41,6 +41,7 @@ class PinnedTabContainerView
      // static_cast. Avoids views::AsViewClass as it incurs overhead when
      // checking metadata.
      const class PinnedTabContainerView& PinnedTabContainerView() const;
@@ -694,7 +732,7 @@
    // TabCollectionAnimatingLayoutManager::Delegate:
 --- a/chrome/browser/ui/views/tabs/common/pinned_tab_container_view.cc
 +++ b/chrome/browser/ui/views/tabs/common/pinned_tab_container_view.cc
-@@ -113,6 +113,39 @@
+@@ -113,6 +113,39 @@ PinnedTabContainerView::LayoutManager::P
    return static_cast<const class PinnedTabContainerView&>(*host_view());
  }
  
@@ -734,7 +772,7 @@
  bool PinnedTabContainerView::IsDragging() const {
    if (!collection_node_ || !collection_node_->GetController()) {
      return false;
-@@ -186,6 +219,9 @@
+@@ -186,6 +219,9 @@ PinnedTabContainerView::GetLinkDropIndex
    for (auto& child_node : collection_node_->children()) {
      auto* view = child_node->view();
      CHECK(view);
@@ -744,7 +782,7 @@
  
      // In vertical orientation, check if the current point is within the
      // vertical bounds of the row this child belongs to.
-@@ -251,6 +287,9 @@
+@@ -251,6 +287,9 @@ PinnedTabContainerView::GetLinkDropIndex
    for (auto& child_node : collection_node_->children()) {
      auto* view = child_node->view();
      CHECK(view);
@@ -756,7 +794,7 @@
      }
 --- a/chrome/browser/ui/views/tabs/common/helium_pinned_tab_container_view_vertical_layout.cc
 +++ b/chrome/browser/ui/views/tabs/common/helium_pinned_tab_container_view_vertical_layout.cc
-@@ -34,8 +34,16 @@
+@@ -34,8 +34,16 @@ gfx::Size PinnedTabContainerViewVertical
  
    // The minimum size should be enough to show a row and a half, if needed.
    auto collapse_state = PinnedTabContainerView().GetTabStripCollapseState();
@@ -775,7 +813,7 @@
    const float min_rows = std::min(
        (collapse_state != tabs::VerticalTabStripCollapseState::kExpanded ? 1.5f
                                                                          : 1.0f),
-@@ -78,7 +86,16 @@
+@@ -78,7 +86,16 @@ PinnedTabContainerViewVerticalLayout::Ca
    };
    int total_slots = 0;
    for (const views::View* child : children) {
@@ -793,7 +831,7 @@
    }
  
    // Pins are wider while uncollapsed, so that fewer of them share a row.
-@@ -116,6 +133,9 @@
+@@ -116,6 +133,9 @@ PinnedTabContainerViewVerticalLayout::Ca
          int rows = 1;
          int used_slots = 0;
          for (const views::View* child : children) {
@@ -803,7 +841,7 @@
            const int slots = get_slots(child);
            if (used_slots > 0 && used_slots + slots > row_size) {
              ++rows;
-@@ -149,7 +169,7 @@
+@@ -149,7 +169,7 @@ PinnedTabContainerViewVerticalLayout::Ca
  
      auto drag_data =
          PinnedTabContainerView().GetVisualDataForDraggedView(*child);
@@ -814,7 +852,7 @@
        continue;
 --- a/chrome/browser/ui/views/tabs/common/pinned_tab_container_view_horizontal_layout.cc
 +++ b/chrome/browser/ui/views/tabs/common/pinned_tab_container_view_horizontal_layout.cc
-@@ -30,12 +30,7 @@
+@@ -30,12 +30,7 @@ gfx::Size PinnedTabContainerViewHorizont
    size_t count = 0;
    for (const auto* child :
         PinnedTabContainerView().collection_node_->GetDirectChildren()) {
@@ -828,7 +866,7 @@
        continue;
      }
      min_width += child->GetMinimumSize().width();
-@@ -72,8 +67,7 @@
+@@ -72,8 +67,7 @@ PinnedTabContainerViewHorizontalLayout::
  
      auto drag_data =
          PinnedTabContainerView().GetVisualDataForDraggedView(*child);
@@ -840,7 +878,7 @@
        continue;
 --- a/chrome/browser/ui/views/tabs/tab_container_controller.h
 +++ b/chrome/browser/ui/views/tabs/tab_container_controller.h
-@@ -67,6 +67,12 @@
+@@ -67,6 +67,12 @@ class TabContainerController {
    // is focused.
    virtual std::optional<tab_groups::TabGroupId> GetFocusedGroup() const = 0;
  
@@ -855,7 +893,7 @@
    virtual bool CanExtendDragHandle() const = 0;
 --- a/chrome/browser/ui/views/tabs/tab_strip_controller.h
 +++ b/chrome/browser/ui/views/tabs/tab_strip_controller.h
-@@ -180,6 +180,12 @@
+@@ -180,6 +180,12 @@ class TabStripController {
    // returns nullopt.
    virtual std::optional<tab_groups::TabGroupId> GetFocusedGroup() const = 0;
  
@@ -870,7 +908,7 @@
  
 --- a/chrome/browser/ui/views/tabs/browser_tab_strip_controller.h
 +++ b/chrome/browser/ui/views/tabs/browser_tab_strip_controller.h
-@@ -100,6 +100,9 @@
+@@ -100,6 +100,9 @@ class BrowserTabStripController : public
    bool IsGroupCollapsed(const tab_groups::TabGroupId& group) const override;
  
    std::optional<tab_groups::TabGroupId> GetFocusedGroup() const override;
@@ -880,7 +918,7 @@
    void EnterFocusMode(const tab_groups::TabGroupId& group) override;
    using TabStripController::ExitFocusMode;
    void ExitFocusMode(std::optional<TabGroupFocusExitReason> reason) override;
-@@ -188,6 +191,7 @@
+@@ -188,6 +191,7 @@ class BrowserTabStripController : public
    std::unique_ptr<ImmersiveRevealedLock> immersive_reveal_lock_;
  
    base::CallbackListSubscription glass_frame_service_subscription_;
@@ -899,7 +937,7 @@
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
  #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
  #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
-@@ -194,6 +196,20 @@
+@@ -194,6 +196,20 @@ void BrowserTabStripController::InitFrom
          service->IsBrowserWindowEligible(browser_view_->browser()));
    }
  
@@ -920,7 +958,7 @@
    if (base::FeatureList::IsEnabled(features::kTabGroupsFocusing)) {
      UpdateAllTabsFocusFreezing();
    }
-@@ -204,6 +220,7 @@
+@@ -204,6 +220,7 @@ void BrowserTabStripController::Reset()
    model_->RemoveObserver(this);
    tabstrip_ = nullptr;
    glass_frame_service_subscription_ = {};
@@ -928,7 +966,7 @@
  }
  
  // TODO(crbug.com/435178910): Change this to return a
-@@ -532,6 +549,15 @@
+@@ -532,6 +549,15 @@ BrowserTabStripController::GetFocusedGro
    return model_->GetFocusedGroup();
  }
  
@@ -946,7 +984,7 @@
    model_->EnterFocusMode(group);
 --- a/chrome/browser/ui/views/tabs/tab_strip.h
 +++ b/chrome/browser/ui/views/tabs/tab_strip.h
-@@ -183,6 +183,8 @@
+@@ -183,6 +183,8 @@ class TabStrip : public views::View,
        std::optional<tab_groups::TabGroupId> new_focused_group,
        std::optional<tab_groups::TabGroupId> old_focused_group);
  
@@ -955,7 +993,7 @@
    // Updates the tab slot view split state and animates to bounds.
    void OnSplitCreated(const std::vector<int>& split_indices,
                        split_tabs::SplitTabId split_id);
-@@ -248,6 +250,9 @@
+@@ -248,6 +250,9 @@ class TabStrip : public views::View,
        TabSlotView* tab_slot_view,
        gfx::Rect target_bounds_in_tab_container_coords) override;
    std::optional<tab_groups::TabGroupId> GetFocusedGroup() const override;
@@ -967,7 +1005,7 @@
    bool IsGroupCollapsed(const tab_groups::TabGroupId& group) const override;
 --- a/chrome/browser/ui/views/tabs/tab_strip.cc
 +++ b/chrome/browser/ui/views/tabs/tab_strip.cc
-@@ -1504,6 +1504,15 @@
+@@ -1504,6 +1504,15 @@ void TabStrip::OnTabGroupFocusChanged(
    tab_container_->AnimateToIdealBounds();
  }
  
@@ -983,7 +1021,7 @@
  void TabStrip::OnSplitCreated(const std::vector<int>& split_indices,
                                split_tabs::SplitTabId split_id) {
    for (const int split_index : split_indices) {
-@@ -1740,6 +1749,15 @@
+@@ -1740,6 +1749,15 @@ std::optional<tab_groups::TabGroupId> Ta
    return controller_->GetFocusedGroup();
  }
  
@@ -1001,7 +1039,7 @@
  }
 --- a/chrome/browser/ui/views/tabs/tab_strip_layout_helper.cc
 +++ b/chrome/browser/ui/views/tabs/tab_strip_layout_helper.cc
-@@ -266,7 +266,13 @@
+@@ -266,7 +266,13 @@ TabStripLayoutHelper::CalculateIdealBoun
            : std::nullopt;
  
    std::vector<TabWidthConstraints> tab_widths;
@@ -1015,7 +1053,7 @@
      auto active =
          (i == active_tab_slot_index ||
           (active_split_id && slots_[i].view->split() == active_split_id))
-@@ -277,8 +283,18 @@
+@@ -277,8 +283,18 @@ TabStripLayoutHelper::CalculateIdealBoun
                        ? TabPinned::kPinned
                        : TabPinned::kUnpinned;
  
@@ -1046,7 +1084,7 @@
  #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_on_close_helper.h"
  #include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_menu_utils.h"
  #include "chrome/browser/ui/tabs/tab_enums.h"
-@@ -113,7 +114,8 @@
+@@ -113,7 +114,8 @@ ExistingTabGroupSubMenuModel::GetGroupsF
    // Add tab groups to `groups` if they differ from our indexes current group.
    std::vector<tab_groups::TabGroupId> groups;
    for (auto& group : current_model->group_model()->ListTabGroups()) {
@@ -1056,7 +1094,7 @@
        continue;
      }
  
-@@ -182,7 +184,8 @@
+@@ -182,7 +184,8 @@ bool ExistingTabGroupSubMenuModel::Shoul
  
    // Look at tab groups in current window
    for (tab_groups::TabGroupId group : group_model->ListTabGroups()) {
@@ -1066,7 +1104,7 @@
        return true;
      }
    }
-@@ -191,14 +194,15 @@
+@@ -191,14 +194,15 @@ bool ExistingTabGroupSubMenuModel::Shoul
    if (tab_menu_model_delegate) {
      for (BrowserWindowInterface* browser :
           tab_menu_model_delegate->GetOtherBrowserWindows(/*is_app=*/false)) {
@@ -1087,7 +1125,7 @@
        }
 --- a/chrome/browser/ui/views/tabs/tab_container.cc
 +++ b/chrome/browser/ui/views/tabs/tab_container.cc
-@@ -783,7 +783,8 @@
+@@ -783,7 +783,8 @@ void TabContainer::SetTabSlotVisibility(
        // If we change the visibility of a group header, we must recalculate that
        // group's underline bounds.
        bool should_header_be_visible = last_tab_visible;
@@ -1097,7 +1135,7 @@
          should_header_be_visible = false;
        }
        if (should_header_be_visible != group_view->header()->GetVisible()) {
-@@ -824,10 +825,15 @@
+@@ -824,10 +825,15 @@ void TabContainer::SetTabSlotVisibility(
          current_group.has_value() &&
          controller_->IsGroupCollapsed(current_group.value());
  
@@ -1114,7 +1152,7 @@
  
      // If we change the visibility of a tab in a group, we must recalculate that
      // group's underline bounds.
-@@ -1492,6 +1498,11 @@
+@@ -1492,6 +1498,11 @@ bool TabContainer::IsTabVisible(const Ta
    if (!tab) {
      return false;
    }

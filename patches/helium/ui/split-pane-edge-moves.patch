@@ -18,7 +18,7 @@
  constexpr int kModifiers = ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN |
                             ui::EF_ALT_DOWN | ui::EF_COMMAND_DOWN;
  constexpr int kRevealModifiers = ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN;
-@@ -277,8 +281,44 @@ gfx::Rect SplitPaneMover::PaneBoundsInScreen(size_t pane) const {
+@@ -277,8 +281,44 @@ gfx::Rect SplitPaneMover::PaneBoundsInSc
        ->GetBoundsInScreen();
  }
  
@@ -63,7 +63,7 @@
    const std::optional<size_t> pane = PaneAt(point_in_screen);
    if (!pane || pane == handle_pane_) {
      return std::nullopt;
-@@ -297,7 +337,6 @@ std::optional<SplitPaneMover::Target> SplitPaneMover::TargetAt(
+@@ -297,7 +337,6 @@ std::optional<SplitPaneMover::Target> Sp
    }
    // The nearest edge. Like the panes, left and right follow the text
    // direction.
@@ -71,7 +71,7 @@
    const std::pair<float, split_tabs::SplitEdge> edges[] = {
        {x, rtl ? split_tabs::SplitEdge::kRight : split_tabs::SplitEdge::kLeft},
        {1 - x, rtl ? split_tabs::SplitEdge::kLeft : split_tabs::SplitEdge::kRight},
-@@ -327,6 +366,28 @@ void SplitPaneMover::OnDragged(const gfx::Point& point_in_screen) {
+@@ -327,6 +366,28 @@ void SplitPaneMover::OnDragged(const gfx
      HideIndicator();
      return;
    }
@@ -222,7 +222,7 @@
  class SplitPaneMover : public ui::EventObserver {
   public:
    SplitPaneMover(MultiContentsView* multi_contents_view,
-@@ -45,19 +51,30 @@ class SplitPaneMover : public ui::EventObserver {
+@@ -45,19 +51,30 @@ class SplitPaneMover : public ui::EventO
    class Handle;
  
    // Where a dragged pane goes: beside `pane`, or in its place if `edge` is
@@ -254,7 +254,7 @@
    std::optional<Target> TargetAt(const gfx::Point& point_in_screen) const;
  
    // Called by the handle.
-@@ -67,6 +84,10 @@ class SplitPaneMover : public ui::EventObserver {
+@@ -67,6 +84,10 @@ class SplitPaneMover : public ui::EventO
  
    void ShowIndicator(const gfx::Rect& bounds_in_screen);
    void HideIndicator();
@@ -267,7 +267,7 @@
  
 --- a/components/split_tabs/split_layout_tree.cc
 +++ b/components/split_tabs/split_layout_tree.cc
-@@ -447,7 +447,7 @@ size_t SplitLayoutTree::InsertPane(size_t pane, SplitEdge edge) {
+@@ -447,7 +447,7 @@ size_t SplitLayoutTree::InsertPane(size_
    return before ? pane : pane + 1;
  }
  
@@ -276,7 +276,7 @@
    const SplitAxis axis = edge == SplitEdge::kLeft || edge == SplitEdge::kRight
                               ? SplitAxis::kRow
                               : SplitAxis::kColumn;
-@@ -471,6 +471,12 @@ size_t SplitLayoutTree::InsertPaneAtEdge(SplitEdge edge) {
+@@ -471,6 +471,12 @@ size_t SplitLayoutTree::InsertPaneAtEdge
      }
      root_ = std::move(root);
    }

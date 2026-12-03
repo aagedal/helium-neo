@@ -850,7 +850,7 @@
 +}  // namespace helium
 --- a/chrome/app/chrome_command_ids.h
 +++ b/chrome/app/chrome_command_ids.h
-@@ -297,6 +297,9 @@
+@@ -300,6 +300,9 @@
  #define IDC_SPELLCHECK_MULTI_LINGUAL    41111
  #define IDC_SPELLCHECK_REMOVE_FROM_DICTIONARY 41112
  
@@ -873,7 +873,7 @@
        <message name="IDS_HELIUM_COMMAND_BAR_CMD_ZOOM_RESET" desc="Search overlay command that resets the zoom level.">Reset zoom</message>
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -1173,6 +1173,12 @@
+@@ -1182,6 +1182,12 @@
      <message name="IDS_SETTINGS_CHANGE_DOWNLOAD_LOCATION" desc="Text for the button which allows the user to change the default download directory.">
        Change
      </message>
@@ -888,7 +888,7 @@
      </message>
 --- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
 +++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
-@@ -410,6 +410,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
+@@ -412,6 +412,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
        settings_api::PrefType::kList;
  
    // Downloads settings.
@@ -1017,7 +1017,7 @@
      case IDC_BOOKMARK_THIS_TAB:
        BookmarkCurrentTab(browser_);
        break;
-@@ -2854,6 +2858,8 @@ void BrowserCommandController::UpdateSav
+@@ -2862,6 +2866,8 @@ void BrowserCommandController::UpdateSav
  
    const bool can_save_page = CanSavePage(browser_);
    command_updater_->UpdateCommandEnabled(IDC_SAVE_PAGE, can_save_page);
@@ -1212,7 +1212,7 @@
  }  // namespace settings
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -914,6 +914,8 @@ void AddDownloadsStrings(content::WebUID
+@@ -918,6 +918,8 @@ void AddDownloadsStrings(content::WebUID
        {"downloadsPageTitle", IDS_SETTINGS_DOWNLOADS},
        {"downloadLocation", IDS_SETTINGS_DOWNLOAD_LOCATION},
        {"changeDownloadLocation", IDS_SETTINGS_CHANGE_DOWNLOAD_LOCATION},

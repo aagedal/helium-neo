@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/views/frame/BUILD.gn
 +++ b/chrome/browser/ui/views/frame/BUILD.gn
-@@ -3224,7 +3224,11 @@ source_set("multi_contents_view") {
+@@ -3227,7 +3227,11 @@ source_set("multi_contents_view") {
  }
  
  source_set("multi_contents_view_impl") {
@@ -13,7 +13,7 @@
    public_deps = [ ":multi_contents_view" ]
    deps = [
      ":browser_view_header",
-@@ -3242,6 +3246,7 @@ source_set("multi_contents_view_impl") {
+@@ -3245,6 +3249,7 @@ source_set("multi_contents_view_impl") {
      ":scrim_view",
      ":themed_background",
      "//base",

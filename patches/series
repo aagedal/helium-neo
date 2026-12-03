@@ -1,6 +1,6 @@
 upstream-fixes/wasm-interpreter-trustedcast-raw.patch
 upstream-fixes/wasm-interpreter-sharedfunctioninfo.patch
-upstream-fixes/protocol-handlers-radio-selection.patch
+upstream-fixes/crlset-compact-serials.patch
 upstream-fixes/missing-dependencies.patch
 
 inox-patchset/fix-building-without-safebrowsing.patch
@@ -100,6 +100,12 @@ brave/chrome-importer-files.patch
 brave/custom-importer.patch
 brave/fix-component-content-settings-store.patch
 brave/tab-cycling-mru-impl.patch
+brave/containers/vendor.patch
+brave/containers/adapt-sources.patch
+brave/containers/core.patch
+brave/containers/sessions.patch
+brave/containers/command-line.patch
+brave/containers/pinned-tabs.patch
 
 helium/core/add-zen-importer.patch
 helium/core/add-arc-importer.patch
@@ -257,6 +263,9 @@ helium/core/pins/open-links-outside.patch
 helium/core/pins/migrate-legacy-pins.patch
 helium/core/pins/persistent-pins-pref.patch
 helium/core/clear-data-on-exit.patch
+helium/core/enable-crlset-compact-serials.patch
+
+helium/core/containers/flag.patch
 
 helium/settings/settings-page-icons.patch
 helium/settings/move-search-suggest.patch
@@ -463,3 +472,5 @@ helium/core/spaces/spaces-tab-filtering.patch
 helium/core/spaces/spaces-commands.patch
 helium/ui/spaces-ui.patch
 helium/ui/spaces-auto-archive-and-omnibox.patch
+helium/ui/neo-onboarding-branding.patch
+helium/ui/split-tab-bar-modifier-drop.patch

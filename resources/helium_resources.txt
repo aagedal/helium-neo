@@ -72,3 +72,7 @@ generated/product_icon/256x256.png chrome/app/theme/chromium/linux/product_logo_
 
 generated/product_icon/16x16.png chrome/app/theme/default_100_percent/chromium/linux/product_logo_16.png
 generated/product_icon/32x32.png chrome/app/theme/default_100_percent/chromium/linux/product_logo_32.png
+
+# onboarding branding
+generated/product_icon/64x64.png components/helium_onboarding/public/favicon.png
+branding/product_logo.svg components/helium_onboarding/public/neo-logo.svg

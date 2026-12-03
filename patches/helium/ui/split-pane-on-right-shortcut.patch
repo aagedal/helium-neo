@@ -1,6 +1,7 @@
 --- a/chrome/app/chrome_command_ids.h
 +++ b/chrome/app/chrome_command_ids.h
-@@ -300,5 +300,6 @@
+@@ -302,6 +302,7 @@
+ 
  // Helium Neo
  #define IDC_HELIUM_ARCHIVE_PAGE 40751
 +#define IDC_HELIUM_NEW_SPLIT_PANE_ON_RIGHT 40752
@@ -9,7 +10,7 @@
  #define IDC_WRITING_DIRECTION_LTR        41122
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -277,6 +277,7 @@
+@@ -286,6 +286,7 @@ are declared in tools/grit/grit_args.gni
        <message name="IDS_HELIUM_CREATE_FOUR_PANE_SPLIT" desc="Tab context menu action creating a grid with this tab and three new tabs.">Create Four-Way Split</message>
        <message name="IDS_HELIUM_EXPAND_FOUR_PANE_SPLIT" desc="Tab context menu action adding new tabs to fill an existing split to four panes.">Expand to Four-Way Split</message>
        <message name="IDS_HELIUM_TAB_VIEW" desc="Tab menu submenu for individual tab preview and refresh settings.">Tab view</message>
@@ -19,7 +20,7 @@
        <message name="IDS_HELIUM_SAVE_SPLIT_LAYOUT" desc="Split Layout submenu item that saves the arrangement of the split's panes under a name, to apply to other splits.">Save Current Layout…</message>
 --- a/chrome/browser/ui/browser_command_controller.cc
 +++ b/chrome/browser/ui/browser_command_controller.cc
-@@ -902,6 +902,11 @@ void BrowserCommandController::HandleCommandWithDisposition(
+@@ -918,6 +918,11 @@ void BrowserCommandController::HandleCom
        NewSplitTab(browser_, split_tabs::SplitTabLayout::kSideBySide,
                    split_tabs::SplitTabCreatedSource::kKeyboardShortcut);
        break;
@@ -31,7 +32,7 @@
      case IDC_NAME_WINDOW:
        PromptToNameWindow(browser_);
        break;
-@@ -2979,6 +2984,9 @@ void BrowserCommandController::UpdateCommandsForTabStripStateChanged() {
+@@ -3023,6 +3028,9 @@ void BrowserCommandController::UpdateCom
    command_updater_->UpdateCommandEnabled(
        IDC_NEW_SPLIT_TAB,
        browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL);
@@ -43,7 +44,7 @@
  
 --- a/chrome/browser/ui/browser_commands.cc
 +++ b/chrome/browser/ui/browser_commands.cc
-@@ -1887,7 +1887,8 @@ void GroupTab(BrowserWindowInterface* browser) {
+@@ -1881,7 +1881,8 @@ void GroupTab(BrowserWindowInterface* br
  
  void NewSplitTab(BrowserWindowInterface* browser,
                   split_tabs::SplitTabLayout layout,
@@ -53,7 +54,7 @@
    TabStripModel* const tab_strip_model = browser->GetTabStripModel();
    const int active_index = tab_strip_model->active_index();
    // In Incognito or Enterprise Isolated modes, we can't show the regular Split
-@@ -1897,7 +1898,8 @@ void NewSplitTab(BrowserWindowInterface* browser,
+@@ -1891,7 +1892,8 @@ void NewSplitTab(BrowserWindowInterface*
                tab_strip_model->count() > 1
            ? GURL(chrome::kChromeUISplitViewNewTabPageURL)
            : chrome::ChromeUINewTabURLAsGURL();
@@ -63,7 +64,7 @@
    if (const std::optional<split_tabs::SplitTabId> split =
            tab_strip_model->GetActiveTab()->GetSplit()) {
      const split_tabs::SplitTabData* data = tab_strip_model->GetSplitData(*split);
-@@ -1905,9 +1907,13 @@ void NewSplitTab(BrowserWindowInterface* browser,
+@@ -1899,9 +1901,13 @@ void NewSplitTab(BrowserWindowInterface*
      if (pane_count >= split_tabs::kMaxSplitPanes) {
        return;
      }
@@ -81,7 +82,7 @@
      tab_strip_model->delegate()->AddTabAt(
 --- a/chrome/browser/ui/browser_commands.h
 +++ b/chrome/browser/ui/browser_commands.h
-@@ -199,9 +199,12 @@ void MoveGroupToExistingWindow(BrowserWindowInterface* source,
+@@ -199,9 +199,12 @@ void MoveGroupToExistingWindow(BrowserWi
  void MuteSite(BrowserWindowInterface* browser);
  void PinTab(BrowserWindowInterface* browser);
  void GroupTab(BrowserWindowInterface* browser);
@@ -97,7 +98,7 @@
  // These values are persisted to logs. Entries should not be renumbered
 --- a/chrome/browser/ui/browser_shortcuts/browser_shortcut_metadata.cc
 +++ b/chrome/browser/ui/browser_shortcuts/browser_shortcut_metadata.cc
-@@ -102,6 +102,8 @@ std::optional<BrowserShortcutCommandLabel> GetBrowserShortcutCommandLabel(
+@@ -102,6 +102,8 @@ std::optional<BrowserShortcutCommandLabe
        return Label(IDS_NEW_TAB);
      case IDC_NEW_SPLIT_TAB:
        return Label(IDS_SHORTCUT_COMMAND_NEW_SPLIT_TAB);
@@ -119,7 +120,7 @@
       ui::VKEY_N},
 --- a/chrome/browser/ui/cocoa/main_menu_builder.mm
 +++ b/chrome/browser/ui/cocoa/main_menu_builder.mm
-@@ -518,6 +518,8 @@ NSMenuItem* BuildTabMenu(NSApplication* nsapp,
+@@ -532,6 +532,8 @@ NSMenuItem* BuildTabMenu(NSApplication*
                    .set_hidden(true),
                Item(IDS_TAB_CXMENU_ADD_TAB_TO_NEW_SPLIT)
                    .command_id(IDC_NEW_SPLIT_TAB),
@@ -130,7 +131,7 @@
                Item(IDS_PREV_TAB_MAC)
 --- a/chrome/browser/ui/views/helium/command_bar_commands.cc
 +++ b/chrome/browser/ui/views/helium/command_bar_commands.cc
-@@ -68,6 +68,10 @@ constexpr CommandBarCommand kCommands[] = {
+@@ -68,6 +68,10 @@ constexpr CommandBarCommand kCommands[]
       .label_id = IDS_HELIUM_COMMAND_BAR_CMD_SPLIT_VIEW,
       .keywords = "side by side pane",
       .icon = &kSplitSceneIcon},

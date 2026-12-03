@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/color/material_chrome_color_mixer.cc
 +++ b/chrome/browser/ui/color/material_chrome_color_mixer.cc
-@@ -466,9 +466,10 @@ void AddMaterialChromeColorMixer(ui::ColorProvider* provider,
+@@ -493,9 +493,10 @@ void AddMaterialChromeColorMixer(ui::Col
  
    mixer[kColorMultiContentsViewMiniToolbarForeground] = {
        ui::kColorSysOnSurfaceSubtle};
@@ -16,7 +16,7 @@
        ui::kColorSysStateFocusRing,
 --- a/chrome/browser/ui/views/frame/contents_container_outline.cc
 +++ b/chrome/browser/ui/views/frame/contents_container_outline.cc
-@@ -100,10 +100,12 @@ void ContentsContainerOutline::SetCornerRadii(
+@@ -100,10 +100,12 @@ void ContentsContainerOutline::SetCorner
  void ContentsContainerOutline::UpdateState(bool is_active,
                                             bool is_highlighted) {
    UpdateState(is_highlighted, GetColor(is_active, is_highlighted));
@@ -29,7 +29,7 @@
    is_highlighted_ = is_highlighted;
    stroke_color_ = stroke_color;
    SetVisible(true);
-@@ -112,14 +114,17 @@ void ContentsContainerOutline::UpdateState(bool is_highlighted,
+@@ -112,14 +114,17 @@ void ContentsContainerOutline::UpdateSta
  
  void ContentsContainerOutline::OnPaint(gfx::Canvas* canvas) {
    // Draw the bordering stroke.
@@ -51,7 +51,7 @@
    const gfx::RoundedCornersF corner_radii(
 --- a/chrome/browser/ui/views/frame/contents_container_outline.h
 +++ b/chrome/browser/ui/views/frame/contents_container_outline.h
-@@ -23,6 +23,8 @@ class ContentsContainerOutline : public views::View,
+@@ -23,6 +23,8 @@ class ContentsContainerOutline : public
   public:
    static constexpr int kCornerRadius = 8;
    static constexpr int kThickness = 1;
@@ -60,7 +60,7 @@
    static constexpr int kHighlightThickness = 3;
  
    explicit ContentsContainerOutline(views::View* /*mini_toolbar*/);
-@@ -49,6 +51,7 @@ class ContentsContainerOutline : public views::View,
+@@ -49,6 +51,7 @@ class ContentsContainerOutline : public
    void OnViewBoundsChanged(views::View* observed_view) override;
    void OnViewIsDeleting(views::View* observed_view) override;
  

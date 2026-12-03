@@ -1,6 +1,6 @@
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -1539,6 +1539,8 @@ source_set("core") {
+@@ -1822,6 +1822,8 @@ source_set("core") {
        "file_select_helper_mac.mm",
        "fullscreen_mac.mm",
        "global_keyboard_shortcuts_mac.mm",
@@ -9,7 +9,7 @@
        "icon_loader_mac.mm",
        "memory_details_mac.cc",
        "platform_util_mac.mm",
-@@ -1607,6 +1609,7 @@ source_set("core") {
+@@ -1890,6 +1892,7 @@ source_set("core") {
        "UserNotifications.framework",
        "UniformTypeIdentifiers.framework",
        "VideoToolbox.framework",
@@ -19,7 +19,7 @@
  
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -848,6 +848,10 @@ using plugins::ChromeContentBrowserClien
+@@ -861,6 +861,10 @@ using plugins::ChromeContentBrowserClien
  using web_app::ChromeContentBrowserClientIsolatedWebAppsPart;
  #endif
  
@@ -30,7 +30,7 @@
  namespace {
  
  const char kAIManagerUserDataKey[] = "ai_manager";
-@@ -5675,6 +5679,9 @@ void ChromeContentBrowserClient::RemoveP
+@@ -5805,6 +5809,9 @@ void ChromeContentBrowserClient::RemoveP
  void ChromeContentBrowserClient::CreateThrottlesForNavigation(
      content::NavigationThrottleRegistry& registry) {
    CreateAndAddChromeThrottlesForNavigation(registry);
@@ -42,7 +42,7 @@
  void ChromeContentBrowserClient::CreateThrottlesForCommitWithoutUrlLoader(
 --- a/chrome/browser/helium_flag_entries.h
 +++ b/chrome/browser/helium_flag_entries.h
-@@ -101,4 +101,10 @@
+@@ -109,4 +109,10 @@
       "tabs by dragging them. Helium flag.",
       kOsDesktop, FEATURE_VALUE_TYPE(tabs::kTabStripUnification)},
      // platform

@@ -261,7 +261,7 @@
 +}
 --- /dev/null
 +++ b/chrome/browser/ui/views/tabs/shared/helium_spaces_menu_model.h
-@@ -0,0 +1,85 @@
+@@ -0,0 +1,87 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -303,6 +303,7 @@
 +  void ExecuteCommand(int command_id, int event_flags) override;
 +
 + private:
++  static constexpr int kSessionContainerCommandId = 50;
 +  static constexpr int kFirstSpaceCommandId = 100;
 +
 +  std::optional<size_t> GetSpaceIndexForCommand(int command_id) const;
@@ -310,6 +311,7 @@
 +  raw_ptr<BrowserWindowInterface> browser_;
 +  std::string active_space_id_;
 +  std::vector<std::string> space_ids_;
++  std::unique_ptr<ui::SimpleMenuModel> container_submenu_;
 +};
 +
 +// Context menu for an individual Space dot in the vertical tab strip switcher.
@@ -349,7 +351,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_TABS_SHARED_HELIUM_SPACES_MENU_MODEL_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/tabs/shared/helium_spaces_menu_model.cc
-@@ -0,0 +1,469 @@
+@@ -0,0 +1,481 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -636,6 +638,18 @@
 +  }
 +  AddItemWithStringId(IDC_HELIUM_NEW_SPACE, IDS_HELIUM_NEW_SPACE);
 +  AddItemWithStringId(IDC_HELIUM_RENAME_SPACE, IDS_HELIUM_RENAME_SPACE);
++  if (auto* service = helium_spaces::HeliumSpacesServiceFactory::GetForProfile(
++          browser_->GetProfile());
++      service && !active_space_id_.empty()) {
++    const helium_spaces::Space* active_space =
++        service->FindSpace(active_space_id_);
++    container_submenu_ = std::make_unique<SpaceContainerSubMenuModel>(
++        browser_, active_space_id_,
++        active_space ? active_space->container_id : std::string());
++    AddSubMenuWithStringId(kSessionContainerCommandId,
++                           IDS_HELIUM_SPACE_CONTAINER_SUBMENU,
++                           container_submenu_.get());
++  }
 +  AddItemWithStringId(IDC_HELIUM_DELETE_SPACE, IDS_HELIUM_DELETE_SPACE);
 +}
 +
@@ -821,7 +835,7 @@
 +}
 --- /dev/null
 +++ b/chrome/browser/ui/views/tabs/shared/helium_spaces_menu_button.h
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,77 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -836,9 +850,11 @@
 +#include "base/functional/callback.h"
 +#include "base/memory/raw_ptr.h"
 +#include "ui/base/metadata/metadata_header_macros.h"
++#include "ui/views/context_menu_controller.h"
 +#include "ui/views/controls/button/button.h"
 +
 +class BrowserWindowInterface;
++class HeliumSpaceContextMenuModel;
 +class HeliumSpacesMenuModel;
 +
 +namespace gfx {
@@ -852,7 +868,8 @@
 +// Compact button used in the horizontal tab strip (and in the collapsed
 +// vertical tab strip) that shows the active Space's icon and opens the Spaces
 +// pop-out menu.
-+class HeliumSpacesMenuButton : public views::Button {
++class HeliumSpacesMenuButton : public views::Button,
++                               public views::ContextMenuController {
 +  METADATA_HEADER(HeliumSpacesMenuButton, views::Button)
 +
 + public:
@@ -870,6 +887,12 @@
 +  void PaintButtonContents(gfx::Canvas* canvas) override;
 +  void OnThemeChanged() override;
 +
++  // views::ContextMenuController:
++  void ShowContextMenuForViewImpl(
++      views::View* source,
++      const gfx::Point& point,
++      ui::mojom::MenuSourceType source_type) override;
++
 + private:
 +  void OnButtonPressed(const ui::Event& event);
 +  void OnMenuClosed();
@@ -882,6 +905,7 @@
 +  std::string active_color_id_;
 +
 +  std::unique_ptr<HeliumSpacesMenuModel> menu_model_;
++  std::unique_ptr<HeliumSpaceContextMenuModel> context_menu_model_;
 +  std::unique_ptr<views::MenuRunner> menu_runner_;
 +  base::RepeatingClosure on_menu_will_show_;
 +  base::RepeatingClosure on_menu_closed_;
@@ -891,7 +915,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_TABS_SHARED_HELIUM_SPACES_MENU_BUTTON_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/tabs/shared/helium_spaces_menu_button.cc
-@@ -0,0 +1,199 @@
+@@ -0,0 +1,234 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -919,6 +943,7 @@
 +#include "ui/base/mojom/menu_source_type.mojom.h"
 +#include "ui/color/color_provider.h"
 +#include "ui/gfx/canvas.h"
++#include "ui/gfx/color_utils.h"
 +#include "ui/gfx/paint_vector_icon.h"
 +#include "ui/views/accessibility/view_accessibility.h"
 +#include "ui/views/animation/ink_drop.h"
@@ -940,6 +965,7 @@
 +  SetFocusBehavior(FocusBehavior::ACCESSIBLE_ONLY);
 +  GetViewAccessibility().SetName(
 +      l10n_util::GetStringUTF16(IDS_HELIUM_SPACES_BUTTON_ACCNAME));
++  set_context_menu_controller(this);
 +
 +  views::InkDrop::Install(this, std::make_unique<views::InkDropHost>(this));
 +  views::InstallRoundRectHighlightPathGenerator(this, gfx::Insets(),
@@ -1036,6 +1062,7 @@
 +  }
 +
 +  menu_runner_.reset();
++  context_menu_model_.reset();
 +  menu_model_ =
 +      std::make_unique<HeliumSpacesMenuModel>(browser_, GetColorProvider());
 +  menu_runner_ = std::make_unique<views::MenuRunner>(
@@ -1048,6 +1075,38 @@
 +      event.IsKeyEvent() ? ui::mojom::MenuSourceType::kKeyboard
 +                         : ui::mojom::MenuSourceType::kMouse;
 +  menu_runner_->RunMenuAt(GetWidget(), nullptr, GetAnchorBoundsInScreen(),
++                          views::MenuAnchorPosition::kTopLeft, source_type);
++}
++
++void HeliumSpacesMenuButton::ShowContextMenuForViewImpl(
++    views::View* source,
++    const gfx::Point& point,
++    ui::mojom::MenuSourceType source_type) {
++  if (!browser_ || !GetWidget()) {
++    return;
++  }
++  const std::string active_space_id = helium_spaces::GetActiveSpaceId(browser_);
++  if (active_space_id.empty()) {
++    return;
++  }
++
++  if (on_menu_will_show_) {
++    on_menu_will_show_.Run();
++  }
++
++  const ui::ColorProvider* cp = GetColorProvider();
++  const bool dark_mode =
++      cp ? color_utils::IsDark(cp->GetColor(kColorToolbar)) : true;
++  menu_runner_.reset();
++  menu_model_.reset();
++  context_menu_model_ = std::make_unique<HeliumSpaceContextMenuModel>(
++      browser_, active_space_id, dark_mode);
++  menu_runner_ = std::make_unique<views::MenuRunner>(
++      context_menu_model_.get(),
++      views::MenuRunner::HAS_MNEMONICS | views::MenuRunner::CONTEXT_MENU,
++      base::BindRepeating(&HeliumSpacesMenuButton::OnMenuClosed,
++                          base::Unretained(this)));
++  menu_runner_->RunMenuAt(GetWidget(), nullptr, gfx::Rect(point, gfx::Size()),
 +                          views::MenuAnchorPosition::kTopLeft, source_type);
 +}
 +
@@ -2246,7 +2305,7 @@
 +END_METADATA
 --- a/chrome/app/chrome_command_ids.h
 +++ b/chrome/app/chrome_command_ids.h
-@@ -319,6 +319,8 @@
+@@ -320,6 +320,8 @@
  #define IDC_HELIUM_SWITCH_SPACE_7 40767
  #define IDC_HELIUM_SWITCH_SPACE_8 40768
  #define IDC_HELIUM_SWITCH_SPACE_9 40769
@@ -2281,7 +2340,7 @@
        <message name="IDS_TAB_CXMENU_MOVE_TO_SPACE" desc="Tab context menu submenu for moving selected tabs to another Space.">Move to Space</message>
 --- a/chrome/browser/ui/tabs/helium_spaces_util.h
 +++ b/chrome/browser/ui/tabs/helium_spaces_util.h
-@@ -93,6 +93,9 @@
+@@ -101,6 +101,9 @@
  void PromptToDeleteSpace(BrowserWindowInterface* browser,
                           const std::string& space_id);
  
@@ -2301,13 +2360,10 @@
  
  constexpr char kRestoredPinIdKey[] = "helium.pinned_tab_id";
  
-@@ -118,6 +119,58 @@
-           .AddCancelButton(base::DoNothing())
-           .Build();
+@@ -131,6 +132,58 @@
  
-+  chrome::ShowBrowserModal(browser, std::move(dialog));
-+}
-+
+ }  // namespace
+ 
 +void PromptToRenameSpace(BrowserWindowInterface* browser,
 +                         const std::string& space_id) {
 +  if (!browser) {
@@ -2357,12 +2413,15 @@
 +          .AddCancelButton(base::DoNothing())
 +          .Build();
 +
-   chrome::ShowBrowserModal(browser, std::move(dialog));
- }
- 
++  chrome::ShowBrowserModal(browser, std::move(dialog));
++}
++
+ bool HasSpaces(const BrowserWindowInterface* browser) {
+   const HeliumWindowSpacesController* controller =
+       HeliumWindowSpacesController::From(browser);
 --- a/chrome/browser/ui/browser_commands.h
 +++ b/chrome/browser/ui/browser_commands.h
-@@ -218,6 +218,7 @@
+@@ -218,6 +218,7 @@ void SwitchToPreviousSpace(BrowserWindow
  void SwitchToSpaceAtIndex(BrowserWindowInterface* browser, size_t index);
  void CreateNewSpace(BrowserWindowInterface* browser);
  void DeleteCurrentSpace(BrowserWindowInterface* browser);
@@ -2372,7 +2431,7 @@
  // These values are persisted to logs. Entries should not be renumbered
 --- a/chrome/browser/ui/browser_commands.cc
 +++ b/chrome/browser/ui/browser_commands.cc
-@@ -2012,6 +2012,13 @@
+@@ -2012,6 +2012,13 @@ void DeleteCurrentSpace(BrowserWindowInt
    }
  }
  
@@ -2388,7 +2447,7 @@
      return;
 --- a/chrome/browser/ui/browser_command_controller.cc
 +++ b/chrome/browser/ui/browser_command_controller.cc
-@@ -953,6 +953,9 @@
+@@ -953,6 +953,9 @@ void BrowserCommandController::HandleCom
      case IDC_HELIUM_DELETE_SPACE:
        DeleteCurrentSpace(browser_);
        break;
@@ -2398,7 +2457,7 @@
      case IDC_HELIUM_SWITCH_SPACE_1:
      case IDC_HELIUM_SWITCH_SPACE_2:
      case IDC_HELIUM_SWITCH_SPACE_3:
-@@ -3092,6 +3095,8 @@
+@@ -3100,6 +3103,8 @@ void BrowserCommandController::UpdateCom
    }
    const bool multiple_spaces = spaces_enabled && space_count > 1;
    command_updater_->UpdateCommandEnabled(IDC_HELIUM_NEW_SPACE, spaces_enabled);
@@ -2409,7 +2468,7 @@
    command_updater_->UpdateCommandEnabled(IDC_HELIUM_PREV_SPACE,
 --- a/chrome/browser/ui/browser_shortcuts/browser_shortcut_metadata.cc
 +++ b/chrome/browser/ui/browser_shortcuts/browser_shortcut_metadata.cc
-@@ -120,6 +120,8 @@
+@@ -120,6 +120,8 @@ std::optional<BrowserShortcutCommandLabe
        return Label(IDS_HELIUM_NEW_SPACE);
      case IDC_HELIUM_DELETE_SPACE:
        return Label(IDS_HELIUM_DELETE_SPACE);
@@ -2418,8 +2477,8 @@
      case IDC_HELIUM_SWITCH_SPACE_1:
        return Label(IDS_HELIUM_SWITCH_SPACE_N, u"1");
      case IDC_HELIUM_SWITCH_SPACE_2:
-@@ -382,6 +384,7 @@
-   commands.push_back(IDC_BROWSER_LAYOUT_VERTICAL);
+@@ -388,6 +390,7 @@ std::vector<int> GetBrowserShortcutComma
+   commands.push_back(IDC_TOGGLE_ZEN_MODE);
    commands.push_back(IDC_OPTIONS);
    commands.push_back(IDC_HELIUM_NEW_SPACE);
 +  commands.push_back(IDC_HELIUM_RENAME_SPACE);
@@ -2428,7 +2487,7 @@
  }
 --- a/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
 +++ b/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
-@@ -474,6 +474,7 @@
+@@ -475,6 +475,7 @@ void BrowserNativeWidgetMac::ValidateUse
      case IDC_HELIUM_PREV_SPACE:
      case IDC_HELIUM_NEW_SPACE:
      case IDC_HELIUM_DELETE_SPACE:
@@ -2438,7 +2497,7 @@
      case IDC_HELIUM_SWITCH_SPACE_3:
 --- a/chrome/browser/ui/views/helium/command_bar_commands.cc
 +++ b/chrome/browser/ui/views/helium/command_bar_commands.cc
-@@ -86,6 +86,10 @@
+@@ -86,6 +86,10 @@ constexpr CommandBarCommand kCommands[]
       .label_id = IDS_HELIUM_PREV_SPACE,
       .keywords = "space workspace switch",
       .icon = &omnibox::kTabIcon},
@@ -2451,7 +2510,7 @@
       .keywords = "space workspace remove close",
 --- a/chrome/browser/ui/cocoa/main_menu_builder.mm
 +++ b/chrome/browser/ui/cocoa/main_menu_builder.mm
-@@ -583,6 +583,38 @@
+@@ -583,6 +583,38 @@ NSMenuItem* BuildTabMenu(NSApplication*
    return item;
  }
  
@@ -2490,7 +2549,7 @@
  NSMenuItem* BuildHelpMenu(NSApplication* nsapp,
                            id app_delegate,
                            const std::u16string& product_name,
-@@ -647,6 +679,16 @@
+@@ -647,6 +679,16 @@ NSMenu* BuildMainMenu(NSApplication* nsa
      }
    }
  
@@ -2509,7 +2568,7 @@
    return main_menu;
 --- a/chrome/browser/app_controller_mac.h
 +++ b/chrome/browser/app_controller_mac.h
-@@ -27,6 +27,7 @@
+@@ -27,6 +27,7 @@ class BookmarkMenuBridge;
  class GURL;
  class HistoryMenuBridge;
  class Profile;
@@ -2527,7 +2586,7 @@
  #import "chrome/browser/ui/cocoa/tab_menu_bridge.h"
  #include "chrome/browser/ui/dialogs/browser_dialogs.h"
  #include "chrome/browser/ui/extensions/application_launch.h"
-@@ -833,6 +834,7 @@
+@@ -833,6 +834,7 @@ class AppControllerProfileObserver : pub
    ShareMenuController* __strong _shareMenuController;
  
    std::unique_ptr<TabMenuBridge> _tabMenuBridge;
@@ -2535,7 +2594,7 @@
  
    // If we're told to open URLs (in particular, via |-application:openURLs:| by
    // Launch Services) before we've launched the browser, we queue them up in
-@@ -1200,6 +1202,8 @@
+@@ -1200,6 +1202,8 @@ class AppControllerProfileObserver : pub
  
    _isShuttingDown = true;
  
@@ -2544,7 +2603,7 @@
    // `_historyMenuBridge` has a dependency on `_lastProfile`, so that's why it's
    // deleted first.
    _historyMenuBridge.reset();
-@@ -1293,6 +1297,18 @@
+@@ -1293,6 +1297,18 @@ class AppControllerProfileObserver : pub
      }
      _tabMenuBridge->SetTabStripModel(browser->GetTabStripModel());
  
@@ -2563,7 +2622,7 @@
      if (auto* vertical_tab_strip_state_controller =
              tabs::VerticalTabStripStateController::From(browser)) {
        _verticalTabSubscription =
-@@ -1307,8 +1323,13 @@
+@@ -1307,8 +1323,13 @@ class AppControllerProfileObserver : pub
        // correct text.
        [self onVerticalTabStripModeChanged:vertical_tab_strip_state_controller];
      }
@@ -2581,7 +2640,7 @@
    Profile* profile = browser->GetProfile();
 --- a/chrome/browser/ui/cocoa/BUILD.gn
 +++ b/chrome/browser/ui/cocoa/BUILD.gn
-@@ -43,6 +43,7 @@
+@@ -43,6 +43,7 @@ source_set("cocoa") {
      "fullscreen/fullscreen_menubar_tracker.h",
      "fullscreen/fullscreen_toolbar_controller.h",
      "handoff_observer.h",
@@ -2589,7 +2648,7 @@
      "history_menu_bridge.h",
      "history_menu_cocoa_controller.h",
      "history_overlay_controller.h",
-@@ -100,6 +101,7 @@
+@@ -100,6 +101,7 @@ source_set("cocoa") {
      "group_menu_util.h",
      "group_menu_util.mm",
      "handoff_observer.mm",
@@ -2597,7 +2656,7 @@
      "history_menu_bridge.mm",
      "history_menu_cocoa_controller.mm",
      "history_overlay_controller.mm",
-@@ -137,6 +139,7 @@
+@@ -137,6 +139,7 @@ source_set("cocoa") {
  
    deps = [
      "//chrome/app:command_ids",
@@ -2605,7 +2664,7 @@
      "//chrome/app/theme:chrome_unscaled_resources_grit",
      "//chrome/browser:app_controller_mac",
      "//chrome/browser:browser_features",
-@@ -183,6 +186,7 @@
+@@ -183,6 +186,7 @@ source_set("cocoa") {
      "//chrome/browser/ui/browser_window:create_browser_window",
      "//chrome/browser/ui/javascript_dialogs",
      "//chrome/browser/ui/tab_contents",
@@ -2624,7 +2683,7 @@
      "new_tab_button.h",
      "new_tab_button_menu_model.h",
      "rounded_scroll_bar.h",
-@@ -27,6 +29,8 @@
+@@ -27,6 +29,8 @@ source_set("shared") {
  source_set("impl") {
    sources = [
      "drop_arrow.cc",
@@ -2635,7 +2694,7 @@
      "rounded_scroll_bar.cc",
 --- a/chrome/browser/ui/views/tabs/vertical/BUILD.gn
 +++ b/chrome/browser/ui/views/tabs/vertical/BUILD.gn
-@@ -7,6 +7,8 @@
+@@ -7,6 +7,8 @@ import("//chrome/common/features.gni")
  
  source_set("vertical") {
    sources = [
@@ -2644,7 +2703,7 @@
      "top_container_button.h",
      "vertical_new_tab_button.h",
      "vertical_tab_strip_bottom_container.h",
-@@ -38,6 +40,8 @@
+@@ -38,6 +40,8 @@ source_set("vertical") {
  
  source_set("impl") {
    sources = [
@@ -2653,7 +2712,7 @@
      "top_container_button.cc",
      "vertical_new_tab_button.cc",
      "vertical_tab_strip_bottom_container.cc",
-@@ -49,6 +53,7 @@
+@@ -49,6 +53,7 @@ source_set("impl") {
    ]
  
    deps = [
@@ -2661,7 +2720,7 @@
      "//chrome/browser:primitives",
      "//chrome/browser/glic",
      "//chrome/browser/glic/browser_ui:glow",
-@@ -84,6 +89,7 @@
+@@ -84,6 +89,7 @@ source_set("impl") {
      "//components/performance_manager",
      "//components/tab_groups",
      "//components/tabs:impl",
@@ -2680,7 +2739,7 @@
  class VerticalTabStripBottomContainer;
  class VerticalTabStripFocusSwipeController;
  class ShadowFrameView;
-@@ -103,6 +105,7 @@
+@@ -103,6 +105,7 @@ class VerticalTabStripRegionView final
    void AddedToWidget() override;
    void RemovedFromWidget() override;
    void Layout(PassKey) override;
@@ -2688,7 +2747,7 @@
    views::View* GetDefaultFocusableChild() override;
    gfx::Size GetMinimumSize() const override;
    gfx::Size CalculatePreferredSize(
-@@ -237,6 +240,7 @@
+@@ -237,6 +240,7 @@ class VerticalTabStripRegionView final
    gfx::Insets interior_margin_;
  
    raw_ptr<VerticalTabStripBottomContainer> bottom_button_container_ = nullptr;
@@ -2696,7 +2755,7 @@
    raw_ptr<views::View> gemini_button_ = nullptr;
    raw_ptr<views::ResizeArea> resize_area_ = nullptr;
    raw_ptr<ShadowFrameView> shadow_frame_ = nullptr;
-@@ -290,10 +294,13 @@
+@@ -290,10 +294,13 @@ class VerticalTabStripRegionView final
  
    RegionViewFocusListener focus_listener_{this};
    std::unique_ptr<VerticalTabStripFocusSwipeController> focus_swipe_controller_;
@@ -2746,7 +2805,7 @@
  #include "ui/base/dragdrop/os_exchange_data.h"
  #include "ui/base/interaction/element_tracker.h"
  #include "ui/base/l10n/l10n_util.h"
-@@ -175,6 +182,26 @@
+@@ -175,6 +182,26 @@ VerticalTabStripRegionView::VerticalTabS
        gfx::Insets::TLBR(kBottomContainerGap, region_horizontal_padding,
                          0, region_horizontal_padding));
  
@@ -2773,7 +2832,7 @@
    gemini_button_ =
        content_area_view_->AddChildView(std::make_unique<views::View>());
  
-@@ -210,6 +237,11 @@
+@@ -210,6 +237,11 @@ VerticalTabStripRegionView::VerticalTabS
        kExpandOnHoverShadowElevation, kExpandOnHoverShadowAlpha));
    shadow_frame_->SetProperty(views::kViewIgnoredByLayoutKey, true);
  
@@ -2785,7 +2844,7 @@
    if (base::FeatureList::IsEnabled(features::kTabGroupsFocusing)) {
      focus_swipe_controller_ =
          std::make_unique<VerticalTabStripFocusSwipeController>(this);
-@@ -310,6 +342,14 @@
+@@ -310,6 +342,14 @@ bool VerticalTabStripRegionView::IsPosit
      return bottom_button_container_->IsPositionInWindowCaption(point_in_child);
    }
  
@@ -2800,7 +2859,7 @@
    if (organizer_panel_view_ && organizer_panel_view_->GetVisible() &&
        IsHitInView(organizer_panel_view_, point)) {
      const gfx::Point point_in_child =
-@@ -428,6 +468,31 @@
+@@ -428,6 +468,31 @@ void VerticalTabStripRegionView::Removed
    BaseTabStripRegionView::RemovedFromWidget();
  }
  
@@ -2832,7 +2891,7 @@
  views::ProposedLayout VerticalTabStripRegionView::CalculateProposedLayout(
      const views::SizeBounds& size_bounds) const {
    views::ProposedLayout layout;
-@@ -979,9 +1044,14 @@
+@@ -979,9 +1044,14 @@ gfx::Rect VerticalTabStripRegionView::Ge
    // tab strip's max size, saving space for the bottom button container and
    // padding.
    gfx::Rect tab_strip_draggable_bounds = tab_strip_view()->GetBoundsInScreen();
@@ -2849,7 +2908,7 @@
        tab_strip_draggable_bounds.y());
 --- a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.h
 +++ b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.h
-@@ -25,6 +25,7 @@
+@@ -25,6 +25,7 @@ namespace views {
  class ActionViewController;
  class Button;
  }
@@ -2857,7 +2916,7 @@
  class NewTabButton;
  class TabStripActionContainer;
  class TabStripComboButton;
-@@ -58,6 +59,7 @@
+@@ -58,6 +59,7 @@ class HorizontalTabStripRegionViewOld :
    // Calls the parent Layout, but in some cases may also need to manually
    // position the TabSearchButton to layer over the TabStrip.
    void Layout(PassKey) override;
@@ -2865,7 +2924,7 @@
  
    // views::AccessiblePaneView:
    void ChildPreferredSizeChanged(views::View* child) override;
-@@ -129,6 +131,7 @@
+@@ -129,6 +131,7 @@ class HorizontalTabStripRegionViewOld :
    raw_ptr<TabStrip> tab_strip_ = nullptr;
    raw_ptr<TabStripScrollContainer> tab_strip_scroll_container_ = nullptr;
    raw_ptr<TabStripComboButton> combo_button_ = nullptr;
@@ -2873,7 +2932,7 @@
    raw_ptr<views::Button> new_tab_button_ = nullptr;
  
    std::unique_ptr<views::ActionViewController> action_view_controller_;
-@@ -137,6 +140,7 @@
+@@ -137,6 +140,7 @@ class HorizontalTabStripRegionViewOld :
        ui::TouchUiController::Get()->RegisterCallback(base::BindRepeating(
            &HorizontalTabStripRegionViewOld::UpdateButtonBorders,
            base::Unretained(this)));
@@ -2881,7 +2940,7 @@
  };
  
  class HorizontalTabStripRegionViewNew : public BaseTabStripRegionView {
-@@ -153,6 +157,7 @@
+@@ -153,6 +157,7 @@ class HorizontalTabStripRegionViewNew :
    bool IsPositionInWindowCaption(const gfx::Point& point) override;
    views::View::Views GetChildrenInZOrder() override;
    void Layout(PassKey) override;
@@ -2889,7 +2948,7 @@
  
    // views::AccessiblePaneView:
    void ChildPreferredSizeChanged(views::View* child) override;
-@@ -180,11 +185,13 @@
+@@ -180,11 +185,13 @@ class HorizontalTabStripRegionViewNew :
    raw_ptr<TabStripActionContainer> tab_strip_action_container_ = nullptr;
    raw_ptr<views::View> reserved_grab_handle_space_ = nullptr;
    raw_ptr<TabStripComboButton> combo_button_ = nullptr;
@@ -2939,7 +2998,7 @@
  #include "ui/gfx/geometry/insets.h"
  #include "ui/gfx/geometry/point.h"
  #include "ui/views/accessible_pane_view.h"
-@@ -243,6 +249,23 @@
+@@ -243,6 +249,23 @@ HorizontalTabStripRegionViewOld::Horizon
      }
    }
  
@@ -2963,7 +3022,7 @@
    tab_strip_ = AddChildView(CreateTabStrip(this, browser_view));
  
    // Allow the |tab_strip_| to grow into the free space available in
-@@ -305,6 +328,9 @@
+@@ -305,6 +328,9 @@ HorizontalTabStripRegionViewOld::~Horizo
    if (combo_button_) {
      RemoveChildViewT(std::exchange(combo_button_, nullptr));
    }
@@ -2973,7 +3032,7 @@
    if (new_tab_button_) {
      RemoveChildViewT(std::exchange(new_tab_button_, nullptr));
    }
-@@ -320,6 +346,10 @@
+@@ -320,6 +346,10 @@ bool HorizontalTabStripRegionViewOld::Is
      return false;
    }
  
@@ -2984,7 +3043,7 @@
    // Perform a hit test against the |tab_strip_| to ensure that the
    // rect is within the visible portion of the |tab_strip_| before calling the
    // tab strip's |IsRectInWindowCaption()| for scrolling disabled. Defer to
-@@ -362,6 +392,10 @@
+@@ -362,6 +392,10 @@ views::View::Views HorizontalTabStripReg
      children.emplace_back(combo_button_.get());
    }
  
@@ -2995,7 +3054,7 @@
    if (tab_strip_action_container_) {
      children.emplace_back(tab_strip_action_container_.get());
    }
-@@ -421,6 +455,27 @@
+@@ -421,6 +455,27 @@ void HorizontalTabStripRegionViewOld::La
    }
  }
  
@@ -3023,7 +3082,7 @@
  bool HorizontalTabStripRegionViewOld::CanDrop(const OSExchangeData& data) {
    return TabDragController::IsSystemDnDSessionRunning() &&
           data.HasCustomFormat(ui::ClipboardFormatType::CustomPlatformType(
-@@ -614,6 +669,9 @@
+@@ -614,6 +669,9 @@ HorizontalTabStripRegionViewOld::GetExpa
  }
  
  bool HorizontalTabStripRegionViewOld::HasLeadingButtons() const {
@@ -3033,7 +3092,7 @@
    if (combo_button_ && combo_button_->GetVisible() &&
        ((combo_button_->start_button() &&
          combo_button_->start_button()->GetVisible()) ||
-@@ -653,6 +711,10 @@
+@@ -653,6 +711,10 @@ void HorizontalTabStripRegionViewOld::Up
    if (combo_button_) {
      UpdateBorderInsetsIfNeeded(combo_button_, border_insets);
    }
@@ -3044,7 +3103,7 @@
    if (new_tab_button_) {
      UpdateBorderInsetsIfNeeded(new_tab_button_, border_insets);
    }
-@@ -786,6 +848,23 @@
+@@ -786,6 +848,23 @@ HorizontalTabStripRegionViewNew::Horizon
      }
    }
  
@@ -3068,7 +3127,7 @@
    if (browser && CanCreateNewTabButton(browser)) {
      auto new_tab_button = std::make_unique<shared::NewTabButton>(
          browser, TabStripControlButton::GetButtonSize().width(),
-@@ -822,6 +901,9 @@
+@@ -822,6 +901,9 @@ HorizontalTabStripRegionViewNew::~Horizo
    if (combo_button_) {
      RemoveChildViewT(std::exchange(combo_button_, nullptr));
    }
@@ -3078,7 +3137,7 @@
    if (new_tab_button_) {
      RemoveChildViewT(std::exchange(new_tab_button_, nullptr));
    }
-@@ -835,6 +917,9 @@
+@@ -835,6 +917,9 @@ bool HorizontalTabStripRegionViewNew::Is
    if (combo_button_ && IsHitInView(combo_button_, point)) {
      return false;
    }
@@ -3088,7 +3147,7 @@
    if (tab_strip_view() && IsHitInView(tab_strip_view(), point)) {
      gfx::Point point_in_tab_strip = point;
      views::View::ConvertPointToTarget(this, tab_strip_view(),
-@@ -860,6 +945,9 @@
+@@ -860,6 +945,9 @@ views::View::Views HorizontalTabStripReg
    if (combo_button_) {
      children.emplace_back(combo_button_.get());
    }
@@ -3098,7 +3157,7 @@
    if (reserved_grab_handle_space_) {
      children.emplace_back(reserved_grab_handle_space_.get());
    }
-@@ -874,7 +962,31 @@
+@@ -874,7 +962,31 @@ void HorizontalTabStripRegionViewNew::Ch
    PreferredSizeChanged();
  }
  
@@ -3130,7 +3189,7 @@
    if (combo_button_ && combo_button_->GetVisible() &&
        ((combo_button_->start_button() &&
          combo_button_->start_button()->GetVisible()) ||
-@@ -1068,7 +1180,13 @@
+@@ -1068,7 +1180,13 @@ void HorizontalTabStripRegionViewNew::Ad
        views::kFlexBehaviorKey,
        views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToZero,
                                 views::MaximumFlexSizeRule::kPreferred));
@@ -3145,7 +3204,7 @@
    AddChildViewAt(std::move(view), index);
    UpdateTabStripMargin();
  }
-@@ -1090,6 +1208,10 @@
+@@ -1090,6 +1208,10 @@ void HorizontalTabStripRegionViewNew::Up
    if (combo_button_) {
      UpdateBorderInsetsIfNeeded(combo_button_, border_insets);
    }
@@ -3158,7 +3217,7 @@
  void HorizontalTabStripRegionViewNew::UpdateTabStripMargin() {
 --- a/chrome/browser/ui/views/tabs/common/pinned_tab_container_view.h
 +++ b/chrome/browser/ui/views/tabs/common/pinned_tab_container_view.h
-@@ -42,6 +42,7 @@
+@@ -42,6 +42,7 @@ class PinnedTabContainerView
      // checking metadata.
      const class PinnedTabContainerView& PinnedTabContainerView() const;
      bool IsChildVisibleInContainer(const views::View* child) const;
@@ -3166,7 +3225,7 @@
    };
  
    // TabCollectionAnimatingLayoutManager::Delegate:
-@@ -55,11 +56,16 @@
+@@ -55,11 +56,16 @@ class PinnedTabContainerView
    std::optional<BrowserRootView::DropIndex> GetLinkDropIndex(
        const gfx::Point& loc_in_container);
  
@@ -3208,7 +3267,7 @@
  #include "ui/gfx/geometry/insets.h"
  #include "ui/gfx/geometry/rect.h"
  #include "ui/views/border.h"
-@@ -34,6 +40,22 @@
+@@ -34,6 +40,22 @@ namespace {
  constexpr int kBorderThickness = 1;
  constexpr int kBorderPadding = 2;
  
@@ -3231,7 +3290,7 @@
  std::unique_ptr<PinnedTabContainerView::LayoutManager>
  CreatePinnedTabContainerViewLayout(TabStripOrientation orientation) {
    if (orientation == TabStripOrientation::kVertical) {
-@@ -146,6 +168,56 @@
+@@ -146,6 +168,56 @@ bool PinnedTabContainerView::LayoutManag
    return true;
  }
  
@@ -3298,7 +3357,7 @@
  
  #include "base/numerics/safe_conversions.h"
  #include "chrome/browser/ui/layout_constants.h"
-@@ -84,16 +85,22 @@
+@@ -84,16 +85,22 @@ PinnedTabContainerViewVerticalLayout::Ca
    const auto get_slots = [](const views::View* child) {
      return views::IsViewClass<SplitTabView>(child) ? 2 : 1;
    };
@@ -3329,7 +3388,7 @@
      layouts.host_size = gfx::Size();
      return layouts;
    }
-@@ -105,114 +112,113 @@
+@@ -105,114 +112,113 @@ PinnedTabContainerViewVerticalLayout::Ca
        collapse_state == tabs::VerticalTabStripCollapseState::kCollapsed
            ? GetLayoutConstant(LayoutConstant::kVerticalTabMinWidth)
            : PinnedTabContainerView::kUncollapsedTabMinWidth;
@@ -3538,7 +3597,7 @@
    // `child_width` calculation above rounds width down and this can result in
 --- a/chrome/browser/ui/views/tabs/common/pinned_tab_container_view_horizontal_layout.cc
 +++ b/chrome/browser/ui/views/tabs/common/pinned_tab_container_view_horizontal_layout.cc
-@@ -28,11 +28,18 @@
+@@ -28,11 +28,18 @@ gfx::Size PinnedTabContainerViewHorizont
  
    int min_width = 0;
    size_t count = 0;
@@ -3557,7 +3616,7 @@
      min_width += child->GetMinimumSize().width();
      count++;
    }
-@@ -41,6 +48,9 @@
+@@ -41,6 +48,9 @@ gfx::Size PinnedTabContainerViewHorizont
      min_width =
          std::max(0, min_width - static_cast<int>(count - 1) * tab_overlap);
    }
@@ -3567,7 +3626,7 @@
    return gfx::Size(min_width, TabStyle::Get()->GetStandardHeight());
  }
  
-@@ -57,6 +67,9 @@
+@@ -57,6 +67,9 @@ PinnedTabContainerViewHorizontalLayout::
    int x = 0;
    const int container_height = TabStyle::Get()->GetStandardHeight();
    size_t visible_count = 0;
@@ -3577,7 +3636,7 @@
  
    for (auto* child : children) {
      views::SizeBounds child_size_bounds =
-@@ -73,6 +86,17 @@
+@@ -73,6 +86,17 @@ PinnedTabContainerViewHorizontalLayout::
        continue;
      }
  
@@ -3597,7 +3656,7 @@
      if (!drag_data || !drag_data->should_float) {
 --- a/chrome/browser/ui/views/tabs/tab_style_views.h
 +++ b/chrome/browser/ui/views/tabs/tab_style_views.h
-@@ -77,6 +77,7 @@
+@@ -77,6 +77,7 @@ class TabStyleViewDelegate {
    virtual BrowserWindowInterface* GetBrowserWindowInterface() const = 0;
    virtual bool IsGlassFrame() const = 0;
    virtual bool IsPinned() const = 0;
@@ -3615,7 +3674,7 @@
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
  #include "chrome/browser/ui/tabs/tab_style.h"
  #include "chrome/browser/ui/tabs/vertical_tab_strip_state.h"
-@@ -306,6 +307,11 @@
+@@ -306,6 +307,11 @@ class TabStyleViewDelegateImpl : public
  
    bool IsPinned() const override { return tab_view_->pinned_; }
  
@@ -3637,7 +3696,7 @@
  #include "chrome/browser/ui/tabs/tab_style.h"
  #include "chrome/browser/ui/thumbnails/thumbnail_image.h"
  #include "chrome/browser/ui/ui_features.h"
-@@ -259,6 +260,11 @@
+@@ -259,6 +260,11 @@ class TabStyleViewDelegateImpl : public
  
    bool IsPinned() const override { return tab_->data().pinned; }
  
@@ -3667,7 +3726,7 @@
  #include "ui/gfx/canvas.h"
  #include "ui/gfx/color_utils.h"
  #include "ui/gfx/geometry/skia_conversions.h"
-@@ -184,6 +186,44 @@
+@@ -184,6 +186,44 @@ void VerticalTabStyleViews::PaintTabBack
                             delegate_->GetView()->height() * scale);
      }
    }
@@ -3714,7 +3773,7 @@
  bool VerticalTabStyleViews::ShouldPaintTabBackgroundColor(
 --- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
 +++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
-@@ -530,7 +530,7 @@
+@@ -530,7 +530,7 @@ float HorizontalTabStyleViews::GetSepara
    const auto has_visible_background =
        [](const TabStyleViewDelegate* const delegate) {
          return delegate->IsActive() || delegate->IsSelected() ||
@@ -3723,7 +3782,7 @@
                 (delegate->IsPinned() &&
                  tabs::IsNewHorizontalPinnedTabStylingEnabled());
        };
-@@ -809,6 +809,43 @@
+@@ -809,6 +809,43 @@ void HorizontalTabStyleViews::PaintTabBa
                                               browser_view, image);
    }
  
@@ -3769,7 +3828,7 @@
  void HorizontalTabStyleViews::PaintBackgroundHover(gfx::Canvas* canvas,
 --- a/chrome/browser/ui/views/tabs/groups/BUILD.gn
 +++ b/chrome/browser/ui/views/tabs/groups/BUILD.gn
-@@ -106,6 +106,7 @@
+@@ -106,6 +106,7 @@ source_set("impl") {
      "//ui/gfx",
      "//ui/gfx/geometry",
      "//ui/gfx/range",
@@ -3787,7 +3846,7 @@
  #include <optional>
  #include <string>
  #include <vector>
-@@ -33,7 +34,12 @@
+@@ -33,7 +34,12 @@ enum class TabGroupColorId;
  class TabGroupId;
  }  // namespace tab_groups
  
@@ -3800,7 +3859,7 @@
  class Separator;
  }  // namespace views
  
-@@ -66,6 +72,7 @@
+@@ -66,6 +72,7 @@ class TabGroupEditorBubbleView : public
    static constexpr int TAB_GROUP_HEADER_CXMENU_FOCUS_GROUP = 12;
    static constexpr int TAB_GROUP_HEADER_CXMENU_HOME = 13;
    static constexpr int TAB_GROUP_HEADER_CXMENU_ASK_GEMINI = 14;
@@ -3808,7 +3867,7 @@
  
    // The default size of icons displayed in the tab group editor bubble menu.
    static constexpr int kDefaultIconSize = 16;
-@@ -142,6 +149,7 @@
+@@ -142,6 +149,7 @@ class TabGroupEditorBubbleView : public
    std::unique_ptr<views::LabelButton> BuildDeleteGroupButton();
    std::unique_ptr<views::LabelButton> BuildLeaveGroupButton();
    std::unique_ptr<views::LabelButton> BuildMoveGroupToNewWindowButton();
@@ -3816,7 +3875,7 @@
    std::unique_ptr<views::LabelButton> BuildFocusGroupButton();
    std::unique_ptr<views::LabelButton> BuildUnfocusGroupButton();
    std::unique_ptr<ManageSharingRow> BuildManageSharingButton();
-@@ -157,6 +165,7 @@
+@@ -157,6 +165,7 @@ class TabGroupEditorBubbleView : public
    void DeleteGroupPressed();
    void LeaveGroupPressed();
    void MoveGroupToNewWindowPressed();
@@ -3824,7 +3883,7 @@
    void FocusGroupPressed();
    void UnfocusGroupPressed();
    void RecentActivityPressed();
-@@ -251,6 +260,9 @@
+@@ -251,6 +260,9 @@ class TabGroupEditorBubbleView : public
    raw_ptr<ManageSharingRow> manage_shared_group_button_ = nullptr;
    raw_ptr<views::ImageView> save_group_icon_ = nullptr;
    raw_ptr<views::Label> save_group_label_ = nullptr;
@@ -3866,7 +3925,7 @@
  #include "ui/views/controls/separator.h"
  #include "ui/views/controls/styled_label.h"
  #include "ui/views/interaction/element_tracker_views.h"
-@@ -201,6 +208,101 @@
+@@ -201,6 +208,101 @@ std::u16string GetAcceleratorText(int co
    return accelerator.GetShortcutText();
  }
  
@@ -3968,7 +4027,7 @@
  }  // namespace
  
  namespace saved_tab_group_prefs = tab_groups::saved_tab_groups::prefs;
-@@ -620,6 +722,7 @@
+@@ -620,6 +722,7 @@ void TabGroupEditorBubbleView::RebuildMe
    save_group_icon_ = nullptr;
    save_group_label_ = nullptr;
    footer_ = nullptr;
@@ -3976,7 +4035,7 @@
  
    RemoveAllChildViews();
  
-@@ -643,6 +746,10 @@
+@@ -643,6 +746,10 @@ void TabGroupEditorBubbleView::RebuildMe
      }
      simple_menu_items_.push_back(
          AddChildView(BuildMoveGroupToNewWindowButton()));
@@ -3987,7 +4046,7 @@
      if (base::FeatureList::IsEnabled(features::kTabGroupsFocusing)) {
        if (browser_->GetTabStripModel()->GetFocusedGroup() == group_) {
          simple_menu_items_.push_back(AddChildView(BuildUnfocusGroupButton()));
-@@ -664,6 +771,10 @@
+@@ -664,6 +771,10 @@ void TabGroupEditorBubbleView::RebuildMe
      }
      simple_menu_items_.push_back(
          AddChildView(BuildMoveGroupToNewWindowButton()));
@@ -3998,7 +4057,7 @@
  
      if (base::FeatureList::IsEnabled(features::kTabGroupsFocusing)) {
        if (browser_->GetTabStripModel()->GetFocusedGroup() == group_) {
-@@ -945,6 +1056,19 @@
+@@ -945,6 +1056,19 @@ TabGroupEditorBubbleView::BuildMoveGroup
  }
  
  std::unique_ptr<views::LabelButton>
@@ -4018,7 +4077,7 @@
  TabGroupEditorBubbleView::BuildFocusGroupButton() {
    auto menu_item = CreateMenuItem(
        TAB_GROUP_HEADER_CXMENU_FOCUS_GROUP,
-@@ -1217,6 +1341,28 @@
+@@ -1217,6 +1341,28 @@ void TabGroupEditorBubbleView::MoveGroup
    }
  }
  
@@ -4064,7 +4123,7 @@
        <div>$i18n{autoArchiveTabs}</div>
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -621,6 +621,9 @@
+@@ -621,6 +621,9 @@ void AddAppearanceStrings(content::WebUI
        {"keepPins", IDS_SETTINGS_KEEP_PINS},
        {"keepPinsDescription",
         IDS_SETTINGS_KEEP_PINS_DESCRIPTION},
@@ -4101,7 +4160,7 @@
  #include "chrome/browser/ui/tabs/organizer/organizer_panel_controller.h"
  #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
-@@ -835,11 +838,22 @@
+@@ -835,11 +838,22 @@ bool BrowserViewTabbedLayoutImpl::ShowDy
      return true;
    }
  

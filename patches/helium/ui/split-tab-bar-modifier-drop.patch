@@ -1,0 +1,1382 @@
+--- a/chrome/browser/ui/tabs/tab_strip_model.h
++++ b/chrome/browser/ui/tabs/tab_strip_model.h
+@@ -765,6 +765,20 @@
+   // left.
+   void RemoveTabFromSplit(int index);
+ 
++  // Returns whether the single non-split tab at `dragged_index` can be dropped
++  // onto the tab at `target_index` to create a split view, add a pane to an
++  // existing split view, or replace an empty tab in an existing split view.
++  // If `replaces_empty_tab` is non-null, it is set to true when the target is
++  // an empty tab in an existing split view that would be replaced.
++  bool CanDropTabOntoTabForSplit(int dragged_index,
++                                 int target_index,
++                                 bool* replaces_empty_tab = nullptr) const;
++
++  // Drops the single non-split tab at `dragged_index` onto `target_index` to
++  // create a split view, add a pane to an existing split view, or replace an
++  // empty tab in an existing split view. Returns true if the split changed.
++  bool DropTabOntoTabForSplit(int dragged_index, int target_index);
++
+   TabGroupModel* group_model() const { return group_model_.get(); }
+ 
+   bool SupportsTabGroups() const { return group_model_.get() != nullptr; }
+--- a/chrome/browser/ui/tabs/tab_strip_model.cc
++++ b/chrome/browser/ui/tabs/tab_strip_model.cc
+@@ -3914,6 +3914,111 @@
+   }
+ }
+ 
++namespace {
++
++bool IsEmptySplitTab(content::WebContents* contents) {
++  if (!contents) {
++    return false;
++  }
++  const GURL& url = contents->GetVisibleURL();
++  if (url.is_empty() || url.IsAboutBlank()) {
++    return true;
++  }
++  if (url.spec() == chrome::kChromeUISplitViewNewTabPageURL) {
++    return true;
++  }
++  return url.SchemeIs(content::kChromeUIScheme) &&
++         (url.host() == chrome::kChromeUINewTabHost ||
++          url.host() == chrome::kChromeUINewTabPageHost);
++}
++
++}  // namespace
++
++bool TabStripModel::CanDropTabOntoTabForSplit(int dragged_index,
++                                              int target_index,
++                                              bool* replaces_empty_tab) const {
++  if (replaces_empty_tab) {
++    *replaces_empty_tab = false;
++  }
++  if (!ContainsIndex(dragged_index) || !ContainsIndex(target_index) ||
++      dragged_index == target_index) {
++    return false;
++  }
++  const tabs::TabInterface* const dragged_tab = GetTabAtIndex(dragged_index);
++  const tabs::TabInterface* const target_tab = GetTabAtIndex(target_index);
++  if (!dragged_tab || !target_tab || dragged_tab->IsSplit()) {
++    return false;
++  }
++  if (const std::optional<split_tabs::SplitTabId> split_id =
++          target_tab->GetSplit()) {
++    const split_tabs::SplitTabData* const data = GetSplitData(*split_id);
++    if (!data) {
++      return false;
++    }
++    if (IsEmptySplitTab(target_tab->GetContents())) {
++      if (replaces_empty_tab) {
++        *replaces_empty_tab = true;
++      }
++      return true;
++    }
++    return data->ListTabs().size() < split_tabs::kMaxSplitPanes;
++  }
++  return true;
++}
++
++bool TabStripModel::DropTabOntoTabForSplit(int dragged_index,
++                                           int target_index) {
++  bool replaces_empty = false;
++  if (!CanDropTabOntoTabForSplit(dragged_index, target_index,
++                                 &replaces_empty)) {
++    return false;
++  }
++  tabs::TabInterface* const dragged_tab = GetTabAtIndex(dragged_index);
++  tabs::TabInterface* const target_tab = GetTabAtIndex(target_index);
++
++  if (const std::optional<split_tabs::SplitTabId> split_id =
++          target_tab->GetSplit()) {
++    const split_tabs::SplitTabData* const data = GetSplitData(*split_id);
++    std::vector<tabs::TabInterface*> panes = data->ListTabs();
++    const auto it = std::ranges::find(panes, target_tab);
++    if (it == panes.end()) {
++      return false;
++    }
++    const size_t pane_pos = static_cast<size_t>(it - panes.begin());
++
++    if (replaces_empty) {
++      split_tabs::SplitLayoutTree tree =
++          data->visual_data()->GetTree(panes.size());
++      panes[pane_pos] = dragged_tab;
++      if (!SetSplitPanes(*split_id, panes, std::move(tree))) {
++        return false;
++      }
++      ActivateTabAt(GetIndexOfTab(dragged_tab));
++      const int empty_index = GetIndexOfTab(target_tab);
++      if (empty_index != kNoTab) {
++        CloseWebContentsAt(empty_index, TabCloseTypes::CLOSE_NONE);
++      }
++      return true;
++    }
++
++    const split_tabs::SplitEdge edge =
++        data->visual_data()->GetTree(panes.size()).EdgeBesidePane(pane_pos);
++    if (!InsertTabIntoSplit(*split_id, dragged_index, pane_pos, edge)) {
++      return false;
++    }
++    ActivateTabAt(GetIndexOfTab(dragged_tab));
++    return true;
++  }
++
++  const split_tabs::SplitTabId split_id = split_tabs::SplitTabId::GenerateNew();
++  if (!SetSplitPanes(split_id, {target_tab, dragged_tab},
++                     split_tabs::SplitLayoutTree())) {
++    return false;
++  }
++  ActivateTabAt(GetIndexOfTab(dragged_tab));
++  return true;
++}
++
+ void TabStripModel::CreateOrUpdatePaneSplit(
+     int context_index,
+     size_t pane_count,
+--- a/chrome/browser/ui/views/tabs/dragging/tab_drag_context.h
++++ b/chrome/browser/ui/views/tabs/dragging/tab_drag_context.h
+@@ -174,6 +174,24 @@
+ 
+   virtual bool NotifyCustomEvent(ui::CustomElementEventType event_type,
+                                  views::View* view) = 0;
++
++  // Returns true if `point_in_screen` lies within this tab strip's region.
++  virtual bool ContainsPointInTabStrip(
++      const gfx::Point& point_in_screen) const {
++    return false;
++  }
++
++  // Returns the WebContents of the non-dragged tab directly under
++  // `point_in_screen` in this tab strip, if any.
++  virtual content::WebContents* GetSplitDropTargetContentsAt(
++      const gfx::Point& point_in_screen) const {
++    return nullptr;
++  }
++
++  // Updates the visual highlight for a tab-bar split-view drop target.
++  // Passing nullptr clears any existing highlight.
++  virtual void SetSplitDropTargetContents(content::WebContents* contents,
++                                          bool replaces_empty_tab) {}
+ };
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_TABS_DRAGGING_TAB_DRAG_CONTEXT_H_
+--- a/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h
++++ b/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h
+@@ -206,6 +206,18 @@
+   // Invoked to drag to the new location, in screen coordinates.
+   [[nodiscard]] Liveness Drag(const gfx::Point& point_in_screen);
+ 
++  // Returns true if the platform modifier combination for dragging a single tab
++  // onto another tab to add/replace in a split view is held (Command+Shift on
++  // macOS, Ctrl+Shift elsewhere).
++  static bool IsSplitDropModifierDown(int event_flags);
++
++  // Updates whether the split-drop modifier keys are currently held.
++  void SetSplitDropModifierDown(bool modifier_down);
++
++  // Returns true while dragging a single non-split tab with the split-drop
++  // modifier held inside an attached tab strip.
++  bool IsInSplitDropMode() const;
++
+   // Complete the current drag session.
+   void EndDrag(EndDragReason reason);
+ 
+@@ -750,6 +762,16 @@
+ 
+   std::unique_ptr<ui::PresentationTimeRecorder> presentation_time_recorder_;
+ 
++  // Helpers for Command+Shift (Ctrl+Shift) single-tab split-view drops in the
++  // tab strip.
++  bool CanUseSplitDropMode() const;
++  void OnSplitDropModifierChanged(bool modifier_down);
++  void UpdateSplitDropTarget(const gfx::Point& point_in_screen);
++  void ClearSplitDropTarget();
++
++  bool split_drop_modifier_down_ = false;
++  base::WeakPtr<content::WebContents> split_drop_target_contents_;
++
+   base::WeakPtrFactory<TabDragController> weak_factory_{this};
+ };
+ 
+--- a/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.cc
++++ b/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.cc
+@@ -299,30 +299,94 @@
+ }  // namespace
+ 
+ // EventTracker installs an event monitor and ends the drag when it receives any
+-// key event, or a mouse release event during a system DnD session.
++// non-modifier key event, or a mouse release event during a system DnD session.
+ class EventTracker : public ui::EventObserver {
+  public:
+   EventTracker(base::OnceClosure end_drag_callback,
+                base::OnceClosure revert_drag_callback,
++               base::RepeatingCallback<void(bool)> modifier_changed_callback,
+                gfx::NativeWindow context)
+       : end_drag_callback_(std::move(end_drag_callback)),
+-        revert_drag_callback_(std::move(revert_drag_callback)) {
++        revert_drag_callback_(std::move(revert_drag_callback)),
++        modifier_changed_callback_(std::move(modifier_changed_callback)) {
+     event_monitor_ = views::EventMonitor::CreateApplicationMonitor(
+         this, context,
+-        {ui::EventType::kKeyPressed, ui::EventType::kMouseReleased});
++        {ui::EventType::kKeyPressed, ui::EventType::kKeyReleased,
++         ui::EventType::kMouseReleased});
+   }
+   EventTracker(const EventTracker&) = delete;
+   EventTracker& operator=(const EventTracker&) = delete;
+   ~EventTracker() override = default;
+ 
+  private:
++  static bool IsModifierKeyCode(ui::KeyboardCode key_code) {
++    switch (key_code) {
++      case ui::VKEY_SHIFT:
++      case ui::VKEY_LSHIFT:
++      case ui::VKEY_RSHIFT:
++      case ui::VKEY_CONTROL:
++      case ui::VKEY_LCONTROL:
++      case ui::VKEY_RCONTROL:
++      case ui::VKEY_COMMAND:
++      case ui::VKEY_RWIN:
++      case ui::VKEY_MENU:
++      case ui::VKEY_LMENU:
++      case ui::VKEY_RMENU:
++        return true;
++      default:
++        return false;
++    }
++  }
++
++  static int EffectiveModifierFlags(const ui::KeyEvent& event) {
++    int flags = event.flags();
++    int bit = 0;
++    switch (event.key_code()) {
++      case ui::VKEY_SHIFT:
++      case ui::VKEY_LSHIFT:
++      case ui::VKEY_RSHIFT:
++        bit = ui::EF_SHIFT_DOWN;
++        break;
++      case ui::VKEY_CONTROL:
++      case ui::VKEY_LCONTROL:
++      case ui::VKEY_RCONTROL:
++        bit = ui::EF_CONTROL_DOWN;
++        break;
++      case ui::VKEY_COMMAND:
++      case ui::VKEY_RWIN:
++        bit = ui::EF_COMMAND_DOWN;
++        break;
++      default:
++        break;
++    }
++    if (bit != 0) {
++      if (event.type() == ui::EventType::kKeyPressed) {
++        flags |= bit;
++      } else if (event.type() == ui::EventType::kKeyReleased) {
++        flags &= ~bit;
++      }
++    }
++    return flags;
++  }
++
+   // ui::EventObserver:
+   void OnEvent(const ui::Event& event) override {
+     if (event.IsKeyEvent()) {
+-      if (event.AsKeyEvent()->key_code() == ui::VKEY_ESCAPE &&
+-          revert_drag_callback_) {
++      const ui::KeyEvent* key_event = event.AsKeyEvent();
++      if (IsModifierKeyCode(key_event->key_code())) {
++        if (modifier_changed_callback_) {
++          modifier_changed_callback_.Run(
++              TabDragController::IsSplitDropModifierDown(
++                  EffectiveModifierFlags(*key_event)));
++        }
++        return;
++      }
++      if (event.type() != ui::EventType::kKeyPressed) {
++        return;
++      }
++      if (key_event->key_code() == ui::VKEY_ESCAPE && revert_drag_callback_) {
+         std::move(revert_drag_callback_).Run();
+-      } else if (event.AsKeyEvent()->key_code() != ui::VKEY_ESCAPE &&
++      } else if (key_event->key_code() != ui::VKEY_ESCAPE &&
+                  end_drag_callback_) {
+         std::move(end_drag_callback_).Run();
+       }
+@@ -336,6 +400,7 @@
+ 
+   base::OnceClosure end_drag_callback_;
+   base::OnceClosure revert_drag_callback_;
++  base::RepeatingCallback<void(bool)> modifier_changed_callback_;
+   std::unique_ptr<views::EventMonitor> event_monitor_;
+ };
+ 
+@@ -416,6 +481,7 @@
+ }
+ 
+ TabDragController::~TabDragController() {
++  ClearSplitDropTarget();
+   if (g_tab_drag_controller == this) {
+     g_tab_drag_controller = nullptr;
+   }
+@@ -567,12 +633,14 @@
+   ref->drag_data_.source_view_index_ =
+       std::ranges::find(dragging_views, source_view) - dragging_views.begin();
+ 
+-  // Listen for Esc key presses and mouse releases.
++  // Listen for Esc key presses, modifier changes, and mouse releases.
+   ref->event_tracker_ = std::make_unique<EventTracker>(
+       base::BindOnce(&TabDragController::EndDrag, base::Unretained(this),
+                      EndDragReason::kComplete),
+       base::BindOnce(&TabDragController::EndDrag, base::Unretained(this),
+                      EndDragReason::kCancel),
++      base::BindRepeating(&TabDragController::OnSplitDropModifierChanged,
++                          base::Unretained(this)),
+       ref->source_context_->GetWidget()->GetNativeWindow());
+ 
+   if (source_view->width() > 0) {
+@@ -853,6 +921,95 @@
+   return ContinueDragging(point_in_screen);
+ }
+ 
++// static
++bool TabDragController::IsSplitDropModifierDown(int event_flags) {
++#if BUILDFLAG(IS_MAC)
++  return (event_flags & ui::EF_COMMAND_DOWN) != 0 &&
++         (event_flags & ui::EF_SHIFT_DOWN) != 0;
++#else
++  return (event_flags & ui::EF_CONTROL_DOWN) != 0 &&
++         (event_flags & ui::EF_SHIFT_DOWN) != 0;
++#endif
++}
++
++void TabDragController::SetSplitDropModifierDown(bool modifier_down) {
++  split_drop_modifier_down_ = modifier_down;
++  if (!split_drop_modifier_down_) {
++    ClearSplitDropTarget();
++  }
++}
++
++bool TabDragController::IsInSplitDropMode() const {
++  return split_drop_modifier_down_ && CanUseSplitDropMode();
++}
++
++bool TabDragController::CanUseSplitDropMode() const {
++  if (current_state_ != DragState::kDraggingTabs || !attached_context_ ||
++      drag_data_.group_header_drag_data_.has_value() ||
++      drag_data_.tab_drag_data_.size() != 1) {
++    return false;
++  }
++  content::WebContents* const contents = drag_data_.tab_drag_data_[0].contents;
++  if (!contents) {
++    return false;
++  }
++  const tabs::TabInterface* const tab =
++      tabs::TabInterface::MaybeGetFromContents(contents);
++  return tab && !tab->IsSplit();
++}
++
++void TabDragController::OnSplitDropModifierChanged(bool modifier_down) {
++  if (split_drop_modifier_down_ == modifier_down) {
++    return;
++  }
++  split_drop_modifier_down_ = modifier_down;
++  if (current_state_ != DragState::kDraggingTabs || !attached_context_) {
++    return;
++  }
++  if (IsInSplitDropMode()) {
++    UpdateSplitDropTarget(last_point_in_screen_);
++  } else {
++    ClearSplitDropTarget();
++  }
++}
++
++void TabDragController::UpdateSplitDropTarget(
++    const gfx::Point& point_in_screen) {
++  if (!IsInSplitDropMode()) {
++    ClearSplitDropTarget();
++    return;
++  }
++  TabStripModel* const model = attached_context_->GetTabStripModel();
++  content::WebContents* const dragged_contents =
++      drag_data_.tab_drag_data_[0].contents;
++  const int dragged_index =
++      dragged_contents ? model->GetIndexOfWebContents(dragged_contents)
++                       : TabStripModel::kNoTab;
++  content::WebContents* candidate =
++      attached_context_->GetSplitDropTargetContentsAt(point_in_screen);
++  bool replaces_empty_tab = false;
++  if (candidate && dragged_index != TabStripModel::kNoTab) {
++    const int target_index = model->GetIndexOfWebContents(candidate);
++    if (!model->CanDropTabOntoTabForSplit(dragged_index, target_index,
++                                          &replaces_empty_tab)) {
++      candidate = nullptr;
++    }
++  } else {
++    candidate = nullptr;
++  }
++
++  split_drop_target_contents_ =
++      candidate ? candidate->GetWeakPtr() : nullptr;
++  attached_context_->SetSplitDropTargetContents(candidate, replaces_empty_tab);
++}
++
++void TabDragController::ClearSplitDropTarget() {
++  split_drop_target_contents_.reset();
++  if (attached_context_) {
++    attached_context_->SetSplitDropTargetContents(nullptr, false);
++  }
++}
++
+ void TabDragController::EndDrag(EndDragReason reason) {
+   TRACE_EVENT0("views", "TabDragController::EndDrag");
+   presentation_time_recorder_.reset();
+@@ -1087,7 +1244,17 @@
+       return Liveness::kDeleted;
+     }
+     target_context = context;
+-    UpdateDragTarget(drop_target, point_in_screen);
++    // While in Command+Shift split-drop mode over the attached tab strip, keep
++    // the active tab-strip container target so hovering between pinned and
++    // unpinned tabs does not prematurely mutate pinned state or groups.
++    const bool keep_current_tab_strip_target =
++        IsInSplitDropMode() && current_drag_target_ &&
++        (target_context == attached_context_ ||
++         (target_context == nullptr && drop_target != nullptr)) &&
++        attached_context_->ContainsPointInTabStrip(point_in_screen);
++    if (!keep_current_tab_strip_target) {
++      UpdateDragTarget(drop_target, point_in_screen);
++    }
+     if (current_drag_target_) {
+       TabDragContext* delegate_context =
+           current_drag_target_->OnTabDragUpdated(*this, point_in_screen);
+@@ -1099,6 +1266,7 @@
+   }
+ 
+   if (target_context != attached_context_) {
++    ClearSplitDropTarget();
+     is_dragging_new_browser_ = false;
+     did_restore_window_ = false;
+ 
+@@ -1139,6 +1307,12 @@
+       attached_context_->GetPositioningDelegate()) {
+     dragging_tabs_session_->MoveAttached(point_in_screen);
+   }
++
++  if (IsInSplitDropMode()) {
++    UpdateSplitDropTarget(point_in_screen);
++  } else {
++    ClearSplitDropTarget();
++  }
+   return Liveness::kAlive;
+ }
+ 
+@@ -1676,6 +1850,7 @@
+   TRACE_EVENT1("views", "TabDragController::Detach", "release_capture",
+                release_capture);
+ 
++  ClearSplitDropTarget();
+   attached_context_tabs_closed_tracker_.reset();
+ 
+   // Detaching may trigger the Widget bounds to change. Such bounds changes
+@@ -2136,6 +2311,10 @@
+   // dragged from out of a tab group into a tab group.
+   NotifyEventIfTabAddedToGroup();
+ 
++  base::WeakPtr<BrowserWindowInterface> split_drop_browser;
++  base::WeakPtr<content::WebContents> split_drop_dragged;
++  base::WeakPtr<content::WebContents> split_drop_target;
++
+   if (type != EndDragType::kTabDestroyed) {
+     // We only finish up the drag if we were actually dragging. If start_drag_
+     // is false, the user just clicked and released and didn't move the mouse
+@@ -2177,6 +2356,19 @@
+             return;
+           }
+         }
++        if (split_drop_modifier_down_ && split_drop_target_contents_ &&
++            attached_context_ &&
++            !drag_data_.group_header_drag_data_.has_value() &&
++            drag_data_.tab_drag_data_.size() == 1 &&
++            drag_data_.tab_drag_data_[0].contents) {
++          if (BrowserView* browser_view =
++                  GetBrowserViewForContext(attached_context_)) {
++            split_drop_browser = browser_view->browser()->GetWeakPtr();
++            split_drop_dragged =
++                drag_data_.tab_drag_data_[0].contents->GetWeakPtr();
++            split_drop_target = split_drop_target_contents_;
++          }
++        }
+         CompleteDrag();
+       }
+     }
+@@ -2208,12 +2400,37 @@
+   owning_context->DestroyDragController();
+ 
+   CloseOrRestoreDeferredEmptyBrowsers(std::move(deferred_browsers));
++
++  // Apply the tab-bar Command+Shift split drop only after the drag controller
++  // has been completely torn down so view-tree observers (e.g.
++  // TabCollectionAnimatingLayoutManager::OnViewAdded) never query stale drag
++  // state while the dragged tab is reparented into a SplitTabView.
++  if (split_drop_browser && !split_drop_browser->IsDeleteScheduled() &&
++      split_drop_dragged && split_drop_target) {
++    if (BrowserView* browser_view =
++            BrowserView::GetBrowserViewForBrowser(split_drop_browser.get())) {
++      if (TabDragContext* drag_context =
++              browser_view->tab_strip_view()->GetDragContext()) {
++        if (TabDragPositioningDelegate* positioning_delegate =
++                drag_context->GetPositioningDelegate()) {
++          positioning_delegate->CompleteEndDragAnimations();
++        }
++      }
++    }
++    TabStripModel* const model = split_drop_browser->GetTabStripModel();
++    const int dragged_index =
++        model->GetIndexOfWebContents(split_drop_dragged.get());
++    const int target_index =
++        model->GetIndexOfWebContents(split_drop_target.get());
++    model->DropTabOntoTabForSplit(dragged_index, target_index);
++  }
+ }
+ 
+ void TabDragController::RevertDrag() {
+   CHECK(attached_context_);
+   CHECK(source_context_);
+ 
++  ClearSplitDropTarget();
+   dragging_tabs_session_ = nullptr;
+   if (current_drag_target_) {
+     current_drag_target_->OnTabDragEnded();
+@@ -2610,8 +2827,17 @@
+       absl::StrFormat("TabStrip.%s.TabDragPinnedness", GetTabStripMode()),
+       pinnedness);
+ 
++  const bool has_pending_split_drop =
++      split_drop_modifier_down_ && split_drop_target_contents_ &&
++      !drag_data_.group_header_drag_data_.has_value() &&
++      drag_data_.tab_drag_data_.size() == 1 &&
++      drag_data_.tab_drag_data_[0].contents;
++  ClearSplitDropTarget();
++
+   if (current_drag_target_ && current_drag_target_->CanDropTab()) {
+-    current_drag_target_->HandleTabDrop(*this);
++    if (!has_pending_split_drop) {
++      current_drag_target_->HandleTabDrop(*this);
++    }
+     if (current_drag_target_) {
+       current_drag_target_->OnTabDragEnded();
+       ResetDragTarget();
+--- a/chrome/browser/ui/views/tabs/dragging/dragging_tabs_session.cc
++++ b/chrome/browser/ui/views/tabs/dragging/dragging_tabs_session.cc
+@@ -12,6 +12,7 @@
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/views/tabs/dragging/drag_session_data.h"
+ #include "chrome/browser/ui/views/tabs/dragging/tab_drag_context.h"
++#include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
+ #include "chrome/browser/ui/views/tabs/tab_strip.h"
+ #include "components/tab_groups/tab_group_id.h"
+ #include "components/viz/common/frame_timing_details.h"
+@@ -93,15 +94,21 @@
+       TabStyle::Get()->GetStandardWidth(/*is_split=*/false) *
+       kHorizontalMoveThreshold);
+ 
++  const bool in_split_drop_mode =
++      attached_context_->GetDragController() &&
++      attached_context_->GetDragController()->IsInSplitDropMode();
++
+   // Update the model, moving the WebContents from one index to another. Do this
+   // only if we have moved a minimum distance since the last reorder (to prevent
+   // jitter), or if this the first move and the tabs are not consecutive, or if
+   // we have just attached to a new tabstrip and need to move to the correct
+-  // initial position.
+-  if (just_attached ||
+-      (abs(point_in_attached_context.x() - last_move_attached_context_loc_) >
+-       threshold) ||
+-      (initial_move_ && !AreTabsConsecutive())) {
++  // initial position. Skip reordering while in Command+Shift split-drop mode so
++  // the user can hover directly over a target tab.
++  if (!in_split_drop_mode &&
++      (just_attached ||
++       (abs(point_in_attached_context.x() - last_move_attached_context_loc_) >
++        threshold) ||
++       (initial_move_ && !AreTabsConsecutive()))) {
+     TabStripModel* attached_model = attached_context_->GetTabStripModel();
+ 
+     content::WebContents* last_contents =
+--- a/chrome/browser/ui/views/tabs/common/dragged_tabs_container.cc
++++ b/chrome/browser/ui/views/tabs/common/dragged_tabs_container.cc
+@@ -117,7 +117,22 @@
+   // Used to determine whether the layout should snap into position without
+   // animating at the end of this drag cycle.
+   if (dragging_views_.empty()) {
+-    HandleTabDragEnteredContainer();
++    bool skip_enter_container = false;
++    if (GetDragHandler().IsInSplitDropMode()) {
++      const auto* source_drag_data =
++          drag_controller.GetSessionData().source_view_drag_data();
++      if (source_drag_data && source_drag_data->attached_view) {
++        views::View* source_dragged_view =
++            GetDragHandler().GetDraggedViewForAttachedView(
++                source_drag_data->attached_view);
++        skip_enter_container =
++            source_dragged_view &&
++            source_dragged_view->parent() == base::to_address(host_view_);
++      }
++    }
++    if (!skip_enter_container) {
++      HandleTabDragEnteredContainer();
++    }
+     InitializeDragState(drag_controller);
+   }
+ 
+@@ -149,7 +164,9 @@
+ 
+   UpdateDraggingViewTransforms(point_in_container);
+ 
+-  HandleTabDragInContainer(dragged_bounds_in_container, point_in_container);
++  if (!GetDragHandler().IsInSplitDropMode()) {
++    HandleTabDragInContainer(dragged_bounds_in_container, point_in_container);
++  }
+ }
+ 
+ void DraggedTabsContainer::OnTabDragExited(const gfx::Point& point_in_screen) {
+--- a/chrome/browser/ui/views/tabs/common/tab_view.h
++++ b/chrome/browser/ui/views/tabs/common/tab_view.h
+@@ -64,6 +64,12 @@
+   static constexpr base::TimeDelta kGlowHoverAnimationDuration =
+       base::Milliseconds(50);
+ 
++  enum class SplitDropTargetState {
++    kNone,
++    kAddToSplit,
++    kReplaceEmptyTab,
++  };
++
+   explicit TabView(TabCollectionNode* collection_node);
+   TabView(const TabView&) = delete;
+   TabView& operator=(const TabView&) = delete;
+@@ -94,6 +100,7 @@
+ 
+   void UpdateHovered(bool hovered);
+   bool IsHoverAnimationActive() const;
++  void SetSplitDropTargetState(SplitDropTargetState state);
+ 
+   std::optional<SkColor> GetBackgroundColor();
+   SkPath GetPath() const;
+@@ -136,6 +143,7 @@
+   bool OnKeyReleased(const ui::KeyEvent& event) override;
+   bool OnMousePressed(const ui::MouseEvent& event) override;
+   void OnMouseReleased(const ui::MouseEvent& event) override;
++  void OnMouseCaptureLost() override;
+   void OnMouseMoved(const ui::MouseEvent& event) override;
+   void OnMouseEntered(const ui::MouseEvent& event) override;
+   void OnMouseExited(const ui::MouseEvent& event) override;
+@@ -246,7 +254,9 @@
+   bool collapsed_ = false;
+   bool pinned_ = false;
+   bool shift_pressed_on_mouse_down_ = false;
++  bool deferred_add_selection_from_anchor_ = false;
+   bool should_fill_background_tab_color_ = false;
++  SplitDropTargetState split_drop_target_state_ = SplitDropTargetState::kNone;
+ 
+   std::unique_ptr<GlowHoverController> hover_controller_;
+   float hover_opacity_min_;
+--- a/chrome/browser/ui/views/tabs/common/tab_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_view.cc
+@@ -7,8 +7,10 @@
+ #include <algorithm>
+ #include <optional>
+ #include <string>
++#include <utility>
+ 
+ #include "base/functional/callback_helpers.h"
++#include "cc/paint/paint_flags.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/metrics/user_metrics.h"
+ #include "base/metrics/user_metrics_action.h"
+@@ -76,6 +78,8 @@
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/models/list_selection_model.h"
+ #include "ui/base/theme_provider.h"
++#include "ui/color/color_id.h"
++#include "ui/color/color_provider.h"
+ #include "ui/compositor/clip_recorder.h"
+ #include "ui/compositor/compositor.h"
+ #include "ui/compositor/layer.h"
+@@ -536,6 +540,14 @@
+   return hovered_ || (hover_controller_ && hover_controller_->ShouldDraw());
+ }
+ 
++void TabView::SetSplitDropTargetState(SplitDropTargetState state) {
++  if (split_drop_target_state_ == state) {
++    return;
++  }
++  split_drop_target_state_ = state;
++  SchedulePaint();
++}
++
+ std::optional<SkColor> TabView::GetBackgroundColor() {
+   const TabStyle::TabSelectionState selection_state = GetSelectionState();
+   const bool hover_animation_active = IsHoverAnimationActive();
+@@ -644,6 +656,7 @@
+ 
+   auto* controller = collection_node_->GetController();
+   shift_pressed_on_mouse_down_ = event.IsShiftDown();
++  deferred_add_selection_from_anchor_ = false;
+   RecordMousePressedInTab();
+   UpdateHoverCard(nullptr, TabSlotController::HoverCardUpdateType::kEvent);
+ 
+@@ -661,9 +674,13 @@
+     ui::MouseEvent event_in_root(event, views::AsViewClass<View>(this),
+                                  root_view);
+     if (event.IsShiftDown() && IsSelectionModifierDown(event)) {
+-      controller->AddSelectionFromAnchorTo(GetTabInterface());
+-      base::RecordAction(
+-          base::UserMetricsAction("TabMultiSelect_AddSelectionFromAnchorTo"));
++      if (!split_) {
++        deferred_add_selection_from_anchor_ = true;
++      } else {
++        controller->AddSelectionFromAnchorTo(GetTabInterface());
++        base::RecordAction(
++            base::UserMetricsAction("TabMultiSelect_AddSelectionFromAnchorTo"));
++      }
+     } else if (event.IsShiftDown()) {
+       controller->ExtendSelectionTo(GetTabInterface());
+       base::RecordAction(
+@@ -695,11 +712,18 @@
+ 
+   auto* controller = collection_node_->GetController();
+   base::WeakPtr<TabView> self = weak_ptr_factory_.GetWeakPtr();
++  const bool should_add_selection_from_anchor =
++      std::exchange(deferred_add_selection_from_anchor_, false);
+   if (event.IsOnlyMiddleMouseButton()) {
+     if (HitTestPoint(event.location())) {
+       controller->CloseTab(GetTabInterface(), CloseTabSource::kFromMouse);
+     }
+   } else if (event.IsOnlyLeftMouseButton() &&
++             should_add_selection_from_anchor) {
++    controller->AddSelectionFromAnchorTo(GetTabInterface());
++    base::RecordAction(
++        base::UserMetricsAction("TabMultiSelect_AddSelectionFromAnchorTo"));
++  } else if (event.IsOnlyLeftMouseButton() &&
+              !(event.IsShiftDown() || shift_pressed_on_mouse_down_) &&
+              !IsSelectionModifierDown(event)) {
+     controller->SelectTab(GetTabInterface(), GetGestureDetail(event));
+@@ -714,6 +738,11 @@
+   shift_pressed_on_mouse_down_ = false;
+ }
+ 
++void TabView::OnMouseCaptureLost() {
++  deferred_add_selection_from_anchor_ = false;
++  shift_pressed_on_mouse_down_ = false;
++}
++
+ void TabView::OnMouseMoved(const ui::MouseEvent& event) {
+   // Hover state is handled by the parent if it is split.
+   if (split_) {
+@@ -861,6 +890,33 @@
+   // pane receiving browser commands remains visible in both sidebar modes.
+   tab_styling()->PaintTab(canvas);
+ 
++  if (split_drop_target_state_ != SplitDropTargetState::kNone) {
++    if (const ui::ColorProvider* color_provider = GetColorProvider()) {
++      const SkColor accent =
++          color_provider->GetColor(ui::kColorFocusableBorderFocused);
++      const SkPath path = GetPath();
++      const uint8_t fill_alpha =
++          split_drop_target_state_ == SplitDropTargetState::kReplaceEmptyTab
++              ? 64
++              : 40;
++      cc::PaintFlags fill_flags;
++      fill_flags.setAntiAlias(true);
++      fill_flags.setStyle(cc::PaintFlags::kFill_Style);
++      fill_flags.setColor(SkColorSetA(accent, fill_alpha));
++      canvas->DrawPath(path, fill_flags);
++
++      cc::PaintFlags stroke_flags;
++      stroke_flags.setAntiAlias(true);
++      stroke_flags.setStyle(cc::PaintFlags::kStroke_Style);
++      stroke_flags.setStrokeWidth(3.0f);
++      stroke_flags.setColor(SkColorSetA(accent, 220));
++      canvas->Save();
++      canvas->ClipPath(path, /*do_anti_alias=*/true);
++      canvas->DrawPath(path, stroke_flags);
++      canvas->Restore();
++    }
++  }
++
+   views::View::OnPaint(canvas);
+ }
+ 
+--- a/chrome/browser/ui/views/tabs/common/tab_drag_handler.h
++++ b/chrome/browser/ui/views/tabs/common/tab_drag_handler.h
+@@ -27,6 +27,7 @@
+ #include "ui/gfx/geometry/vector2d.h"
+ #include "ui/views/controls/scroll_view.h"
+ #include "ui/views/view_targeter_delegate.h"
++#include "ui/views/view_tracker.h"
+ 
+ class TabCollectionNode;
+ class TabStripModel;
+@@ -80,6 +81,9 @@
+   // Whether this is is handling a drag.
+   bool IsDragging() const;
+ 
++  // Whether the active drag is in Command+Shift split-drop mode.
++  bool IsInSplitDropMode() const;
++
+   // Returns true if `view` belongs to a TabCollectionNode currently being
+   // dragged.
+   bool IsViewDragging(const views::View& view) const;
+@@ -147,6 +151,12 @@
+   void SetDragControllerCallbackForTesting(
+       base::OnceCallback<void(TabDragController*)> callback) override;
+   TabDragPositioningDelegate* GetPositioningDelegate() override;
++  bool ContainsPointInTabStrip(
++      const gfx::Point& point_in_screen) const override;
++  content::WebContents* GetSplitDropTargetContentsAt(
++      const gfx::Point& point_in_screen) const override;
++  void SetSplitDropTargetContents(content::WebContents* contents,
++                                  bool replaces_empty_tab) override;
+   bool NotifyCustomEvent(ui::CustomElementEventType event_type,
+                          views::View* view) override;
+ 
+@@ -175,7 +185,8 @@
+   };
+ 
+   // Helpers for initialize a drag, according to the type of `source_node`.
+-  DragInitData GetDragInitDataForTabDrag(TabCollectionNode& source_node);
++  DragInitData GetDragInitDataForTabDrag(TabCollectionNode& source_node,
++                                         bool single_tab_only);
+   DragInitData GetDragInitDataForGroupHeaderDrag(
+       TabCollectionNode& source_node);
+   std::map<tab_groups::TabGroupId, views::View*> GetFullySelectedGroups(
+@@ -188,6 +199,7 @@
+ 
+   // Resets member variables that track a drag being managed by this handler.
+   void ResetDragState();
++  void ClearSplitDropTargetHighlight();
+ 
+   // Returns the group id of the dragged group header, or null if the drag
+   // was not initiated by a group header.
+@@ -207,6 +219,8 @@
+   std::vector<std::unique_ptr<views::ScrollView::ScopedScrollSynchronizer>>
+       scroll_synchronizers_;
+ 
++  views::ViewTracker split_drop_target_view_tracker_;
++
+   base::WeakPtrFactory<TabDragHandler> weak_factory_{this};
+ };
+ 
+--- a/chrome/browser/ui/views/tabs/common/tab_drag_handler.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_drag_handler.cc
+@@ -132,6 +132,40 @@
+   NOTREACHED() << "Unsupported Tab Collection Node";
+ }
+ 
++TabView* FindSplitDropTargetTabInNode(const TabCollectionNode& node,
++                                      const TabDragHandler& drag_handler,
++                                      const gfx::Point& point_in_screen) {
++  if (node.type() == TabCollectionNode::Type::TAB) {
++    auto* tab_view = views::AsViewClass<TabView>(node.view());
++    if (!tab_view || tab_view->IsClosing() || !tab_view->IsDrawn() ||
++        drag_handler.IsViewDragging(*tab_view)) {
++      return nullptr;
++    }
++    gfx::Rect visible_bounds = tab_view->GetVisibleBounds();
++    if (visible_bounds.IsEmpty()) {
++      return nullptr;
++    }
++    views::View::ConvertRectToScreen(tab_view, &visible_bounds);
++    if (visible_bounds.Contains(point_in_screen)) {
++      return tab_view;
++    }
++    return nullptr;
++  }
++
++  if (views::View* node_view = node.view();
++      node_view && (!node_view->GetVisible() || !node_view->IsDrawn())) {
++    return nullptr;
++  }
++
++  for (const auto& child : node.children()) {
++    if (TabView* match = FindSplitDropTargetTabInNode(*child, drag_handler,
++                                                      point_in_screen)) {
++      return match;
++    }
++  }
++  return nullptr;
++}
++
+ }  // namespace
+ 
+ TabDragHandler::TabDragHandler(TabStripModel& tab_strip_model,
+@@ -145,7 +179,9 @@
+   SetEventTargeter(std::make_unique<views::ViewTargeter>(this));
+ }
+ 
+-TabDragHandler::~TabDragHandler() = default;
++TabDragHandler::~TabDragHandler() {
++  ClearSplitDropTargetHighlight();
++}
+ 
+ bool TabDragHandler::DoesIntersectRect(const views::View* target,
+                                        const gfx::Rect& rect) const {
+@@ -159,10 +195,13 @@
+   ResetDragState();
+   drag_controller_ = std::make_unique<TabDragController>();
+ 
++  const bool split_drop_modifier_down =
++      TabDragController::IsSplitDropModifierDown(event.flags());
+   DragInitData drag_init_data;
+   switch (node.type()) {
+     case TabCollectionNode::Type::TAB:
+-      drag_init_data = GetDragInitDataForTabDrag(node);
++      drag_init_data =
++          GetDragInitDataForTabDrag(node, split_drop_modifier_down);
+       break;
+     case TabCollectionNode::Type::GROUP:
+       drag_init_data = GetDragInitDataForGroupHeaderDrag(node);
+@@ -191,7 +230,9 @@
+                              EventSourceFromEvent(event)) ==
+       TabDragController::Liveness::kDeleted) {
+     ResetDragState();
++    return;
+   }
++  drag_controller_->SetSplitDropModifierDown(split_drop_modifier_down);
+ }
+ 
+ TabDragHandler::DragInitData::DragInitData() = default;
+@@ -202,7 +243,28 @@
+     const TabDragHandler::DragInitData&) = default;
+ 
+ TabDragHandler::DragInitData TabDragHandler::GetDragInitDataForTabDrag(
+-    TabCollectionNode& source_node) {
++    TabCollectionNode& source_node,
++    bool single_tab_only) {
++  const tabs::TabInterface* source_tab =
++      std::get<tabs::ConstDanglingUntriagedTabInterface>(
++          source_node.GetNodeData());
++  CHECK(source_tab);
++
++  if (single_tab_only && !source_tab->IsSplit()) {
++    DragInitData drag_init_data;
++    views::View* tab_view = source_node.view();
++    CHECK(tab_view);
++    const int index = tab_strip_model_->GetIndexOfTab(source_tab);
++    CHECK_NE(index, TabStripModel::kNoTab);
++    drag_init_data.dragged_views.push_back(tab_view);
++    drag_init_data.source_dragged_view = tab_view;
++    drag_init_data.list_selection_model.AddIndexToSelection(
++        static_cast<size_t>(index));
++    drag_init_data.list_selection_model.set_active(
++        static_cast<size_t>(index));
++    return drag_init_data;
++  }
++
+   const auto& selected_tabs_indices =
+       tab_strip_model_->selection_model().GetListSelectionModel();
+   std::vector<tabs::TabInterface*> selected_tabs;
+@@ -212,11 +274,6 @@
+   DragInitData drag_init_data;
+   drag_init_data.dragged_views.reserve(selected_tabs.size());
+ 
+-  const tabs::TabInterface* source_tab =
+-      std::get<tabs::ConstDanglingUntriagedTabInterface>(
+-          source_node.GetNodeData());
+-  CHECK(source_tab);
+-
+   std::map<tab_groups::TabGroupId, views::View*> dragged_groups;
+   if (!source_tab->IsPinned()) {
+     // A view must be added for each dragged group, in addition to the
+@@ -313,6 +370,9 @@
+   gfx::Point screen_location(event.location());
+   ConvertPointToScreen(&event_source_view, &screen_location);
+ 
++  drag_controller_->SetSplitDropModifierDown(
++      TabDragController::IsSplitDropModifierDown(event.flags()));
++
+   // Dragging may start a blocking loop, which may allow this to be destroyed.
+   auto ref = weak_factory_.GetWeakPtr();
+   auto liveness = drag_controller_->Drag(screen_location);
+@@ -426,8 +486,12 @@
+          drag_controller_->active();
+ }
+ 
++bool TabDragHandler::IsInSplitDropMode() const {
++  return drag_controller_ && drag_controller_->IsInSplitDropMode();
++}
++
+ bool TabDragHandler::IsViewDragging(const views::View& view) const {
+-  if (!drag_controller_) {
++  if (!IsDragging()) {
+     return false;
+   }
+   for (const TabDragData& tab_data :
+@@ -764,11 +828,13 @@
+ }
+ 
+ void TabDragHandler::DraggedTabsDetached() {
++  ClearSplitDropTargetHighlight();
+   expand_on_hover_lock_.reset();
+   scroll_synchronizers_.clear();
+ }
+ 
+ void TabDragHandler::StoppedDragging() {
++  ClearSplitDropTargetHighlight();
+   expand_on_hover_lock_.reset();
+   scroll_synchronizers_.clear();
+ 
+@@ -834,6 +900,46 @@
+   return nullptr;
+ }
+ 
++bool TabDragHandler::ContainsPointInTabStrip(
++    const gfx::Point& point_in_screen) const {
++  return tab_strip_region_view_->GetBoundsInScreen().Contains(point_in_screen);
++}
++
++content::WebContents* TabDragHandler::GetSplitDropTargetContentsAt(
++    const gfx::Point& point_in_screen) const {
++  if (!ContainsPointInTabStrip(point_in_screen)) {
++    return nullptr;
++  }
++  TabView* const target =
++      FindSplitDropTargetTabInNode(*root_node_, *this, point_in_screen);
++  if (!target) {
++    return nullptr;
++  }
++  const tabs::TabInterface* const tab = target->GetTabInterface();
++  return tab ? tab->GetContents() : nullptr;
++}
++
++void TabDragHandler::SetSplitDropTargetContents(content::WebContents* contents,
++                                                bool replaces_empty_tab) {
++  TabView* next_target = nullptr;
++  if (contents) {
++    if (views::View* tab_view = GetTabForContents(contents)) {
++      next_target = views::AsViewClass<TabView>(tab_view);
++    }
++  }
++  TabView* prev_target =
++      views::AsViewClass<TabView>(split_drop_target_view_tracker_.view());
++  if (prev_target && prev_target != next_target) {
++    prev_target->SetSplitDropTargetState(TabView::SplitDropTargetState::kNone);
++  }
++  split_drop_target_view_tracker_.SetView(next_target);
++  if (next_target) {
++    next_target->SetSplitDropTargetState(
++        replaces_empty_tab ? TabView::SplitDropTargetState::kReplaceEmptyTab
++                           : TabView::SplitDropTargetState::kAddToSplit);
++  }
++}
++
+ bool TabDragHandler::NotifyCustomEvent(ui::CustomElementEventType event_type,
+                                        views::View* view) {
+   return views::ElementTrackerViews::GetInstance()->NotifyCustomEvent(
+@@ -861,10 +967,15 @@
+ }
+ 
+ void TabDragHandler::ResetDragState() {
++  ClearSplitDropTargetHighlight();
+   drag_controller_.reset();
+   scroll_synchronizers_.clear();
+ }
+ 
++void TabDragHandler::ClearSplitDropTargetHighlight() {
++  SetSplitDropTargetContents(nullptr, false);
++}
++
+ bool TabDragHandler::HandleDraggedTabsIntoPosition(
+     const TabCollectionNode& container_node,
+     const TabCollectionNode* target) {
+--- a/chrome/browser/ui/views/tabs/tab.h
++++ b/chrome/browser/ui/views/tabs/tab.h
+@@ -79,6 +79,12 @@
+   static constexpr int kMinimumContentsWidthForCloseButtons = 56;
+   static constexpr int kTouchMinimumContentsWidthForCloseButtons = 100;
+ 
++  enum class SplitDropTargetState {
++    kNone,
++    kAddToSplit,
++    kReplaceEmptyTab,
++  };
++
+   // Sets whether hover cards should appear on mouse hover. Used in browser
+   // tests to prevent them from interfering with unrelated tests.
+   static void SetShowHoverCardOnMouseHoverForTesting(bool value);
+@@ -187,6 +193,7 @@
+ 
+   void ShowHover(TabStyle::ShowHoverStyle style);
+   void HideHover(TabStyle::HideHoverStyle style);
++  void SetSplitDropTargetState(SplitDropTargetState state);
+ 
+   // Returns the progress (0 to 1) of the hover animation.
+   double GetHoverAnimationValue() const;
+@@ -357,7 +364,9 @@
+   // Whether the shift key was pressed at the start of the click. Used on mouse
+   // up.
+   bool shift_pressed_on_mouse_down_ = false;
++  bool deferred_add_selection_from_anchor_ = false;
+   bool should_fill_background_tab_color_ = false;
++  SplitDropTargetState split_drop_target_state_ = SplitDropTargetState::kNone;
+ 
+   std::unique_ptr<TabCloseButtonObserver> tab_close_button_observer_;
+ 
+--- a/chrome/browser/ui/views/tabs/tab.cc
++++ b/chrome/browser/ui/views/tabs/tab.cc
+@@ -72,6 +72,8 @@
+ #include "ui/base/models/list_selection_model.h"
+ #include "ui/base/pointer/touch_ui_controller.h"
+ #include "ui/base/theme_provider.h"
++#include "ui/color/color_id.h"
++#include "ui/color/color_provider.h"
+ #include "ui/compositor/clip_recorder.h"
+ #include "ui/compositor/compositor.h"
+ #include "ui/gfx/animation/tween.h"
+@@ -746,6 +748,7 @@
+ 
+ bool Tab::OnMousePressed(const ui::MouseEvent& event) {
+   shift_pressed_on_mouse_down_ = event.IsShiftDown();
++  deferred_add_selection_from_anchor_ = false;
+   controller_->UpdateHoverCard(nullptr,
+                                TabSlotController::HoverCardUpdateType::kEvent);
+   controller_->OnMouseEventInTab(this, event);
+@@ -762,9 +765,13 @@
+     ui::MouseEvent event_in_parent(event, views::AsViewClass<View>(this),
+                                    parent());
+     if (event.IsShiftDown() && IsSelectionModifierDown(event)) {
+-      controller_->AddSelectionFromAnchorTo(this);
+-      base::RecordAction(
+-          UserMetricsAction("TabMultiSelect_AddSelectionFromAnchorTo"));
++      if (!split().has_value()) {
++        deferred_add_selection_from_anchor_ = true;
++      } else {
++        controller_->AddSelectionFromAnchorTo(this);
++        base::RecordAction(
++            UserMetricsAction("TabMultiSelect_AddSelectionFromAnchorTo"));
++      }
+     } else if (event.IsShiftDown()) {
+       controller_->ExtendSelectionTo(this);
+       base::RecordAction(UserMetricsAction("TabMultiSelect_ExtendSelectionTo"));
+@@ -797,6 +804,8 @@
+ 
+ void Tab::OnMouseReleased(const ui::MouseEvent& event) {
+   base::WeakPtr<Tab> self = weak_ptr_factory_.GetWeakPtr();
++  const bool should_add_selection_from_anchor =
++      std::exchange(deferred_add_selection_from_anchor_, false);
+   controller_->OnMouseEventInTab(this, event);
+ 
+   // Notify the drag helper that we're done with any potential drag operations.
+@@ -828,6 +837,11 @@
+       }
+     }
+   } else if (event.IsOnlyLeftMouseButton() &&
++             should_add_selection_from_anchor) {
++    controller_->AddSelectionFromAnchorTo(this);
++    base::RecordAction(
++        UserMetricsAction("TabMultiSelect_AddSelectionFromAnchorTo"));
++  } else if (event.IsOnlyLeftMouseButton() &&
+              !(event.IsShiftDown() || shift_pressed_on_mouse_down_) &&
+              !IsSelectionModifierDown(event)) {
+     // If the tab was already selected mouse pressed doesn't change the
+@@ -844,6 +858,8 @@
+ }
+ 
+ void Tab::OnMouseCaptureLost() {
++  deferred_add_selection_from_anchor_ = false;
++  shift_pressed_on_mouse_down_ = false;
+   controller_->EndDrag(EndDragReason::kCaptureLost);
+ }
+ 
+@@ -942,6 +958,43 @@
+ 
+ void Tab::OnPaint(gfx::Canvas* canvas) {
+   tab_style_views()->PaintTab(canvas);
++
++  if (split_drop_target_state_ != SplitDropTargetState::kNone) {
++    if (const ui::ColorProvider* color_provider = GetColorProvider()) {
++      const SkColor accent =
++          color_provider->GetColor(ui::kColorFocusableBorderFocused);
++      const SkPath path = tab_style_views()->GetPath(
++          TabStyle::PathType::kHighlight, 1.0f,
++          {.render_units = TabStyle::RenderUnits::kDips});
++      const uint8_t fill_alpha =
++          split_drop_target_state_ == SplitDropTargetState::kReplaceEmptyTab
++              ? 64
++              : 40;
++      cc::PaintFlags fill_flags;
++      fill_flags.setAntiAlias(true);
++      fill_flags.setStyle(cc::PaintFlags::kFill_Style);
++      fill_flags.setColor(SkColorSetA(accent, fill_alpha));
++      canvas->DrawPath(path, fill_flags);
++
++      cc::PaintFlags stroke_flags;
++      stroke_flags.setAntiAlias(true);
++      stroke_flags.setStyle(cc::PaintFlags::kStroke_Style);
++      stroke_flags.setStrokeWidth(3.0f);
++      stroke_flags.setColor(SkColorSetA(accent, 220));
++      canvas->Save();
++      canvas->ClipPath(path, /*do_anti_alias=*/true);
++      canvas->DrawPath(path, stroke_flags);
++      canvas->Restore();
++    }
++  }
++}
++
++void Tab::SetSplitDropTargetState(SplitDropTargetState state) {
++  if (split_drop_target_state_ == state) {
++    return;
++  }
++  split_drop_target_state_ = state;
++  SchedulePaint();
+ }
+ 
+ void Tab::AddedToWidget() {
+--- a/chrome/browser/ui/views/tabs/tab_strip.cc
++++ b/chrome/browser/ui/views/tabs/tab_strip.cc
+@@ -95,6 +95,7 @@
+ #include "ui/views/view_observer.h"
+ #include "ui/views/view_targeter.h"
+ #include "ui/views/view_targeter_delegate.h"
++#include "ui/views/view_tracker.h"
+ #include "ui/views/view_utils.h"
+ #include "ui/views/widget/root_view.h"
+ #include "ui/views/widget/widget.h"
+@@ -162,7 +163,7 @@
+   }
+   // If a window is closed during a drag session, all our tabs will be taken
+   // from us before our destructor is even called.
+-  ~TabDragContextImpl() override = default;
++  ~TabDragContextImpl() override { ClearSplitDropTargetHighlight(); }
+ 
+   // views::ViewTargeterDelegate:
+   bool DoesIntersectRect(const views::View* target,
+@@ -274,6 +275,8 @@
+ 
+     // Build the set of selected tabs to drag and calculate the offset from the
+     // source.
++    const bool split_drop_modifier_down =
++        TabDragController::IsSplitDropModifierDown(event.flags());
+     ui::ListSelectionModel selection_model;
+     if (source->GetTabSlotViewType() ==
+         TabSlotView::ViewType::kTabGroupHeader) {
+@@ -294,6 +297,9 @@
+       if (grouped_tabs.length() != original_selection.size()) {
+         selection_model = original_selection;
+       }
++    } else if (split_drop_modifier_down && !source->split().has_value()) {
++      dragging_views.push_back(source);
++      selection_model = original_selection;
+     } else {
+       // Any groups where all the tabs are selected should get dragged.
+       std::map<tab_groups::TabGroupId, TabGroupHeader*> fully_selected_groups =
+@@ -351,6 +357,7 @@
+         TabDragController::Liveness::kDeleted) {
+       return;
+     }
++    drag_controller_->SetSplitDropModifierDown(split_drop_modifier_down);
+ 
+     UpdateDragEventSourceCrashKey(drag_controller_->event_source());
+ 
+@@ -369,6 +376,9 @@
+     gfx::Point screen_location(event.location());
+     views::View::ConvertPointToScreen(view, &screen_location);
+ 
++    drag_controller_->SetSplitDropModifierDown(
++        TabDragController::IsSplitDropModifierDown(event.flags()));
++
+     // Note: `tab_strip_` can be destroyed during drag, also destroying `this`.
+     const TabDragController::Liveness drag_controller_alive =
+         drag_controller_->Drag(screen_location);
+@@ -410,6 +420,54 @@
+ 
+   TabDragPositioningDelegate* GetPositioningDelegate() override { return this; }
+ 
++  bool ContainsPointInTabStrip(
++      const gfx::Point& point_in_screen) const override {
++    return tab_strip_->GetBoundsInScreen().Contains(point_in_screen);
++  }
++
++  content::WebContents* GetSplitDropTargetContentsAt(
++      const gfx::Point& point_in_screen) const override {
++    if (!ContainsPointInTabStrip(point_in_screen)) {
++      return nullptr;
++    }
++    for (int i = 0; i < GetTabCount(); ++i) {
++      Tab* const tab = tab_strip_->tab_at(i);
++      if (!tab || tab->dragging() || tab->closing() || !tab->IsDrawn()) {
++        continue;
++      }
++      gfx::Rect visible_bounds = tab->GetVisibleBounds();
++      if (visible_bounds.IsEmpty()) {
++        continue;
++      }
++      views::View::ConvertRectToScreen(tab, &visible_bounds);
++      if (visible_bounds.Contains(point_in_screen)) {
++        return GetTabStripModel()->GetWebContentsAt(i);
++      }
++    }
++    return nullptr;
++  }
++
++  void SetSplitDropTargetContents(content::WebContents* contents,
++                                  bool replaces_empty_tab) override {
++    Tab* next_target = nullptr;
++    if (contents) {
++      if (views::View* tab_view = GetTabForContents(contents)) {
++        next_target = views::AsViewClass<Tab>(tab_view);
++      }
++    }
++    Tab* prev_target =
++        views::AsViewClass<Tab>(split_drop_target_view_tracker_.view());
++    if (prev_target && prev_target != next_target) {
++      prev_target->SetSplitDropTargetState(Tab::SplitDropTargetState::kNone);
++    }
++    split_drop_target_view_tracker_.SetView(next_target);
++    if (next_target) {
++      next_target->SetSplitDropTargetState(
++          replaces_empty_tab ? Tab::SplitDropTargetState::kReplaceEmptyTab
++                             : Tab::SplitDropTargetState::kAddToSplit);
++    }
++  }
++
+   views::View* GetTabForContents(content::WebContents* contents) override {
+     const int model_index = GetTabStripModel()->GetIndexOfWebContents(contents);
+     if (model_index == TabStripModel::kNoTab) {
+@@ -721,12 +779,14 @@
+   }
+ 
+   void DraggedTabsDetached() override {
++    ClearSplitDropTargetHighlight();
+     // Let the controller know that the user is not dragging this tabstrip's
+     // tabs anymore.
+     tab_strip_->controller_->OnStoppedDragging();
+   }
+ 
+   void StoppedDragging() override {
++    ClearSplitDropTargetHighlight();
+     // Let the controller know that the user stopped dragging tabs.
+     tab_strip_->controller_->OnStoppedDragging();
+     UpdateDragEventSourceCrashKey({});
+@@ -1152,6 +1212,10 @@
+     return header_width;
+   }
+ 
++  void ClearSplitDropTargetHighlight() {
++    SetSplitDropTargetContents(nullptr, false);
++  }
++
+   const TabStripModel* GetTabStripModel() const {
+     return tab_strip_->GetBrowserWindowInterface()->GetTabStripModel();
+   }
+@@ -1168,6 +1232,8 @@
+   // Only used in tests.
+   base::OnceCallback<void(TabDragController*)> drag_controller_set_callback_;
+ 
++  views::ViewTracker split_drop_target_view_tracker_;
++
+   base::WeakPtrFactory<TabDragContext> weak_factory_{this};
+ };
+ 

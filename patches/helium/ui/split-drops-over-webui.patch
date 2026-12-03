@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/views/frame/multi_contents_view.cc
 +++ b/chrome/browser/ui/views/frame/multi_contents_view.cc
-@@ -1175,6 +1175,11 @@ bool MultiContentsView::IsDragAndDropEnabled() const {
+@@ -1175,6 +1175,11 @@ bool MultiContentsView::IsDragAndDropEna
      return true;
    }
  

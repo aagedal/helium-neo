@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/views/frame/BUILD.gn
 +++ b/chrome/browser/ui/views/frame/BUILD.gn
-@@ -3194,6 +3194,7 @@ source_set("contents_container_view_impl
+@@ -3197,6 +3197,7 @@ source_set("contents_container_view_impl
      "//chrome/browser/ui/read_anything:views",
      "//chrome/browser/ui/views/helium:frame_corner_radius",
      "//chrome/browser/ui/views/indigo",
@@ -171,7 +171,7 @@
        "location_icon_view.cc",
 --- a/chrome/browser/ui/views/location_bar/location_bar_progress_view.cc
 +++ b/chrome/browser/ui/views/location_bar/location_bar_progress_view.cc
-@@ -130,6 +130,23 @@ void LocationBarProgressView::SetLocatio
+@@ -133,6 +133,23 @@ void LocationBarProgressView::SetLocatio
    UpdateVisibility();
  }
  
@@ -195,7 +195,7 @@
  double LocationBarProgressView::GetDisplayedProgress() const {
    return progress_animation_.CurrentValueBetween(progress_start_,
                                                   progress_target_);
-@@ -208,7 +225,7 @@ void LocationBarProgressView::ResetState
+@@ -206,7 +223,7 @@ void LocationBarProgressView::ResetState
  
  void LocationBarProgressView::UpdateVisibility() {
    SetVisible(IsProgressBarEnabled() && has_active_progress_ &&
@@ -204,7 +204,7 @@
  }
  
  bool LocationBarProgressView::IsShownInWindow() const {
-@@ -264,10 +281,27 @@ void LocationBarProgressView::OnPaint(gf
+@@ -278,10 +295,27 @@ void LocationBarProgressView::OnPaint(gf
        SK_ColorWHITE, primary_color, kAppearance.shine_white_mix);
  
    canvas->Save();
@@ -238,7 +238,7 @@
    flags.setAntiAlias(true);
 --- a/chrome/browser/ui/views/location_bar/location_bar_progress_view.h
 +++ b/chrome/browser/ui/views/location_bar/location_bar_progress_view.h
-@@ -5,12 +5,15 @@
+@@ -5,11 +5,14 @@
  #ifndef CHROME_BROWSER_UI_VIEWS_LOCATION_BAR_LOCATION_BAR_PROGRESS_VIEW_H_
  #define CHROME_BROWSER_UI_VIEWS_LOCATION_BAR_LOCATION_BAR_PROGRESS_VIEW_H_
  
@@ -253,7 +253,6 @@
  #include "ui/views/animation/animation_delegate_views.h"
  #include "ui/views/view.h"
  
- class PrefService;
 @@ -29,6 +32,12 @@ class LocationBarProgressView : public v
    void SetWebContents(content::WebContents* contents);
    void SetLocationBarFocused(bool focused);
@@ -267,7 +266,7 @@
   private:
    double GetDisplayedProgress() const;
    void BeginLoading(double progress);
-@@ -64,6 +73,8 @@ class LocationBarProgressView : public v
+@@ -65,6 +74,8 @@ class LocationBarProgressView : public v
    double progress_target_ = 0.0;
    bool has_active_progress_ = false;
    bool location_bar_focused_ = false;

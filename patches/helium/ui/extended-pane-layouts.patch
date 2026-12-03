@@ -11,7 +11,7 @@
        <message name="IDS_HELIUM_EXPAND_FOUR_PANE_SPLIT" desc="Tab context menu action adding new tabs to fill an existing split to four panes.">Expand to Four-Way Split</message>
 --- a/chrome/browser/sessions/session_restore.cc
 +++ b/chrome/browser/sessions/session_restore.cc
-@@ -1093,7 +1093,7 @@ class SessionRestoreImpl : public Browse
+@@ -1138,7 +1138,7 @@ class SessionRestoreImpl : public Browse
  
      for (const auto& [split_id, tabs] : tabs_by_split_id) {
        // Skip incomplete splits and layouts newer than this implementation.
@@ -22,7 +22,7 @@
        std::vector<int> tab_indices;
 --- a/chrome/browser/sessions/session_restore_browsertest.cc
 +++ b/chrome/browser/sessions/session_restore_browsertest.cc
-@@ -1483,6 +1483,52 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreTes
+@@ -1717,6 +1717,52 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreTes
              2u);
  }
  
@@ -75,7 +75,7 @@
  IN_PROC_BROWSER_TEST_F(SessionRestoreTest, CustomSplitPaneSizesRestored) {
    ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GetUrl1()));
    for (int i = 1; i < 4; ++i) {
-@@ -1495,7 +1541,7 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreTes
+@@ -1729,7 +1775,7 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreTes
    split_tabs::SplitTabVisualData expected(
        split_tabs::SplitTabLayout::kStacked, 0.6);
    expected.set_arrangement(split_tabs::SplitTabArrangement::kLeadingSingle);
@@ -119,7 +119,7 @@
      }
 --- a/chrome/browser/ui/tabs/tab_menu_model.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model.cc
-@@ -116,6 +116,10 @@ constexpr PaneLayoutOption kPaneLayouts[
+@@ -117,6 +117,10 @@ constexpr PaneLayoutOption kPaneLayouts[
       split_tabs::SplitTabArrangement::kLeadingSingle, IDS_HELIUM_LAYOUT_TOP_THREE},
      {4, split_tabs::SplitTabLayout::kStacked,
       split_tabs::SplitTabArrangement::kTrailingSingle, IDS_HELIUM_LAYOUT_THREE_TOP},
@@ -130,7 +130,7 @@
  };
  constexpr int kFirstPaneLayoutCommand = 2050;
  
-@@ -125,7 +129,7 @@ class PaneLayoutMenuModel : public ui::S
+@@ -126,7 +130,7 @@ class PaneLayoutMenuModel : public ui::S
    PaneLayoutMenuModel(TabStripModel* model, tabs::TabInterface* tab)
        : ui::SimpleMenuModel(this), model_(model), tab_(tab->GetWeakPtr()) {
      for (size_t i = 0; i < std::size(kPaneLayouts); ++i) {
@@ -139,7 +139,7 @@
          AddSeparator(ui::MenuSeparatorType::NORMAL_SEPARATOR);
        }
        AddCheckItem(kFirstPaneLayoutCommand + i,
-@@ -160,10 +164,8 @@ class PaneLayoutMenuModel : public ui::S
+@@ -161,10 +165,8 @@ class PaneLayoutMenuModel : public ui::S
        return;
      }
      const auto& option = kPaneLayouts[command - kFirstPaneLayoutCommand];
@@ -152,7 +152,7 @@
      split_tabs::SplitTabVisualData visual_data(option.orientation, ratio);
      visual_data.set_arrangement(option.arrangement);
      model_->CreateOrUpdatePaneSplit(model_->GetIndexOfTab(tab_.get()),
-@@ -502,7 +504,7 @@ void TabMenuModel::Build(int index) {
+@@ -503,7 +505,7 @@ void TabMenuModel::Build(int index) {
        }
        const int add_to_split_index = GetItemCount() - 1;
        SetEnabledAt(add_to_split_index,
@@ -163,7 +163,7 @@
                         }));
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
-@@ -2005,7 +2005,7 @@ void TabStripModel::UpdateSplitRatio(spl
+@@ -2052,7 +2052,7 @@ void TabStripModel::UpdateSplitRatio(spl
  
  void TabStripModel::UpdateSplitPaneWeights(
      split_tabs::SplitTabId split_id,
@@ -172,7 +172,7 @@
      bool is_intermediate) {
    ReentrancyCheck reentrancy_check(&reentrancy_guard_);
    auto* split_data = GetSplitData(split_id);
-@@ -2067,7 +2067,7 @@ split_tabs::SplitTabId TabStripModel::Ad
+@@ -2114,7 +2114,7 @@ split_tabs::SplitTabId TabStripModel::Ad
      split_tabs::SplitTabCreatedSource source) {
    ReentrancyCheck reentrancy_check(&reentrancy_guard_);
  
@@ -181,7 +181,7 @@
        << "Invalid index count: " << indices.size();
  
    // If there is only one entry in `indices`, use the active index as the pivot
-@@ -2111,7 +2111,7 @@ void TabStripModel::RestoreSplit(split_t
+@@ -2158,7 +2158,7 @@ void TabStripModel::RestoreSplit(split_t
    ReentrancyCheck reentrancy_check(&reentrancy_guard_);
    CHECK(std::ranges::is_sorted(indices));
    CHECK_GE(indices.size(), 2u);
@@ -190,7 +190,7 @@
  
    // Ideally these are consecutive indices from the restore flow and the pivot
    // index does not matter. However, given there are numerous steps in restore
-@@ -3494,7 +3494,7 @@ void TabStripModel::CreateOrUpdatePaneSp
+@@ -3639,7 +3639,7 @@ void TabStripModel::CreateOrUpdatePaneSp
      int context_index,
      size_t pane_count,
      split_tabs::SplitTabVisualData visual_data) {
@@ -199,7 +199,7 @@
      return;
    }
    tabs::TabInterface* context_tab = GetTabAtIndex(context_index);
-@@ -3550,7 +3550,7 @@ void TabStripModel::ExecuteAddToNewSplit
+@@ -3695,7 +3695,7 @@ void TabStripModel::ExecuteAddToNewSplit
    if (indices.size() >= 3) {
      // Preserve the complete selection. The legacy delegate infers a pair from
      // one inactive tab, so its active-tab removal must only apply to pairs.
@@ -210,7 +210,7 @@
          })) {
 --- a/chrome/browser/ui/tabs/tab_strip_model.h
 +++ b/chrome/browser/ui/tabs/tab_strip_model.h
-@@ -655,7 +655,7 @@ class TabStripModel {
+@@ -662,7 +662,7 @@ class TabStripModel {
                          bool is_intermediate = false);
  
    void UpdateSplitPaneWeights(split_tabs::SplitTabId split_id,
@@ -221,7 +221,7 @@
    // Updates the split tab at index `split_index` with the tab at
 --- a/chrome/browser/ui/tabs/tab_strip_model_unittest.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model_unittest.cc
-@@ -3376,13 +3376,32 @@ TEST_F(TabStripModelTest, AddToNewSplit_
+@@ -3386,13 +3386,32 @@ TEST_F(TabStripModelTest, AddToNewSplit_
    EXPECT_EQ("0 1 2s 3s 4", GetTabStripStateString(tabstrip()));
  }
  

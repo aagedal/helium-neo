@@ -629,7 +629,7 @@
 +}  // namespace helium_spaces
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/helium_spaces_tab_controller.h
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,88 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -638,6 +638,7 @@
 +#define CHROME_BROWSER_UI_TABS_HELIUM_SPACES_TAB_CONTROLLER_H_
 +
 +#include <map>
++#include <optional>
 +#include <string>
 +#include <vector>
 +
@@ -660,6 +661,8 @@
 +class HeliumSpacesTabController {
 + public:
 +  static constexpr char kSpaceIdKey[] = "helium.space_id";
++  static constexpr char kContainerOverrideKey[] = "helium.tab_container_id";
++  static constexpr char kDefaultContainerSentinel[] = "default";
 +
 +  explicit HeliumSpacesTabController(tabs::TabInterface& tab);
 +  HeliumSpacesTabController(const HeliumSpacesTabController&) = delete;
@@ -687,9 +690,17 @@
 +
 +  const std::string& space_id() const { return space_id_; }
 +  bool has_explicit_space_id() const { return has_explicit_space_id_; }
++  const std::optional<std::string>& container_override() const {
++    return container_override_;
++  }
 +
 +  // Updates the tab's space id and persists it to SessionService.
 +  void SetSpaceId(const std::string& space_id);
++  // Overrides this tab's Session Container independently of its Space.
++  // std::nullopt follows the Space; empty string forces the Default session;
++  // a non-empty string selects that Session Container ID.
++  void SetContainerOverride(std::optional<std::string> container_id);
++  void ClearContainerOverride();
 +  void PersistSessionData();
 +
 + private:
@@ -698,6 +709,7 @@
 +  const raw_ref<tabs::TabInterface> tab_;
 +  std::string space_id_;
 +  bool has_explicit_space_id_ = false;
++  std::optional<std::string> container_override_;
 +  std::vector<base::CallbackListSubscription> tab_subscriptions_;
 +  ui::ScopedUnownedUserData<HeliumSpacesTabController>
 +      scoped_unowned_user_data_;
@@ -708,7 +720,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_HELIUM_SPACES_TAB_CONTROLLER_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/helium_spaces_tab_controller.cc
-@@ -0,0 +1,167 @@
+@@ -0,0 +1,225 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -741,6 +753,29 @@
 +  return value ? *value : std::string();
 +}
 +
++std::optional<std::string> DecodeContainerOverride(
++    const std::map<std::string, std::string>& extra_data) {
++  const std::string raw =
++      FindValue(extra_data, HeliumSpacesTabController::kContainerOverrideKey);
++  if (raw.empty()) {
++    return std::nullopt;
++  }
++  if (raw == HeliumSpacesTabController::kDefaultContainerSentinel) {
++    return std::string();
++  }
++  return raw;
++}
++
++std::string EncodeContainerOverride(
++    const std::optional<std::string>& container_override) {
++  if (!container_override.has_value()) {
++    return std::string();
++  }
++  return container_override->empty()
++             ? std::string(HeliumSpacesTabController::kDefaultContainerSentinel)
++             : *container_override;
++}
++
 +// Carries a restored tab's space extra data until its controller is created.
 +class RestoredSpaceState
 +    : public content::WebContentsUserData<RestoredSpaceState> {
@@ -748,15 +783,22 @@
 +  ~RestoredSpaceState() override = default;
 +
 +  const std::string& space_id() const { return space_id_; }
++  const std::optional<std::string>& container_override() const {
++    return container_override_;
++  }
 +
 + private:
 +  friend class content::WebContentsUserData<RestoredSpaceState>;
 +
-+  RestoredSpaceState(content::WebContents* contents, std::string space_id)
++  RestoredSpaceState(content::WebContents* contents,
++                     std::string space_id,
++                     std::optional<std::string> container_override)
 +      : content::WebContentsUserData<RestoredSpaceState>(*contents),
-+        space_id_(std::move(space_id)) {}
++        space_id_(std::move(space_id)),
++        container_override_(std::move(container_override)) {}
 +
 +  const std::string space_id_;
++  const std::optional<std::string> container_override_;
 +
 +  WEB_CONTENTS_USER_DATA_KEY_DECL();
 +};
@@ -776,6 +818,7 @@
 +            RestoredSpaceState::FromWebContents(contents)) {
 +      space_id_ = state->space_id();
 +      has_explicit_space_id_ = !space_id_.empty();
++      container_override_ = state->container_override();
 +      contents->RemoveUserData(RestoredSpaceState::UserDataKey());
 +    }
 +  }
@@ -823,8 +866,11 @@
 +    content::WebContents* contents,
 +    const std::map<std::string, std::string>& extra_data) {
 +  const std::string space_id = FindValue(extra_data, kSpaceIdKey);
-+  if (!space_id.empty()) {
-+    RestoredSpaceState::CreateForWebContents(contents, space_id);
++  const std::optional<std::string> container_override =
++      DecodeContainerOverride(extra_data);
++  if (!space_id.empty() || container_override.has_value()) {
++    RestoredSpaceState::CreateForWebContents(contents, space_id,
++                                             container_override);
 +  }
 +}
 +
@@ -833,10 +879,18 @@
 +HeliumSpacesTabController::GetSessionExtraData(content::WebContents* contents) {
 +  const HeliumSpacesTabController* const controller =
 +      From(tabs::TabInterface::MaybeGetFromContents(contents));
-+  if (!controller || controller->space_id().empty()) {
++  if (!controller) {
 +    return {};
 +  }
-+  return {{kSpaceIdKey, controller->space_id()}};
++  std::map<std::string, std::string> data;
++  if (!controller->space_id().empty()) {
++    data[kSpaceIdKey] = controller->space_id();
++  }
++  if (controller->container_override().has_value()) {
++    data[kContainerOverrideKey] =
++        EncodeContainerOverride(controller->container_override());
++  }
++  return data;
 +}
 +
 +void HeliumSpacesTabController::SetSpaceId(const std::string& space_id) {
@@ -848,8 +902,21 @@
 +  PersistSessionData();
 +}
 +
++void HeliumSpacesTabController::SetContainerOverride(
++    std::optional<std::string> container_id) {
++  if (container_override_ == container_id) {
++    return;
++  }
++  container_override_ = std::move(container_id);
++  PersistSessionData();
++}
++
++void HeliumSpacesTabController::ClearContainerOverride() {
++  SetContainerOverride(std::nullopt);
++}
++
 +void HeliumSpacesTabController::OnDidInsert(tabs::TabInterface* tab) {
-+  if (!space_id_.empty()) {
++  if (!space_id_.empty() || container_override_.has_value()) {
 +    PersistSessionData();
 +  }
 +}
@@ -873,6 +940,9 @@
 +  }
 +
 +  session_service->AddTabExtraData(window_id, tab_id, kSpaceIdKey, space_id_);
++  session_service->AddTabExtraData(
++      window_id, tab_id, kContainerOverrideKey,
++      EncodeContainerOverride(container_override_));
 +}
 +
 +}  // namespace helium_spaces
@@ -980,7 +1050,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_HELIUM_SPACES_SERVICE_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/helium_spaces_service.cc
-@@ -0,0 +1,649 @@
+@@ -0,0 +1,659 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1291,7 +1361,17 @@
 +        std::vector<tabs::TabHandle> handles;
 +        for (int i = 0; i < model->count(); ++i) {
 +          tabs::TabInterface* tab = model->GetTabAtIndex(i);
-+          if (tab &&
++          if (!tab) {
++            continue;
++          }
++          bool had_override = false;
++          if (HeliumSpacesTabController* tab_ctrl =
++                  HeliumSpacesTabController::From(tab);
++              tab_ctrl && tab_ctrl->container_override() == target_id) {
++            tab_ctrl->ClearContainerOverride();
++            had_override = true;
++          }
++          if (had_override ||
 +              GetWebContentsContainerId(tab->GetContents()) == target_id) {
 +            handles.push_back(tab->GetHandle());
 +          }
@@ -1847,7 +1927,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_HELIUM_WINDOW_SPACES_CONTROLLER_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/helium_window_spaces_controller.cc
-@@ -0,0 +1,864 @@
+@@ -0,0 +1,886 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -2103,7 +2183,7 @@
 +
 +  for (tabs::TabHandle handle : handles_to_rebind) {
 +    if (tabs::TabInterface* tab = handle.Get()) {
-+      RebindTabToContainer(browser_, tab, target_container);
++      RebindTabToContainer(browser_, tab, GetTabContainerId(tab));
 +    }
 +  }
 +
@@ -2255,11 +2335,30 @@
 +        const std::string resolved = ResolveInitialSpaceForTab(tab);
 +        const bool changed = (tab_ctrl->space_id() != resolved);
 +        tab_ctrl->SetSpaceId(resolved);
++        // If this tab was opened from a tab with an explicit per-tab container
++        // override and its WebContents inherited that container, preserve the
++        // override on the new tab as well.
++        if (!is_restoring && !tab_ctrl->container_override().has_value()) {
++          const int tab_idx = tab_strip_model->GetIndexOfTab(tab);
++          if (tab_idx != TabStripModel::kNoTab) {
++            if (tabs::TabInterface* opener =
++                    tab_strip_model->GetOpenerOfTabAt(tab_idx)) {
++              if (const HeliumSpacesTabController* opener_ctrl =
++                      HeliumSpacesTabController::From(opener);
++                  opener_ctrl && opener_ctrl->container_override().has_value()) {
++                const std::string opener_container = GetTabContainerId(opener);
++                if (GetWebContentsContainerId(tab->GetContents()) ==
++                    opener_container) {
++                  tab_ctrl->SetContainerOverride(
++                      opener_ctrl->container_override());
++                }
++              }
++            }
++          }
++        }
 +        if (changed) {
 +          if (!tab->GetContents() || !tab->GetContents()->HasOpener()) {
-+            ScheduleRebindTabToContainer(
-+                browser_, tab,
-+                GetSpaceContainerId(browser_->GetProfile(), resolved));
++            ScheduleRebindTabToContainer(browser_, tab, GetTabContainerId(tab));
 +          }
 +          visual_changed = true;
 +        }
@@ -2586,7 +2685,7 @@
 +  }
 +  for (tabs::TabHandle handle : handles) {
 +    if (tabs::TabInterface* tab = handle.Get()) {
-+      RebindTabToContainer(browser_, tab, container_id);
++      RebindTabToContainer(browser_, tab, GetTabContainerId(tab));
 +    }
 +  }
 +  NotifyVisualStateChanged();
@@ -2664,6 +2763,9 @@
 +
 +std::string HeliumWindowSpacesController::ResolveInitialSpaceForTab(
 +    tabs::TabInterface* tab) const {
++  if (updating_space_) {
++    return active_space_id_;
++  }
 +  TabStripModel* const model = browser_->GetTabStripModel();
 +
 +  if (const std::optional<split_tabs::SplitTabId> split_id = tab->GetSplit()) {
@@ -2714,7 +2816,7 @@
 +}  // namespace helium_spaces
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/helium_spaces_util.h
-@@ -0,0 +1,98 @@
+@@ -0,0 +1,106 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -2723,11 +2825,14 @@
 +#define CHROME_BROWSER_UI_TABS_HELIUM_SPACES_UTIL_H_
 +
 +#include <map>
++#include <optional>
 +#include <set>
 +#include <string>
++#include <vector>
 +
 +#include "base/memory/scoped_refptr.h"
 +#include "components/tab_groups/tab_group_id.h"
++#include "components/tabs/public/tab_interface.h"
 +#include "content/public/browser/storage_partition_config.h"
 +
 +class BrowserWindowInterface;
@@ -2779,6 +2884,9 @@
 +void ScheduleRebindTabToContainer(BrowserWindowInterface* browser,
 +                                  tabs::TabInterface* tab,
 +                                  const std::string& container_id);
++void SetTabContainerOverride(BrowserWindowInterface* browser,
++                             tabs::TabInterface* tab,
++                             std::optional<std::string> container_id);
 +
 +bool IsTabVisibleInSpace(const TabStripModel* model,
 +                         const tabs::TabInterface* tab,
@@ -2806,6 +2914,8 @@
 +                                     const std::string& space_id);
 +void PromptToCreateContainerForGlobalPin(BrowserWindowInterface* browser,
 +                                         const std::string& pin_id);
++void PromptToCreateContainerForTabs(BrowserWindowInterface* browser,
++                                    std::vector<tabs::TabHandle> tab_handles);
 +
 +void PromptToDeleteSpace(BrowserWindowInterface* browser,
 +                         const std::string& space_id);
@@ -2815,7 +2925,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_HELIUM_SPACES_UTIL_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/helium_spaces_util.cc
-@@ -0,0 +1,785 @@
+@@ -0,0 +1,871 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -2897,6 +3007,14 @@
 +      builder
 +          .SetTitle(l10n_util::GetStringUTF16(
 +              IDS_HELIUM_CREATE_CONTAINER_DIALOG_TITLE))
++          .AddParagraph(
++              ui::DialogModelLabel(l10n_util::GetStringUTF16(
++                  IDS_HELIUM_CREATE_CONTAINER_DIALOG_DESCRIPTION))
++                  .set_is_secondary())
++          .AddParagraph(
++              ui::DialogModelLabel(l10n_util::GetStringUTF16(
++                  IDS_HELIUM_CREATE_CONTAINER_DIALOG_DOWNSIDES))
++                  .set_is_secondary())
 +          .AddTextfield(
 +              kCreateContainerTextfieldId,
 +              l10n_util::GetStringUTF16(IDS_HELIUM_CREATE_CONTAINER_LABEL),
@@ -3114,6 +3232,19 @@
 +    }
 +    return std::string();
 +  }
++  if (const HeliumSpacesTabController* controller =
++          HeliumSpacesTabController::From(tab)) {
++    if (const std::optional<std::string>& override_id =
++            controller->container_override();
++        override_id.has_value()) {
++      if (override_id->empty()) {
++        return std::string();
++      }
++      if (service->FindContainer(*override_id)) {
++        return *override_id;
++      }
++    }
++  }
 +  return GetSpaceContainerId(profile, GetTabSpaceId(tab));
 +}
 +
@@ -3135,6 +3266,17 @@
 +    return (!explicit_cid->empty() && service->FindContainer(*explicit_cid))
 +               ? *explicit_cid
 +               : std::string();
++  }
++
++  if (const std::string* tab_override = base::FindOrNull(
++          extra_data, HeliumSpacesTabController::kContainerOverrideKey);
++      tab_override && !tab_override->empty()) {
++    if (*tab_override == HeliumSpacesTabController::kDefaultContainerSentinel) {
++      return std::string();
++    }
++    if (service->FindContainer(*tab_override)) {
++      return *tab_override;
++    }
 +  }
 +
 +  if (const std::string* pin_id =
@@ -3302,6 +3444,29 @@
 +      FROM_HERE,
 +      base::BindOnce(&AttemptScheduledContainerRebind, browser->GetWeakPtr(),
 +                     tab->GetHandle()));
++}
++
++void SetTabContainerOverride(BrowserWindowInterface* browser,
++                             tabs::TabInterface* tab,
++                             std::optional<std::string> container_id) {
++  if (!browser || !tab) {
++    return;
++  }
++  if (container_id.has_value() && !container_id->empty()) {
++    const HeliumSpacesService* const service =
++        HeliumSpacesServiceFactory::GetForProfile(browser->GetProfile());
++    if (!service || !service->FindContainer(*container_id)) {
++      container_id.reset();
++    }
++  }
++  if (HeliumSpacesTabController* tab_ctrl =
++          HeliumSpacesTabController::From(tab)) {
++    tab_ctrl->SetContainerOverride(std::move(container_id));
++  }
++  RebindTabToContainer(browser, tab, GetTabContainerId(tab));
++  if (auto* win_ctrl = HeliumWindowSpacesController::From(browser)) {
++    win_ctrl->NotifyVisualStateChanged();
++  }
 +}
 +
 +bool IsTabVisibleInSpace(const TabStripModel* model,
@@ -3517,6 +3682,37 @@
 +          browser->GetWeakPtr(), pin_id));
 +}
 +
++void PromptToCreateContainerForTabs(BrowserWindowInterface* browser,
++                                    std::vector<tabs::TabHandle> tab_handles) {
++  if (!browser || tab_handles.empty()) {
++    return;
++  }
++  HeliumSpacesService* const service =
++      HeliumSpacesServiceFactory::GetForProfile(browser->GetProfile());
++  if (!service) {
++    return;
++  }
++  const std::u16string suggested = l10n_util::GetStringFUTF16(
++      IDS_HELIUM_NEW_CONTAINER_DEFAULT_NAME,
++      base::NumberToString16(service->containers().size() + 1));
++  ShowCreateContainerDialog(
++      browser, suggested,
++      base::BindOnce(
++          [](base::WeakPtr<BrowserWindowInterface> weak_browser,
++             std::vector<tabs::TabHandle> handles,
++             const std::string& container_id) {
++            if (!weak_browser || weak_browser->IsDeleteScheduled()) {
++              return;
++            }
++            for (tabs::TabHandle handle : handles) {
++              if (tabs::TabInterface* tab = handle.Get()) {
++                SetTabContainerOverride(weak_browser.get(), tab, container_id);
++              }
++            }
++          },
++          browser->GetWeakPtr(), std::move(tab_handles)));
++}
++
 +void PromptToDeleteSpace(BrowserWindowInterface* browser,
 +                         const std::string& space_id) {
 +  if (!browser) {
@@ -3603,7 +3799,7 @@
 +}  // namespace helium_spaces
 --- a/chrome/common/pref_names.h
 +++ b/chrome/common/pref_names.h
-@@ -997,6 +997,18 @@
+@@ -997,6 +997,18 @@ inline constexpr char kPinnedTabs[] = "p
  // hibernated instead of closed. When false, each window has its own.
  inline constexpr char kHeliumPersistentPins[] =
      "helium.browser.persistent_pins";
@@ -3624,7 +3820,7 @@
  // Preference to disable 3D APIs (WebGL).
 --- a/chrome/browser/ui/browser_ui_prefs.cc
 +++ b/chrome/browser/ui/browser_ui_prefs.cc
-@@ -143,6 +143,12 @@
+@@ -143,6 +143,12 @@ void RegisterBrowserUserPrefs(user_prefs
  
    registry->RegisterBooleanPref(prefs::kShowTabSwitcher, true);
  
@@ -3639,7 +3835,7 @@
    registry->RegisterBooleanPref(prefs::kShowZoomIndicator, true);
 --- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
 +++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
-@@ -330,6 +330,8 @@
+@@ -330,6 +330,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
        settings_api::PrefType::kBoolean;
    (*s_allowlist)[::prefs::kHeliumPersistentPins] =
        settings_api::PrefType::kBoolean;
@@ -3650,7 +3846,7 @@
    (*s_allowlist)[::prefs::kShiftRightClickContextMenu] =
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -333,6 +333,35 @@
+@@ -333,6 +333,38 @@
        <message name="IDS_HELIUM_SAVE_SPLIT_LAYOUT_BUTTON" desc="Button saving a split layout under the entered name.">Save</message>
        <message name="IDS_HELIUM_SPLIT_LAYOUT_DEFAULT_NAME" desc="Suggested name for a saved split layout.">Layout <ph name="NUMBER">$1<ex>2</ex></ph></message>
        <message name="IDS_HELIUM_ADD_TO_CURRENT_SPLIT" desc="Tab context menu action adding this tab as a new pane of the split shown in the window.">Add to Current Split</message>
@@ -3677,8 +3873,11 @@
 +      <message name="IDS_HELIUM_SPACE_CONTAINER_CLEAR_DATA" desc="Menu item clearing cookies and site data for the assigned Session Container.">Clear Session Data</message>
 +      <message name="IDS_HELIUM_SPACE_CONTAINER_DELETE" desc="Menu item deleting the assigned Session Container and clearing its data.">Delete Container</message>
 +      <message name="IDS_HELIUM_CREATE_CONTAINER_DIALOG_TITLE" desc="Title of the dialog creating a new Session Container.">New Session Container</message>
++      <message name="IDS_HELIUM_CREATE_CONTAINER_DIALOG_DESCRIPTION" desc="Explanation of what a Session Container is and why it is useful.">A Session Container isolates cookies, logins, and site storage while keeping your bookmarks, history, and extensions shared. Use it to stay signed into multiple accounts on the same site at once—across Spaces, Global Pins, or individual tabs and split-view panes.</message>
++      <message name="IDS_HELIUM_CREATE_CONTAINER_DIALOG_DOWNSIDES" desc="Potential trade-offs of creating a Session Container.">Trade-offs: you will need to sign in again inside the new container, links opened in a different container will not share login state, and each container keeps its own site cache and storage on disk.</message>
 +      <message name="IDS_HELIUM_CREATE_CONTAINER_LABEL" desc="Label for the Session Container name input field.">Name</message>
 +      <message name="IDS_HELIUM_CREATE_CONTAINER_CONFIRM_BUTTON" desc="Confirm button creating a new Session Container.">Create</message>
++      <message name="IDS_HELIUM_TAB_CONTAINER_FOLLOW_SPACE" desc="Tab context menu item resetting a tab's Session Container override to follow its Space.">Follow Space (<ph name="CONTAINER_NAME">$1<ex>Default</ex></ph>)</message>
 +      <message name="IDS_HELIUM_SPACE_LABEL_ISOLATED" desc="Active Space label suffix when the Space uses a dedicated Session Container with the same name."><ph name="SPACE_NAME">$1<ex>Work</ex></ph> · Isolated</message>
 +      <message name="IDS_HELIUM_SPACE_LABEL_WITH_CONTAINER" desc="Active Space label showing the Space name and its assigned Session Container."><ph name="SPACE_NAME">$1<ex>Work</ex></ph> · <ph name="CONTAINER_NAME">$2<ex>Admin</ex></ph></message>
 +      <message name="IDS_HELIUM_SPACE_TOOLTIP_CONTAINER" desc="Tooltip for a Space switcher button when the Space uses an isolated Session Container."><ph name="SPACE_NAME">$1<ex>Work</ex></ph> · Container: <ph name="CONTAINER_NAME">$2<ex>Admin</ex></ph></message>
@@ -3688,7 +3887,7 @@
        <message name="IDS_HELIUM_MOBILE_PREVIEW_FULL_HEIGHT" desc="Toggle mobile emulation with the full pane height.">Mobile preview (402 wide, full height)</message>
 --- a/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
 +++ b/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
-@@ -275,6 +275,7 @@
+@@ -276,6 +276,7 @@
  #include "chrome/browser/ui/safety_hub/revoked_permissions_service_factory.h"
  #include "chrome/browser/ui/signin/dice_migration_service_factory.h"
  #include "chrome/browser/ui/tabs/archived_tabs_service_factory.h"
@@ -3696,7 +3895,7 @@
  #include "chrome/browser/ui/tabs/pinned_tab_service_factory.h"
  #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model_factory.h"
  #include "chrome/browser/ui/toolbar/toolbar_actions_model_factory.h"
-@@ -1292,6 +1293,7 @@
+@@ -1294,6 +1295,7 @@ void ChromeBrowserMainExtraPartsProfiles
    PersonalContextServiceFactory::GetInstance();
  #if !BUILDFLAG(IS_ANDROID)
    ArchivedTabsServiceFactory::GetInstance();
@@ -3706,7 +3905,7 @@
  #endif
 --- a/chrome/browser/ui/tabs/public/tab_features.h
 +++ b/chrome/browser/ui/tabs/public/tab_features.h
-@@ -132,6 +132,10 @@
+@@ -132,6 +132,10 @@ namespace helium_pins {
  class HeliumPinsTabController;
  }  // namespace helium_pins
  
@@ -3717,7 +3916,7 @@
  namespace blocked_content {
  class PopupBlockerTabHelper;
  class PopupOpenerTabHelper;
-@@ -828,6 +832,9 @@
+@@ -832,6 +836,9 @@ class TabFeatures {
    std::unique_ptr<helium_pins::HeliumPinsTabController>
        helium_pins_tab_controller_;
  
@@ -3729,7 +3928,7 @@
    std::unique_ptr<skills::SkillsUiTabControllerInterface>
 --- a/chrome/browser/ui/tabs/tab_features.cc
 +++ b/chrome/browser/ui/tabs/tab_features.cc
-@@ -166,6 +166,7 @@
+@@ -168,6 +168,7 @@
  #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
  #include "chrome/browser/ui/tabs/back_to_opener/back_to_opener_controller.h"
  #include "chrome/browser/ui/tabs/helium_pins_tab_controller.h"
@@ -3737,7 +3936,7 @@
  #include "chrome/browser/ui/tabs/inactive_window_mouse_event_controller.h"
  #include "chrome/browser/ui/tabs/page_change_monitor.h"
  #include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
-@@ -1036,6 +1037,10 @@
+@@ -1038,6 +1039,10 @@ void TabFeatures::Init(TabInterface& tab
        GetUserDataFactory().CreateInstance<helium_pins::HeliumPinsTabController>(
            tab, tab);
  
@@ -3750,7 +3949,7 @@
      dictation_iph_controller_ =
 --- a/chrome/browser/ui/browser_window/public/create_browser_window.h
 +++ b/chrome/browser/ui/browser_window/public/create_browser_window.h
-@@ -179,6 +179,9 @@
+@@ -179,6 +179,9 @@ struct BrowserWindowCreateParams {
    // focused state.
    std::optional<tab_groups::TabGroupId> focused_tab_group_id;
  
@@ -3762,7 +3961,7 @@
    // `display_id`.
 --- a/chrome/browser/ui/browser_window/internal/create_browser_window_non_android.cc
 +++ b/chrome/browser/ui/browser_window/internal/create_browser_window_non_android.cc
-@@ -43,6 +43,7 @@
+@@ -43,6 +43,7 @@ BrowserWindowCreateParams BrowserWindowC
    clone.vertical_tab_strip_uncollapsed_width =
        vertical_tab_strip_uncollapsed_width;
    clone.focused_tab_group_id = focused_tab_group_id;
@@ -3772,7 +3971,7 @@
  #endif
 --- a/chrome/browser/ui/browser_init_state.h
 +++ b/chrome/browser/ui/browser_init_state.h
-@@ -92,6 +92,10 @@
+@@ -92,6 +92,10 @@ class BrowserInitState {
      return initial_focused_tab_group_id_;
    }
  
@@ -3783,7 +3982,7 @@
    bool omit_from_session_restore() const { return omit_from_session_restore_; }
    bool should_trigger_session_restore() const {
      return should_trigger_session_restore_;
-@@ -126,6 +130,7 @@
+@@ -126,6 +130,7 @@ class BrowserInitState {
    const std::optional<bool> initial_vertical_tab_strip_collapsed_;
    const std::optional<int> initial_vertical_tab_strip_uncollapsed_width_;
    const std::optional<tab_groups::TabGroupId> initial_focused_tab_group_id_;
@@ -3793,7 +3992,7 @@
  };
 --- a/chrome/browser/ui/browser_init_state.cc
 +++ b/chrome/browser/ui/browser_init_state.cc
-@@ -42,6 +42,7 @@
+@@ -42,6 +42,7 @@ BrowserInitState::BrowserInitState(Brows
            browser_window_create_params_.vertical_tab_strip_uncollapsed_width),
        initial_focused_tab_group_id_(
            browser_window_create_params_.focused_tab_group_id),
@@ -3803,7 +4002,7 @@
  BrowserInitState::~BrowserInitState() = default;
 --- a/chrome/browser/ui/browser_window/public/browser_window_features.h
 +++ b/chrome/browser/ui/browser_window/public/browser_window_features.h
-@@ -81,6 +81,10 @@
+@@ -81,6 +81,10 @@ class FindBarController;
  class FindBarOwner;
  class FullscreenControlHost;
  class HeliumLayoutStateController;
@@ -3814,7 +4013,7 @@
  class HistoryClustersSidePanelCoordinator;
  class HistorySidePanelCoordinator;
  class ImmersiveModeController;
-@@ -462,6 +466,8 @@
+@@ -462,6 +466,8 @@ class BrowserWindowFeatures {
    std::unique_ptr<TabGroupFocusIphController> tab_group_focus_iph_controller_;
    std::unique_ptr<VerticalTabIphController> vertical_tab_iph_controller_;
    std::unique_ptr<HeliumLayoutStateController> helium_layout_state_controller_;
@@ -3833,7 +4032,7 @@
  #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
  #include "chrome/browser/ui/lens/lens_overlay_entry_point_controller.h"
  #include "chrome/browser/ui/omnibox/ai_mode_page_action_controller.h"
-@@ -626,6 +627,12 @@
+@@ -626,6 +627,12 @@ void BrowserWindowFeatures::Init(Browser
          GetUserDataFactory().CreateInstance<HeliumLayoutStateController>(
              *browser, browser, profile->GetPrefs());
  
@@ -3848,7 +4047,7 @@
              .CreateInstance<tabs::VerticalTabStripStateControllerImpl>(
 --- a/chrome/browser/ui/browser_tabrestore.h
 +++ b/chrome/browser/ui/browser_tabrestore.h
-@@ -78,7 +78,9 @@
+@@ -78,7 +78,9 @@ content::WebContents* AddDeferredTab(Bro
                                       const GURL& url,
                                       const std::u16string& title,
                                       int tab_index,
@@ -3861,7 +4060,7 @@
  // history restored from the SessionRestore and TabRestoreService systems.
 --- a/chrome/browser/ui/browser_tabrestore.cc
 +++ b/chrome/browser/ui/browser_tabrestore.cc
-@@ -22,6 +22,8 @@
+@@ -23,6 +23,8 @@
  #include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_activation_tracker.h"
  #include "chrome/browser/ui/tab_ui_helper.h"
  #include "chrome/browser/ui/tabs/helium_pins_tab_controller.h"
@@ -3870,45 +4069,48 @@
  #include "chrome/browser/ui/tabs/pane_settings.h"
  #include "chrome/browser/ui/tabs/public/tab_features.h"
  #include "chrome/browser/ui/tabs/tab_enums.h"
-@@ -41,6 +43,7 @@
- #include "content/public/browser/render_widget_host_view.h"
- #include "content/public/browser/restore_type.h"
- #include "content/public/browser/session_storage_namespace_handle.h"
-+#include "content/public/browser/site_instance.h"
- #include "content/public/browser/web_contents.h"
- #include "third_party/blink/public/common/user_agent/user_agent_metadata.h"
- #include "ui/gfx/geometry/size.h"
-@@ -74,10 +77,25 @@
+@@ -77,9 +79,6 @@ std::unique_ptr<WebContents> CreateResto
    // SessionStorageNamespaceHandle objects. Also remove the
    // session_storage_namespace_handle.h include since we only need that to
    // assign into the map.
 -  content::SessionStorageNamespaceHandleMap session_storage_namespace_map =
 -      content::CreateMapWithDefaultSessionStorageNamespace(
 -          browser->GetProfile(), session_storage_namespace);
--  WebContents::CreateParams create_params(browser->GetProfile());
-+  const std::string container_id = helium_spaces::ResolveRestoredContainerId(
-+      browser->GetProfile(), browser, extra_data);
+   WebContents::CreateParams create_params(browser->GetProfile());
+   // Tabs from a container go back into it. WebUI gets its SiteInstance when
+   // it navigates, see https://crrev.com/c/8287626.
+@@ -95,6 +94,30 @@ std::unique_ptr<WebContents> CreateResto
+               *storage_partition_config);
+     }
+   }
 +  content::SessionStorageNamespaceHandleMap session_storage_namespace_map;
-+  scoped_refptr<content::SiteInstance> site_instance;
-+  GURL initial_url;
-+  if (!navigations.empty()) {
-+    const int idx = std::clamp(
-+        selected_navigation, 0, static_cast<int>(navigations.size()) - 1);
-+    initial_url = navigations[idx].virtual_url();
-+  }
-+  if (!container_id.empty() && !initial_url.SchemeIs("chrome-extension")) {
-+    site_instance = helium_spaces::CreateSiteInstanceForContainer(
-+        browser->GetProfile(), initial_url, container_id);
++  if (!create_params.site_instance) {
++    const std::string container_id = helium_spaces::ResolveRestoredContainerId(
++        browser->GetProfile(), browser, extra_data);
++    GURL initial_url;
++    if (!navigations.empty()) {
++      const int idx = std::clamp(
++          selected_navigation, 0, static_cast<int>(navigations.size()) - 1);
++      initial_url = navigations[idx].virtual_url();
++    }
++    if (!container_id.empty() && !initial_url.SchemeIs("chrome-extension")) {
++      create_params.site_instance =
++          helium_spaces::CreateSiteInstanceForContainer(
++              browser->GetProfile(), initial_url, container_id);
++    } else {
++      session_storage_namespace_map =
++          content::CreateMapWithDefaultSessionStorageNamespace(
++              browser->GetProfile(), session_storage_namespace);
++    }
 +  } else {
 +    session_storage_namespace_map =
 +        content::CreateMapWithDefaultSessionStorageNamespace(
 +            browser->GetProfile(), session_storage_namespace);
 +  }
-+  WebContents::CreateParams create_params(browser->GetProfile(), site_instance);
    create_params.initially_hidden = initially_hidden;
    create_params.desired_renderer_state =
        WebContents::CreateParams::kNoRendererProcess;
-@@ -96,6 +114,8 @@
+@@ -113,6 +136,8 @@ std::unique_ptr<WebContents> CreateResto
        web_contents.get(), extra_data);
    helium_pins::HeliumPinsTabController::StashRestoredState(web_contents.get(),
                                                             extra_data);
@@ -3917,7 +4119,7 @@
  
    std::vector<std::unique_ptr<NavigationEntry>> entries =
        ContentSerializedNavigationBuilder::ToNavigationEntries(
-@@ -319,11 +339,22 @@
+@@ -336,11 +361,22 @@ WebContents* AddDeferredTab(BrowserWindo
                              const GURL& url,
                              const std::u16string& title,
                              int tab_index,
@@ -3941,7 +4143,7 @@
    return AddRestoredTab(
        browser, base::span_from_ref(navigation), tab_index,
        /*selected_navigation=*/0, /*extension_app_id=*/std::string(),
-@@ -331,7 +362,7 @@
+@@ -348,7 +384,7 @@ WebContents* AddDeferredTab(BrowserWindo
        /*last_active_time_ticks=*/base::TimeTicks(),
        /*last_active_time=*/base::Time(), /*storage_namespace=*/nullptr,
        /*user_agent_override=*/sessions::SerializedUserAgentOverride(),
@@ -3952,7 +4154,7 @@
  }
 --- a/chrome/browser/ui/navigator/browser_navigator.cc
 +++ b/chrome/browser/ui/navigator/browser_navigator.cc
-@@ -42,6 +42,7 @@
+@@ -43,6 +43,7 @@
  #include "chrome/browser/ui/singleton_tabs.h"
  #include "chrome/browser/ui/status_bubble.h"
  #include "chrome/browser/ui/tabs/features.h"
@@ -3960,11 +4162,21 @@
  #include "chrome/browser/ui/tabs/split_tab_metrics.h"
  #include "chrome/browser/ui/tabs/tab_enums.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
-@@ -646,6 +647,33 @@
+@@ -642,12 +643,40 @@ std::unique_ptr<content::WebContents> Cr
+   // subsequent navigation is cross-process (i.e. cross-SiteInstance), then it
+   // will stay in the same BrowsingInstance (creating frame proxies as needed)
+   // preserving the requested opener relationship along the way.
++  const auto inherited_container_partition =
++      containers::GetStoragePartitionConfigToInherit(params);
+   scoped_refptr<content::SiteInstance> initial_site_instance_for_new_contents =
+       params.opener ? params.opener->GetSiteInstance()
                      : tab_util::GetSiteInstanceForNewTab(
-                           params.browser->GetProfile(), url);
- 
-+  if (!params.opener && params.browser &&
+                           params.browser->GetProfile(), url,
+-                          containers::GetStoragePartitionConfigToInherit(
+-                              params));
++                          inherited_container_partition);
++
++  if (!params.opener && !inherited_container_partition && params.browser &&
 +      !params.browser->GetProfile()->IsOffTheRecord() &&
 +      !url.SchemeIs("chrome-extension")) {
 +    std::optional<std::string> container_id;
@@ -3990,11 +4202,53 @@
 +              params.browser->GetProfile(), url, *container_id);
 +    }
 +  }
-+
+ 
    WebContents::CreateParams create_params(
        params.browser->GetProfile(), initial_site_instance_for_new_contents);
-   create_params.main_frame_name = params.frame_name;
-@@ -1092,6 +1120,32 @@
+@@ -880,6 +909,7 @@ base::WeakPtr<content::NavigationHandle>
+   // target browser. This must happen before GetBrowserAndTabForDisposition()
+   // has a chance to replace |params->browser| with another one, but after the
+   // above check that relies on the original source_contents value.
++  const bool had_explicit_source_contents = params->source_contents != nullptr;
+   if (!params->source_contents && params->browser) {
+     params->source_contents =
+         params->browser->GetTabStripModel()->GetActiveWebContents();
+@@ -1060,8 +1090,14 @@ base::WeakPtr<content::NavigationHandle>
+     if (params->source_contents &&
+         ((params->tabstrip_add_types & AddTabTypes::ADD_INHERIT_OPENER) ||
+          params->user_gesture)) {
+-      tab_to_insert->set_opener(
+-          tabs::TabInterface::MaybeGetFromContents(params->source_contents));
++      if (tabs::TabInterface* source_tab =
++              tabs::TabInterface::MaybeGetFromContents(params->source_contents);
++          source_tab &&
++          (had_explicit_source_contents || params->opener ||
++           helium_spaces::IsTabInActiveSpace(
++               params->browser->GetTabStripModel(), source_tab))) {
++        tab_to_insert->set_opener(source_tab);
++      }
+     }
+   }
+ 
+@@ -1077,8 +1113,15 @@ base::WeakPtr<content::NavigationHandle>
+       if (params->source_contents &&
+           ((params->tabstrip_add_types & AddTabTypes::ADD_INHERIT_OPENER) ||
+            params->user_gesture)) {
+-        tab_to_insert->set_opener(
+-            tabs::TabInterface::MaybeGetFromContents(params->source_contents));
++        if (tabs::TabInterface* source_tab =
++                tabs::TabInterface::MaybeGetFromContents(
++                    params->source_contents);
++            source_tab &&
++            (had_explicit_source_contents || params->opener ||
++             helium_spaces::IsTabInActiveSpace(
++                 params->browser->GetTabStripModel(), source_tab))) {
++          tab_to_insert->set_opener(source_tab);
++        }
+       }
+       contents_to_navigate_or_insert = tab_to_insert->GetContents();
+ 
+@@ -1095,6 +1138,32 @@ base::WeakPtr<content::NavigationHandle>
        // same as the source.
        DCHECK(params->source_contents);
        contents_to_navigate_or_insert = params->source_contents;
@@ -4029,7 +4283,7 @@
      // Try to handle non-navigational URLs that popup dialogs and such, these
 --- a/chrome/browser/ui/navigator/BUILD.gn
 +++ b/chrome/browser/ui/navigator/BUILD.gn
-@@ -96,6 +96,7 @@
+@@ -97,6 +97,7 @@ source_set("impl") {
        "//chrome/browser/ui/browser_ui_controller",
        "//chrome/browser/ui/browser_window",
        "//chrome/browser/ui/location_bar",
@@ -4047,7 +4301,7 @@
  #include "chrome/browser/ui/tabs/pane_settings.h"
  #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
  #include "chrome/browser/ui/tabs/tab_group_model.h"
-@@ -217,6 +218,9 @@
+@@ -217,6 +218,9 @@ std::map<std::string, std::string> Brows
    }
    extra_data.merge(helium_pins::HeliumPinsTabController::GetSessionExtraData(
        tab->GetContents()));
@@ -4068,7 +4322,7 @@
  #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
  #include "chrome/browser/ui/tabs/tab_group_model.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
-@@ -683,6 +685,12 @@
+@@ -683,6 +685,12 @@ void SessionServiceBase::BuildCommandsFo
      }
    }
  
@@ -4081,7 +4335,7 @@
    // Record the association between the sessionStorage namespace and the tab.
    content::SessionStorageNamespaceHandle* session_storage_namespace =
        tab->GetController().GetDefaultSessionStorageNamespace();
-@@ -798,6 +806,16 @@
+@@ -798,6 +806,16 @@ void SessionServiceBase::BuildCommandsFo
              base::NumberToString(controller->GetUncollapsedWidth())));
    }
  
@@ -4108,7 +4362,7 @@
  #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
  #include "chrome/browser/ui/ui_features.h"
  #include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
-@@ -1415,6 +1416,12 @@
+@@ -1415,6 +1416,12 @@ class SessionRestoreImpl : public Browse
        }
      }
  
@@ -4123,7 +4377,7 @@
          CreateBrowserWindow(std::move(params));
 --- a/chrome/browser/ui/tabs/BUILD.gn
 +++ b/chrome/browser/ui/tabs/BUILD.gn
-@@ -526,6 +526,13 @@
+@@ -526,6 +526,13 @@ if (!is_android) {
        "helium_pins_service.h",
        "helium_pins_tab_controller.h",
        "helium_pins_util.h",
@@ -4137,7 +4391,7 @@
        "horizontal_tab_strip_metrics.h",
        "hover_tab_selector.h",
        "new_tab_grouping_user_data.h",
-@@ -607,6 +614,13 @@
+@@ -607,6 +614,13 @@ if (!is_android) {
        "helium_pins_service.cc",
        "helium_pins_tab_controller.cc",
        "helium_pins_util.cc",
@@ -4151,15 +4405,15 @@
        "horizontal_tab_strip_metrics.cc",
        "hover_tab_selector.cc",
        "other_device_tabs_sub_menu_model.cc",
-@@ -648,6 +662,7 @@
-       ":tabs",
-       ":utils",
+@@ -650,6 +664,7 @@ if (!is_android) {
+       "//brave/browser/containers",
+       "//brave/components/containers/core/common",
        "//chrome/app:command_ids",
 +      "//chrome/app:generated_resources",
        "//chrome/app/vector_icons",
        "//chrome/browser:browser_process",
        "//chrome/browser:chained_back_navigation_tracker",
-@@ -752,6 +767,7 @@
+@@ -754,6 +769,7 @@ if (!is_android) {
        "//chrome/browser/ui/commerce",
        "//chrome/browser/ui/context_highlight",
        "//chrome/browser/ui/contextual_search",
@@ -4169,7 +4423,7 @@
        "//chrome/browser/ui/interaction",
 --- a/content/browser/browsing_instance.cc
 +++ b/content/browser/browsing_instance.cc
-@@ -79,7 +79,7 @@
+@@ -79,7 +79,7 @@ scoped_refptr<SiteInstanceImpl> Browsing
    // `instance` is for a guest, we should always set the site to ensure that it
    // carries guest information contained within SiteInfo.
    if (SiteInstanceImpl::ShouldAssignSiteForUrlInfo(url_info) ||

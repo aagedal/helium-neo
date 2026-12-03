@@ -1,0 +1,722 @@
+--- a/components/helium_onboarding/index.html
++++ b/components/helium_onboarding/index.html
+@@ -5,7 +5,7 @@
+     <meta charset="UTF-8" />
+     <link rel="icon" type="image/png" href="/favicon.png" />
+     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+-    <title>Helium Setup</title>
++    <title>Helium Neo Setup</title>
+ </head>
+ 
+ <body>
+--- a/components/helium_onboarding/src/App.svelte
++++ b/components/helium_onboarding/src/App.svelte
+@@ -1,7 +1,6 @@
+ <script lang="ts">
+     import { onMount } from "svelte";
+     import { SvelteSet } from "svelte/reactivity";
+-    import { GradientShimmer } from "@imput/helium-prism";
+     import * as pages from "./pages";
+     import * as Browser from "./lib/browser";
+     import {
+@@ -11,6 +10,7 @@
+         ONBOARDING_INTRO_DELAY_MS,
+     } from "./lib/onboarding-flow";
+ 
++    import NeoBackdrop from "./components/NeoBackdrop.svelte";
+     import PageNavigation from "./components/PageNavigation.svelte";
+ 
+     const OUT_ANIMATION_DURATION = 200;
+@@ -19,7 +19,7 @@
+ 
+     Browser.setup();
+ 
+-    let gradientShimmer = $state<{ emphasize: () => void }>();
++    let backdrop = $state<{ emphasize: () => void }>();
+     let introStarted = $state($hasSeenIntro);
+     const mountedPages = new SvelteSet<Page>([$currentPage]);
+     let previousPage = $currentPage;
+@@ -40,7 +40,7 @@
+         previousPage = page;
+ 
+         if (flow.indexOf(page) > flow.indexOf(leavingPage)) {
+-            gradientShimmer?.emphasize();
++            backdrop?.emphasize();
+         }
+ 
+         window.setTimeout(() => {
+@@ -71,7 +71,7 @@
+ >
+     {#if introStarted}
+         <div class="shimmer-layer" class:dimmed={shimmerDimmed}>
+-            <GradientShimmer bind:this={gradientShimmer} />
++            <NeoBackdrop bind:this={backdrop} dimmed={shimmerDimmed} />
+         </div>
+     {/if}
+ 
+--- a/components/helium_onboarding/src/app.css
++++ b/components/helium_onboarding/src/app.css
+@@ -1,4 +1,29 @@
+ :root {
++    --primary: #1a143a;
++    --secondary: #534b78;
++    --tertiary: #766f9b;
++    --white: #ffffff;
++
++    --helium-blue: #6241f5;
++    --helium-blue-hover: #6e4bff;
++    --helium-blue-press: #5031df;
++
++    --bg-surface: #faf9ff;
++    --bg-gradient-start: #f4f1ff;
++    --bg-gradient-end: #dfd6ff;
++    --intro-gradient-start: #eae4ff;
++    --intro-gradient-end: #f7f5ff;
++
++    --tooltip-bg: #ede9fe;
++    --tooltip-shadow: color-mix(in srgb, #8e7de0 35%, transparent);
++    --helium-elevated: #6241f5;
++
++    --neo-bg-glow: rgba(110, 75, 255, 0.16);
++    --neo-orbit-stroke: #5b3df0;
++    --neo-orbit-gold: #d99316;
++    --neo-spectrum-tray: rgba(26, 20, 58, 0.06);
++    --neo-spectrum-border: rgba(98, 65, 245, 0.14);
++
+     --page-scroll-gradient-mask: linear-gradient(
+         to bottom,
+         rgba(0, 0, 0, 1) 90%,
+@@ -11,6 +36,48 @@
+     --navigation-clearance: 96px;
+ }
+ 
++@media (prefers-color-scheme: dark) {
++    :root {
++        --primary: #f2f0ff;
++        --secondary: #a8a2cc;
++        --tertiary: #7f78a8;
++        --white: #ffffff;
++
++        --helium-blue: #6e4bff;
++        --helium-blue-hover: #7e5eff;
++        --helium-blue-press: #5c3ae8;
++
++        --tooltip-bg: #1f1945;
++        --tooltip-shadow: color-mix(in srgb, #08070f 65%, transparent);
++
++        --bg-surface: #08070f;
++        --bg-gradient-start: #120e29;
++        --bg-gradient-end: #271e57;
++        --intro-gradient-start: #120e29;
++        --intro-gradient-end: #231a4f;
++
++        --helium-elevated: #b9aaff;
++
++        --neo-bg-glow: rgba(110, 75, 255, 0.34);
++        --neo-orbit-stroke: #c4b5ff;
++        --neo-orbit-gold: #ffd978;
++        --neo-spectrum-tray: rgba(8, 7, 15, 0.45);
++        --neo-spectrum-border: rgba(255, 255, 255, 0.08);
++    }
++}
++
++button.primary,
++.button.primary {
++    box-shadow:
++        0 1px 0 rgba(255, 255, 255, 0.22) inset,
++        0 8px 24px -6px rgba(110, 75, 255, 0.52);
++}
++
++button:not(.primary):not(.transparent),
++.button:not(.primary):not(.transparent) {
++    box-shadow: 0 0 0 1px var(--helium-elevated-15) inset;
++}
++
+ body {
+     display: flex;
+     justify-content: center;
+--- a/components/helium_onboarding/src/components/BrowserImportGraphic.svelte
++++ b/components/helium_onboarding/src/components/BrowserImportGraphic.svelte
+@@ -37,7 +37,7 @@
+     <div class="icon-stage">
+         <img
+             class="browser-icon helium-icon"
+-            src={browserIcons.helium}
++            src="/neo-logo.svg"
+             alt=""
+             draggable="false"
+         />
+--- a/components/helium_onboarding/src/components/HeliumPartner.svelte
++++ b/components/helium_onboarding/src/components/HeliumPartner.svelte
+@@ -1,5 +1,6 @@
+ <script lang="ts">
+-    import { HeliumLogo, Tooltip } from "@imput/helium-prism";
++    import { Tooltip } from "@imput/helium-prism";
++    import NeoMark from "./NeoMark.svelte";
+     import { s } from "../lib/strings";
+ </script>
+ 
+@@ -7,7 +8,7 @@
+     <Tooltip>
+         {#snippet anchor()}
+             <div class="helium-partner-badge">
+-                <HeliumLogo height="13px" />
++                <NeoMark height="14px" />
+                 {s.partner.title}
+             </div>
+         {/snippet}
+--- /dev/null
++++ b/components/helium_onboarding/src/components/NeoBackdrop.svelte
+@@ -0,0 +1,336 @@
++<!-- Copyright 2026 The Helium Authors
++You can use, redistribute, and/or modify this source code under
++the terms of the GPL-3.0 license that can be found in the LICENSE file. -->
++<script lang="ts">
++    import { onDestroy } from "svelte";
++
++    let { dimmed = false }: { dimmed?: boolean } = $props();
++    let pulsing = $state(false);
++    let pulseTimer: number | null = null;
++
++    export function emphasize() {
++        pulsing = false;
++        if (pulseTimer !== null) {
++            window.clearTimeout(pulseTimer);
++        }
++        window.requestAnimationFrame(() => {
++            pulsing = true;
++            pulseTimer = window.setTimeout(() => {
++                pulsing = false;
++                pulseTimer = null;
++            }, 950);
++        });
++    }
++
++    onDestroy(() => {
++        if (pulseTimer !== null) {
++            window.clearTimeout(pulseTimer);
++        }
++    });
++</script>
++
++<div class="neo-backdrop" class:dimmed class:pulsing aria-hidden="true">
++    <div class="spectrum-bar"></div>
++    <div class="nebula-violet"></div>
++    <div class="nebula-gold"></div>
++    <div class="orbit-stage">
++        <svg class="orbit-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
++            <defs>
++                <linearGradient id="neo-orbit-ring-primary" x1="15%" y1="80%" x2="85%" y2="20%">
++                    <stop offset="0%" stop-color="var(--neo-orbit-stroke)" stop-opacity="0.06" />
++                    <stop offset="45%" stop-color="var(--neo-orbit-stroke)" stop-opacity="0.24" />
++                    <stop offset="100%" stop-color="var(--neo-orbit-gold)" stop-opacity="0.34" />
++                </linearGradient>
++                <linearGradient id="neo-orbit-ring-outer" x1="0%" y1="100%" x2="100%" y2="0%">
++                    <stop offset="0%" stop-color="var(--neo-orbit-stroke)" stop-opacity="0.04" />
++                    <stop offset="55%" stop-color="var(--neo-orbit-stroke)" stop-opacity="0.14" />
++                    <stop offset="100%" stop-color="var(--neo-orbit-stroke)" stop-opacity="0.04" />
++                </linearGradient>
++                <radialGradient id="neo-electron-gold" cx="50%" cy="50%" r="50%">
++                    <stop offset="0%" stop-color="#FFFDF4" stop-opacity="0.95" />
++                    <stop offset="32%" stop-color="#FFE38A" stop-opacity="0.6" />
++                    <stop offset="100%" stop-color="#FFE38A" stop-opacity="0" />
++                </radialGradient>
++                <radialGradient id="neo-electron-violet" cx="50%" cy="50%" r="50%">
++                    <stop offset="0%" stop-color="#F2EEFF" stop-opacity="0.8" />
++                    <stop offset="35%" stop-color="#8A6BFF" stop-opacity="0.45" />
++                    <stop offset="100%" stop-color="#8A6BFF" stop-opacity="0" />
++                </radialGradient>
++            </defs>
++            <g transform="rotate(-35 720 450)">
++                <ellipse
++                    cx="720"
++                    cy="450"
++                    rx="720"
++                    ry="340"
++                    fill="none"
++                    stroke="url(#neo-orbit-ring-outer)"
++                    stroke-width="1.2"
++                />
++                <ellipse
++                    cx="720"
++                    cy="450"
++                    rx="520"
++                    ry="240"
++                    fill="none"
++                    stroke="url(#neo-orbit-ring-primary)"
++                    stroke-width="1.5"
++                />
++                <circle class="electron-primary" cx="1240" cy="450" r="56" fill="url(#neo-electron-gold)" />
++                <circle cx="1240" cy="450" r="4.5" fill="#FFFDF4" fill-opacity="0.9" />
++                <circle class="electron-secondary" cx="200" cy="450" r="42" fill="url(#neo-electron-violet)" />
++                <circle cx="200" cy="450" r="3.5" fill="#ECE8FF" fill-opacity="0.75" />
++            </g>
++        </svg>
++    </div>
++    <div class="spectrum-ticks">
++        <span style="left: 12%; background: #7A3CFF; opacity: 0.55;"></span>
++        <span style="left: 26%; background: #3D5BFF; opacity: 0.75;"></span>
++        <span style="left: 33%; background: #1E9BFF; opacity: 0.55;"></span>
++        <span style="left: 38.5%; background: #00D2D6; opacity: 0.6;"></span>
++        <span style="left: 41.5%; background: #22E07A; opacity: 0.75;"></span>
++        <span class="dominant" style="left: 61%; background: #FFD23F; opacity: 0.95;"></span>
++        <span style="left: 80%; background: #FF3B30; opacity: 0.78;"></span>
++        <span style="left: 89%; background: #C2122A; opacity: 0.55;"></span>
++    </div>
++</div>
++
++<style>
++    .neo-backdrop {
++        position: fixed;
++        inset: 0;
++        z-index: 0;
++        overflow: hidden;
++        pointer-events: none;
++        background:
++            radial-gradient(
++                ellipse 80% 65% at 50% 42%,
++                var(--neo-bg-glow) 0%,
++                transparent 70%
++            ),
++            linear-gradient(
++                158deg,
++                var(--bg-gradient-end) 0%,
++                var(--bg-gradient-start) 52%,
++                var(--bg-surface) 100%
++            );
++        transition: opacity 0.8s ease;
++    }
++
++    .spectrum-bar {
++        position: absolute;
++        top: 0;
++        left: 0;
++        right: 0;
++        height: 2px;
++        opacity: 0.85;
++        background: linear-gradient(
++            90deg,
++            transparent 0%,
++            rgba(122, 60, 255, 0.75) 14%,
++            rgba(61, 91, 255, 0.85) 28%,
++            rgba(0, 210, 214, 0.75) 40%,
++            rgba(34, 224, 122, 0.8) 46%,
++            rgba(255, 210, 63, 0.95) 62%,
++            rgba(255, 59, 48, 0.82) 81%,
++            rgba(194, 18, 42, 0.65) 90%,
++            transparent 100%
++        );
++        transition: opacity 0.8s ease;
++    }
++
++    .spectrum-bar::after {
++        content: "";
++        position: absolute;
++        inset: 0;
++        height: 24px;
++        background: inherit;
++        filter: blur(18px);
++        opacity: 0.45;
++    }
++
++    .nebula-violet,
++    .nebula-gold {
++        position: absolute;
++        border-radius: 50%;
++        pointer-events: none;
++        transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.9s ease;
++        will-change: transform, opacity;
++    }
++
++    .nebula-violet {
++        width: min(82vw, 980px);
++        height: min(82vw, 980px);
++        top: 50%;
++        left: 50%;
++        transform: translate(-50%, -54%);
++        background: radial-gradient(
++            circle,
++            rgba(110, 75, 255, 0.34) 0%,
++            rgba(86, 56, 214, 0.14) 42%,
++            transparent 72%
++        );
++        animation: neo-drift-violet 18s ease-in-out infinite alternate;
++    }
++
++    .nebula-gold {
++        width: min(56vw, 620px);
++        height: min(56vw, 620px);
++        top: 22%;
++        right: 12%;
++        background: radial-gradient(
++            circle,
++            rgba(255, 217, 120, 0.14) 0%,
++            rgba(242, 168, 29, 0.05) 46%,
++            transparent 72%
++        );
++        animation: neo-drift-gold 22s ease-in-out infinite alternate;
++    }
++
++    .orbit-stage {
++        position: absolute;
++        inset: 0;
++        opacity: 0.82;
++        transition: opacity 0.85s ease, transform 0.95s cubic-bezier(0.22, 1, 0.36, 1);
++    }
++
++    .orbit-svg {
++        width: 100%;
++        height: 100%;
++        display: block;
++    }
++
++    .electron-primary {
++        animation: neo-pulse 6s ease-in-out infinite;
++    }
++
++    .electron-secondary {
++        animation: neo-pulse 7.5s ease-in-out 1.4s infinite;
++    }
++
++    .spectrum-ticks {
++        position: absolute;
++        bottom: 24px;
++        left: 50%;
++        transform: translateX(-50%);
++        width: min(260px, 56vw);
++        height: 12px;
++        border-radius: 999px;
++        background: var(--neo-spectrum-tray);
++        border: 1px solid var(--neo-spectrum-border);
++        opacity: 0.72;
++        transition: opacity 0.8s ease, transform 0.8s ease;
++    }
++
++    .spectrum-ticks span {
++        position: absolute;
++        top: 2px;
++        bottom: 2px;
++        width: 2px;
++        border-radius: 999px;
++    }
++
++    .spectrum-ticks span.dominant {
++        width: 3px;
++        box-shadow: 0 0 8px rgba(255, 210, 63, 0.7);
++    }
++
++    .neo-backdrop.pulsing .nebula-violet {
++        opacity: 1;
++        transform: translate(-50%, -54%) scale(1.07);
++    }
++
++    .neo-backdrop.pulsing .orbit-stage {
++        transform: scale(1.02);
++    }
++
++    .neo-backdrop.dimmed .nebula-violet {
++        opacity: 0.42;
++    }
++
++    .neo-backdrop.dimmed .nebula-gold {
++        opacity: 0.25;
++    }
++
++    .neo-backdrop.dimmed .orbit-stage {
++        opacity: 0.28;
++    }
++
++    .neo-backdrop.dimmed .spectrum-ticks {
++        opacity: 0;
++        transform: translate(-50%, 8px);
++    }
++
++    .neo-backdrop.dimmed .spectrum-bar {
++        opacity: 0.5;
++    }
++
++    @keyframes neo-drift-violet {
++        from {
++            transform: translate(-52%, -55%) scale(0.98);
++        }
++        to {
++            transform: translate(-48%, -51%) scale(1.05);
++        }
++    }
++
++    @keyframes neo-drift-gold {
++        from {
++            transform: translate(0, 0) scale(0.95);
++        }
++        to {
++            transform: translate(-28px, 18px) scale(1.08);
++        }
++    }
++
++    @keyframes neo-pulse {
++        0%, 100% {
++            opacity: 0.72;
++        }
++        50% {
++            opacity: 1;
++        }
++    }
++
++    @media (prefers-color-scheme: light) {
++        .nebula-violet {
++            background: radial-gradient(
++                circle,
++                rgba(110, 75, 255, 0.17) 0%,
++                rgba(122, 60, 255, 0.07) 44%,
++                transparent 72%
++            );
++        }
++
++        .nebula-gold {
++            background: radial-gradient(
++                circle,
++                rgba(242, 168, 29, 0.14) 0%,
++                rgba(255, 210, 63, 0.05) 48%,
++                transparent 72%
++            );
++        }
++
++        .orbit-stage {
++            opacity: 0.65;
++        }
++
++        .spectrum-bar {
++            opacity: 0.78;
++        }
++    }
++
++    @media (prefers-reduced-motion: reduce) {
++        .nebula-violet,
++        .nebula-gold,
++        .electron-primary,
++        .electron-secondary {
++            animation: none;
++        }
++
++        .neo-backdrop.pulsing .nebula-violet,
++        .neo-backdrop.pulsing .orbit-stage {
++            transform: none;
++        }
++    }
++</style>
+--- /dev/null
++++ b/components/helium_onboarding/src/components/NeoLogo.svelte
+@@ -0,0 +1,78 @@
++<!-- Copyright 2026 The Helium Authors
++You can use, redistribute, and/or modify this source code under
++the terms of the GPL-3.0 license that can be found in the LICENSE file. -->
++<script lang="ts">
++    import type { ClassValue } from "svelte/elements";
++
++    type Props = {
++        height?: string;
++        glow?: boolean;
++        class?: ClassValue;
++    };
++
++    let {
++        height = "48px",
++        glow = false,
++        class: className,
++    }: Props = $props();
++</script>
++
++<span
++    class={["neo-logo", { glow }, className]}
++    style:height
++    style:width={height}
++    aria-hidden="true"
++>
++    <img src="/neo-logo.svg" alt="" draggable="false" />
++</span>
++
++<style>
++    .neo-logo {
++        position: relative;
++        display: inline-flex;
++        align-items: center;
++        justify-content: center;
++        flex: 0 0 auto;
++    }
++
++    .neo-logo.glow::before {
++        content: "";
++        position: absolute;
++        inset: -35%;
++        border-radius: 50%;
++        background: radial-gradient(
++            circle,
++            rgba(110, 75, 255, 0.42) 0%,
++            rgba(255, 217, 120, 0.16) 42%,
++            transparent 72%
++        );
++        filter: blur(16px);
++        pointer-events: none;
++        z-index: 0;
++    }
++
++    .neo-logo img {
++        position: relative;
++        z-index: 1;
++        display: block;
++        width: 100%;
++        height: 100%;
++        object-fit: contain;
++        filter: drop-shadow(0 8px 22px rgba(10, 8, 28, 0.35));
++    }
++
++    @media (prefers-color-scheme: light) {
++        .neo-logo.glow::before {
++            background: radial-gradient(
++                circle,
++                rgba(110, 75, 255, 0.24) 0%,
++                rgba(255, 210, 63, 0.14) 44%,
++                transparent 72%
++            );
++        }
++
++        .neo-logo img {
++            filter: drop-shadow(0 6px 16px rgba(42, 35, 87, 0.22));
++        }
++    }
++</style>
+--- /dev/null
++++ b/components/helium_onboarding/src/components/NeoMark.svelte
+@@ -0,0 +1,55 @@
++<!-- Copyright 2026 The Helium Authors
++You can use, redistribute, and/or modify this source code under
++the terms of the GPL-3.0 license that can be found in the LICENSE file. -->
++<script lang="ts">
++    import type { ClassValue } from "svelte/elements";
++
++    type Props = {
++        height?: string;
++        class?: ClassValue;
++    };
++
++    let {
++        height = "14px",
++        class: className,
++    }: Props = $props();
++</script>
++
++<span
++    class={["neo-mark", className]}
++    style:height
++    style:width={height}
++    aria-hidden="true"
++>
++    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
++        <ellipse
++            cx="12"
++            cy="12"
++            rx="9.2"
++            ry="5.1"
++            transform="rotate(-35 12 12)"
++            stroke="currentColor"
++            stroke-width="1.8"
++            stroke-opacity="0.85"
++        />
++        <circle cx="12" cy="12" r="2.7" fill="currentColor" />
++        <circle cx="19.5" cy="6.8" r="1.85" fill="currentColor" />
++        <circle cx="4.5" cy="17.2" r="1.45" fill="currentColor" fill-opacity="0.85" />
++    </svg>
++</span>
++
++<style>
++    .neo-mark {
++        display: inline-flex;
++        align-items: center;
++        justify-content: center;
++        color: currentColor;
++        flex: 0 0 auto;
++    }
++
++    .neo-mark svg {
++        display: block;
++        width: 100%;
++        height: 100%;
++    }
++</style>
+--- a/components/helium_onboarding/src/pages/Finish.svelte
++++ b/components/helium_onboarding/src/pages/Finish.svelte
+@@ -1,10 +1,10 @@
+ <script lang="ts">
+     import {
+         Button,
+-        HeliumLogo,
+         IconArrowLeft,
+         IconCheck,
+     } from "@imput/helium-prism";
++    import NeoLogo from "../components/NeoLogo.svelte";
+     import { s } from "../lib/strings";
+     import { setPref, openNewTab } from "../lib/browser";
+     import { currentPage, previousPage } from "../lib/onboarding-flow";
+@@ -26,7 +26,7 @@
+         <div id="finish-top">
+             <div id="finish-logo-text">
+                 <div id="finish-logo">
+-                    <HeliumLogo height="64px" />
++                    <NeoLogo height="74px" glow />
+                 </div>
+                 <div id="finish-text">
+                     <h1>{s.finish.title}</h1>
+--- a/components/helium_onboarding/src/pages/HeliumServices.svelte
++++ b/components/helium_onboarding/src/pages/HeliumServices.svelte
+@@ -1,5 +1,6 @@
+ <script lang="ts">
+-    import { CardLink, HeliumLogo } from "@imput/helium-prism";
++    import { CardLink } from "@imput/helium-prism";
++    import NeoLogo from "../components/NeoLogo.svelte";
+     import { s } from "../lib/strings";
+     import { platform } from "../lib/platform";
+     import { currentPage } from "../lib/onboarding-flow";
+@@ -53,8 +54,8 @@
+         <PageHeader
+             title={s.services.title}
+             subtitle={s.services.subtitle}
+-            Icon={HeliumLogo}
+-            iconHeight="32px"
++            Icon={NeoLogo}
++            iconHeight="34px"
+         />
+         <div class="page-content">
+             <PreferenceToggle
+--- a/components/helium_onboarding/src/pages/Welcome.svelte
++++ b/components/helium_onboarding/src/pages/Welcome.svelte
+@@ -2,11 +2,11 @@
+     import { flushSync, onMount } from "svelte";
+     import {
+         Button,
+-        HeliumLogo,
+         IconArrowRight,
+         IconCheck,
+         Link,
+     } from "@imput/helium-prism";
++    import NeoLogo from "../components/NeoLogo.svelte";
+     import { s } from "../lib/strings";
+     import { parseLocalizedString } from "../lib/i18n";
+     import { setPref, acceptLatestSchema, openNewTab } from "../lib/browser";
+@@ -70,7 +70,7 @@
+ 
+ {#if introLogoVisible}
+     <div id="welcome-logo-intro">
+-        <HeliumLogo height="84px" />
++        <NeoLogo height="92px" glow />
+     </div>
+ {/if}
+ 
+@@ -85,7 +85,7 @@
+         <div id="welcome-top">
+             <div id="welcome-logo-text">
+                 <div id="welcome-logo" class:visible={finalLogoVisible}>
+-                    <HeliumLogo height="48px" />
++                    <NeoLogo height="58px" glow />
+                 </div>
+                 <div id="welcome-text">
+                     <h1>
