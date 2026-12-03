@@ -19,6 +19,7 @@ def apply_macos_identity(tree, dry_run=False):
             'PRODUCT_INSTALLER_SHORTNAME=Helium Installer\n': (
                 'PRODUCT_INSTALLER_SHORTNAME=Helium Neo Installer\n'),
             'MAC_BUNDLE_ID=net.imput.helium\n': 'MAC_BUNDLE_ID=no.aagedal.helium-neo\n',
+            'MAC_TEAM_ID=S4Q33XPHB4\n': 'MAC_TEAM_ID=3R5QGG9DW6\n',
         },
         'chrome/common/chrome_paths_mac.mm': {
             'product_dir_name = "net.imput.helium";': 'product_dir_name = "no.aagedal.helium-neo";',

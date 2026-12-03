@@ -192,7 +192,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_ARCHIVED_TABS_SERVICE_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/archived_tabs_service.cc
-@@ -0,0 +1,769 @@
+@@ -0,0 +1,770 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -230,6 +230,7 @@
 +#include "components/tabs/public/tab_alert.h"
 +#include "components/tabs/public/tab_interface.h"
 +#include "content/public/browser/devtools_agent_host.h"
++#include "content/public/browser/navigation_controller.h"
 +#include "content/public/browser/web_contents.h"
 +#include "content/public/common/url_constants.h"
 +#include "ui/base/base_window.h"

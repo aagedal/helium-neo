@@ -19,7 +19,7 @@
 +MAC_BUNDLE_ID=no.aagedal.helium-neo
  MAC_CREATOR_CODE=Cr24
 -MAC_TEAM_ID=
-+MAC_TEAM_ID=S4Q33XPHB4
++MAC_TEAM_ID=3R5QGG9DW6
 --- a/chrome/app/chrome_crash_reporter_client.cc
 +++ b/chrome/app/chrome_crash_reporter_client.cc
 @@ -135,31 +135,7 @@ bool ChromeCrashReporterClient::GetCrash
