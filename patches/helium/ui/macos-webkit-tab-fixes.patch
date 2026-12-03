@@ -1,11 +1,11 @@
 --- a/chrome/browser/helium_webkit_streaming_mac.mm
 +++ b/chrome/browser/helium_webkit_streaming_mac.mm
-@@ -12,6 +12,8 @@
+@@ -12,7 +12,8 @@
  #include <optional>
  #include <string>
  #include <string_view>
 +#include <utility>
-+#include <vector>
+ #include <vector>
  
  #include "base/command_line.h"
  #include "base/containers/span.h"
@@ -17,11 +17,10 @@
  #include "content/public/browser/navigation_handle.h"
  #include "content/public/browser/navigation_throttle.h"
  #include "content/public/browser/navigation_throttle_registry.h"
-@@ -44,9 +47,13 @@
+@@ -44,9 +47,12 @@
  #include "content/public/browser/web_contents_delegate.h"
  #include "content/public/browser/web_contents_observer.h"
  #include "content/public/common/referrer.h"
-+#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
  #include "net/http/http_request_headers.h"
 +#include "third_party/skia/include/core/SkBitmap.h"
  #include "ui/base/page_transition_types.h"
@@ -31,19 +30,25 @@
  #include "url/gurl.h"
  
  namespace {
-@@ -61,19 +68,58 @@ bool IsWebKitPageURL(const GURL& url) {
+@@ -61,19 +68,88 @@ bool IsWebKitPageURL(const GURL& url) {
           !url.has_username() && !url.has_password();
  }
  
 -// DomainIs checks a hostname boundary, including service subdomains but not
 -// lookalikes such as hbomax.com.example.org. Only automatic routing needs a list.
-+// The first label of the site's registrable domain, e.g. "viaplay" for
-+// www.viaplay.no, for services that use a domain per country.
-+std::string SiteLabel(const GURL& url) {
-+  const std::string site =
-+      net::registry_controlled_domains::GetDomainAndRegistry(
-+          url, net::registry_controlled_domains::EXCLUDE_PRIVATE_REGISTRIES);
-+  return site.substr(0, site.find('.'));
++bool IsAmazonDomain(const GURL& url) {
++  static constexpr const char* kAmazonDomains[] = {
++      "amazon.com",    "amazon.co.uk",  "amazon.de",    "amazon.fr",
++      "amazon.it",     "amazon.es",     "amazon.nl",    "amazon.se",
++      "amazon.pl",     "amazon.com.be", "amazon.ca",    "amazon.co.jp",
++      "amazon.com.au", "amazon.in",     "amazon.com.br","amazon.com.mx",
++      "amazon.sg",     "amazon.ae",     "amazon.sa",    "amazon.com.tr",
++      "amazon.eg",     "amazon.ie",     "amazon.co.za"};
++  for (const char* domain : kAmazonDomains) {
++    if (url.DomainIs(domain))
++      return true;
++  }
++  return false;
 +}
 +
 +// Prime Video on Amazon's own sites, e.g. amazon.de/gp/video or
@@ -65,7 +70,8 @@
 +// boundary, including service subdomains but not lookalikes such as
 +// hbomax.com.example.org.
  const char* StreamingService(const GURL& url) {
-   if (!IsWebKitPageURL(url) || !url.SchemeIs("https"))
+-  if (!IsWebKitPageURL(url) || !url.SchemeIs("https"))
++  if (!IsWebKitPageURL(url) || !url.SchemeIs("https") || url.has_port())
      return nullptr;
 -  if (url.DomainIs("netflix.com"))
 -    return "netflix";
@@ -76,26 +82,50 @@
 -  if (url.DomainIs("disneyplus.com"))
 -    return "disneyplus";
 +  static constexpr std::pair<const char*, const char*> kDomains[] = {
-+      {"netflix.com", "netflix"},         {"play.tv2.no", "tv2"},
-+      {"hbomax.com", "hbomax"},           {"max.com", "hbomax"},
-+      {"disneyplus.com", "disneyplus"},   {"primevideo.com", "primevideo"},
-+      {"tv.apple.com", "appletv"},        {"skyshowtime.com", "skyshowtime"},
-+      {"tv.nrk.no", "nrktv"},             {"hulu.com", "hulu"},
-+      {"paramountplus.com", "paramountplus"}, {"peacocktv.com", "peacock"},
++      {"netflix.com", "netflix"},
++      {"play.tv2.no", "tv2"},
++      {"hbomax.com", "hbomax"},
++      {"max.com", "hbomax"},
++      {"disneyplus.com", "disneyplus"},
++      {"primevideo.com", "primevideo"},
++      {"tv.apple.com", "appletv"},
++      {"viaplay.no", "viaplay"},
++      {"viaplay.se", "viaplay"},
++      {"viaplay.dk", "viaplay"},
++      {"viaplay.fi", "viaplay"},
++      {"viaplay.is", "viaplay"},
++      {"viaplay.nl", "viaplay"},
++      {"viaplay.pl", "viaplay"},
++      {"viaplay.com", "viaplay"},
++      {"skyshowtime.com", "skyshowtime"},
++      {"discoveryplus.com", "discoveryplus"},
++      {"discoveryplus.no", "discoveryplus"},
++      {"discoveryplus.se", "discoveryplus"},
++      {"discoveryplus.dk", "discoveryplus"},
++      {"discoveryplus.fi", "discoveryplus"},
++      {"discoveryplus.co.uk", "discoveryplus"},
++      {"discoveryplus.de", "discoveryplus"},
++      {"discoveryplus.it", "discoveryplus"},
++      {"discoveryplus.nl", "discoveryplus"},
++      {"discoveryplus.es", "discoveryplus"},
++      {"discoveryplus.in", "discoveryplus"},
++      {"discoveryplus.ca", "discoveryplus"},
++      {"teliaplay.se", "teliaplay"},
++      {"teliaplay.no", "teliaplay"},
++      {"teliaplay.fi", "teliaplay"},
++      {"teliaplay.lt", "teliaplay"},
++      {"teliaplay.ee", "teliaplay"},
++      {"teliaplay.lv", "teliaplay"},
++      {"tv.nrk.no", "nrktv"},
++      {"hulu.com", "hulu"},
++      {"paramountplus.com", "paramountplus"},
++      {"peacocktv.com", "peacock"},
 +      {"spotify.com", "spotify"}};
 +  for (const auto& [domain, service] : kDomains) {
 +    if (url.DomainIs(domain))
 +      return service;
 +  }
-+  // Services with a domain per country.
-+  const std::string label = SiteLabel(url);
-+  if (label == "viaplay")
-+    return "viaplay";
-+  if (label == "discoveryplus")
-+    return "discoveryplus";
-+  if (label == "teliaplay")
-+    return "teliaplay";
-+  if (label == "amazon" && IsAmazonVideoPath(url))
++  if (IsAmazonDomain(url) && IsAmazonVideoPath(url))
 +    return "primevideo";
    return nullptr;
  }
@@ -135,11 +165,11 @@
      return true;
 -  return IsWebKitPageURL(url) && url.SchemeIs("https") &&
 -         url.DomainIs("tv2.no");
-+  if (!IsWebKitPageURL(url) || !url.SchemeIs("https"))
++  if (!IsWebKitPageURL(url) || !url.SchemeIs("https") || url.has_port())
 +    return false;
 +  // TV 2 accounts, Amazon sign-in for Prime Video, and Apple ID for Apple TV+.
 +  return url.DomainIs("tv2.no") ||
-+         (SiteLabel(url) == "amazon" && url.path().starts_with("/ap/")) ||
++         (IsAmazonDomain(url) && url.path().starts_with("/ap/")) ||
 +         url.DomainIs("idmsa.apple.com") || url.DomainIs("appleid.apple.com");
  }
  
@@ -153,15 +183,33 @@
  - (void)setActivateCallback:(base::RepeatingClosure)callback;
  @end
  
-@@ -271,6 +345,8 @@ void WithStoreIdentifier(const base::Fil
+@@ -271,17 +345,26 @@ void WithStoreIdentifier(const base::Fil
    if (hidden == self.hidden)
      return;
    [super setHidden:hidden];
-+  if (self.keepsPlayingWhenHidden)
++  if (hidden && self.keepsPlayingWhenHidden)
 +    return;
    if (hidden) {
      [self.webView setAllMediaPlaybackSuspended:YES completionHandler:nil];
++  } else if (self.keepsPlayingWhenHidden) {
++    [self.webView setAllMediaPlaybackSuspended:NO completionHandler:nil];
    } else {
+     // Pause before lifting suspension so merely returning to a tab does not
+     // resume its previous video. Check visibility again after the async reply.
+     __weak HeliumStreamingRootView* weakSelf = self;
+     [self.webView pauseAllMediaPlaybackWithCompletionHandler:^{
+       HeliumStreamingRootView* root = weakSelf;
+       if (root && !root.hidden)
+         [root.webView setAllMediaPlaybackSuspended:NO completionHandler:nil];
+     }];
+   }
+ }
++- (void)setKeepsPlayingWhenHidden:(BOOL)keepsPlayingWhenHidden {
++  _keepsPlayingWhenHidden = keepsPlayingWhenHidden;
++  if (keepsPlayingWhenHidden)
++    [self.webView setAllMediaPlaybackSuspended:NO completionHandler:nil];
++}
+ @end
 @@ -825,16 +901,76 @@ class StreamingTab : public base::Suppor
        NSString* title = controller_.webView.title;
        web_contents()->UpdateTitleForEntry(

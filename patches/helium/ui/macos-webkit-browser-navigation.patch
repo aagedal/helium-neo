@@ -61,9 +61,10 @@
  - (void)shutdown;
  - (void)pauseMedia;
  @end
-@@ -127,6 +129,7 @@ bool IsStreamingURL(const GURL& url) {
+@@ -127,6 +129,8 @@ bool IsStreamingURL(const GURL& url) {
    NSTextField* _address;
    NSTextField* _status;
++  NSURL* _committedURL;
    NSString* _windowKey;
 +  base::RepeatingClosure _navigationChanged;
  }
@@ -83,7 +84,7 @@
    for (NSUInteger i = 0; i < titles.count; ++i) {
      [toolbar addArrangedSubview:[NSButton buttonWithTitle:titles[i]
                                                     target:self
-@@ -198,34 +199,74 @@ bool IsStreamingURL(const GURL& url) {
+@@ -198,34 +199,86 @@ bool IsStreamingURL(const GURL& url) {
    if (window)
      window.contentView = _root;
    NSView* root = _root;
@@ -167,6 +168,12 @@
 +                        change:(NSDictionary<NSKeyValueChangeKey, id>*)change
 +                       context:(void*)context {
 +  if (object == _webView) {
++    if ([keyPath isEqualToString:@"URL"]) {
++      // Do not expose uncommitted provisional URLs in the address bar.
++      if (_webView.isLoading)
++        return;
++      _committedURL = _webView.URL;
++    }
 +    if (_navigationChanged)
 +      _navigationChanged.Run();
 +    return;
@@ -176,8 +183,15 @@
 +                         change:change
 +                        context:context];
 +}
++- (void)webView:(WKWebView*)webView
++    didCommitNavigation:(WKNavigation*)navigation {
++  _committedURL = webView.URL;
++  if (_navigationChanged)
++    _navigationChanged.Run();
++}
  - (NSURL*)pageURL {
-   return _webView.URL;
+-  return _webView.URL;
++  return _committedURL;
  }
 @@ -236,6 +277,7 @@ bool IsStreamingURL(const GURL& url) {
    [_webView pauseAllMediaPlaybackWithCompletionHandler:nil];
@@ -276,11 +290,13 @@
    void WebContentsDestroyed() override { Deactivate(); }
    base::WeakPtr<StreamingTab> GetWeakPtr() { return weak_factory_.GetWeakPtr(); }
  
-@@ -445,6 +527,7 @@ class StreamingTab : public base::Suppor
+@@ -445,6 +527,9 @@ class StreamingTab : public base::Suppor
      changed_.Notify();
      [old shutdown];
      preparing_shell_ = false;
-+    web_contents()->NotifyNavigationStateChanged(content::INVALIDATE_TYPE_ALL);
++    if (web_contents() && !web_contents()->IsBeingDestroyed()) {
++      web_contents()->NotifyNavigationStateChanged(content::INVALIDATE_TYPE_ALL);
++    }
    }
    HeliumStreamingWindow* __strong controller_ = nil;
    bool preparing_shell_ = false;

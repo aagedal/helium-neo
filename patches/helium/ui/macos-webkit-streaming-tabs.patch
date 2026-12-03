@@ -504,11 +504,15 @@
  
  StatusBubbleViews* ContentsWebView::GetStatusBubble() const {
    if (status_bubble_) {
-@@ -157,7 +169,27 @@ void ContentsWebView::OnLetterboxingChan
+@@ -157,7 +169,31 @@ void ContentsWebView::OnLetterboxingChan
  }
  
  void ContentsWebView::SetWebContents(content::WebContents* web_contents) {
 +#if BUILDFLAG(IS_MAC)
++  if (web_contents && web_contents == this->web_contents()) {
++    UpdateWebKitHost();
++    return;
++  }
 +  webkit_subscription_ = {};
 +  if (webkit_host_ && webkit_host_->native_view()) {
 +    helium::PauseWebKitStreamingTab(this->web_contents());
