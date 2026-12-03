@@ -473,3 +473,4 @@ helium/core/spaces/spaces-commands.patch
 helium/ui/spaces-ui.patch
 helium/ui/spaces-auto-archive-and-omnibox.patch
 helium/ui/neo-onboarding-branding.patch
+helium/ui/split-tab-bar-modifier-drop.patch
