@@ -21,7 +21,7 @@
  #include "chrome/browser/ui/tabs/split_tab_metrics.h"
  #include "chrome/browser/ui/tabs/tab_change_type.h"
  #include "chrome/browser/ui/tabs/tab_close_types_data.h"
-@@ -1374,10 +1375,12 @@ void TabStripModel::CloseAllTabsInGroup(
+@@ -1374,10 +1375,12 @@
    // because the group has all of the tabs in the browser or only hibernated
    // pins are left, add a new tab outside the group to prevent the browser from
    // closing or loading a pin.
@@ -35,7 +35,7 @@
                        !helium_pins::WouldShowHibernatedPin(*this, index);
    }
    if (!has_replacement) {
-@@ -1432,6 +1435,29 @@ void TabStripModel::CloseWebContents(con
+@@ -1432,6 +1435,29 @@
      return;
    }
  
@@ -65,7 +65,7 @@
    CloseTabs({contents}, close_types);
  }
  
-@@ -1628,6 +1654,10 @@ void TabStripModel::ExtendSelectionTo(in
+@@ -1628,6 +1654,10 @@
  
      tabs_to_select = anchor_index < index ? GetTabRange(anchor, tab)
                                            : GetTabRange(tab, anchor);
@@ -76,7 +76,7 @@
  
      new_model.SetSelectedTabs({tabs_to_select.begin(), tabs_to_select.end()},
                                tab, anchor);
-@@ -1733,6 +1763,10 @@ void TabStripModel::AddSelectionFromAnch
+@@ -1733,6 +1763,10 @@
      std::vector<tabs::TabInterface*> tabs_to_select =
          anchor_index < index ? GetTabRange(anchor, tab)
                               : GetTabRange(tab, anchor);
@@ -87,7 +87,45 @@
  
      new_model.AppendTabsToSelection(
          {tabs_to_select.begin(), tabs_to_select.end()});
-@@ -1967,6 +2001,23 @@ void TabStripModel::SelectPreviousTab(Ta
+@@ -1842,7 +1876,8 @@
+ 
+     // The current active index is our opener. If the tab we are adding is not
+     // in a group, set the group of the tab to that of its opener.
+-    if (!group.has_value()) {
++    if (!group.has_value() && active_index() != kNoTab &&
++        helium_spaces::IsTabInActiveSpace(this, active_index())) {
+       group = GetTabGroupForTab(active_index());
+     }
+   } else {
+@@ -1851,9 +1886,13 @@
+     if (index < 0 || index > count()) {
+       const bool new_tab_next_to_active =
+           profile_->GetPrefs()->GetBoolean(prefs::kNewTabNextToActive);
+-      const auto opener_group = GetTabGroupForTab(active_index());
++      const bool active_in_space =
++          active_index() != kNoTab &&
++          helium_spaces::IsTabInActiveSpace(this, active_index());
++      const auto opener_group =
++          active_in_space ? GetTabGroupForTab(active_index()) : std::nullopt;
+ 
+-      if (count() >= 1 && new_tab_next_to_active) {
++      if (count() >= 1 && new_tab_next_to_active && active_in_space) {
+         if (group_model_ && opener_group && !(add_types & ADD_ACTIVE)) {
+           index = static_cast<int>(
+               group_model_->GetTabGroup(*opener_group)->ListTabs().end());
+@@ -1906,7 +1945,10 @@
+     // in the address bar and presses Alt+Enter. This allows for opening a new
+     // Tab to quickly look up something. When this Tab is closed, the old one
+     // is re-activated, not the next-adjacent.
+-    inherit_opener = true;
++    if (active_index() == kNoTab ||
++        helium_spaces::IsTabInActiveSpace(this, active_index())) {
++      inherit_opener = true;
++    }
+   }
+   tabs::TabModel* tab_ptr = tab.get();
+   tab->OnAddedToModel(this);
+@@ -1967,6 +2009,23 @@
  
  void TabStripModel::SelectLastTab(TabStripUserGestureDetails detail) {
    if (!empty()) {
@@ -111,7 +149,7 @@
      ActivateTab(*rbegin(), detail);
    }
  }
-@@ -3966,8 +4017,35 @@ void TabStripModel::ExecuteCloseTabs(
+@@ -3966,8 +4025,35 @@
        web_contents_to_close.push_back(t->GetContents());
      }
    }
@@ -149,7 +187,7 @@
        delegate()->IsNormalWindow()) {
      delegate()->AddTabAt(GURL(), -1, true);
    }
-@@ -4259,7 +4337,10 @@ std::optional<int> TabStripModel::GetNex
+@@ -4259,7 +4345,10 @@
    CHECK(group_model()->ContainsTabGroup(collapsing_group));
    gfx::Range group_tab_indices =
        group_model()->GetTabGroup(collapsing_group)->ListTabs();
@@ -161,7 +199,7 @@
  }
  
  void TabStripModel::ForgetAllOpeners() {
-@@ -4343,6 +4424,9 @@ std::vector<int> TabStripModel::GetIndic
+@@ -4343,6 +4432,9 @@
            : gfx::Range(index, index + 1);
  
    for (int i = 0; i < count(); ++i) {
@@ -171,7 +209,7 @@
      if (!indices_to_exclude.Contains(gfx::Range(i, i + 1)) &&
          (!is_selected || !IsTabSelected(i))) {
        indices.push_back(i);
-@@ -4412,7 +4496,10 @@ std::vector<tabs::TabHandle> TabStripMod
+@@ -4412,7 +4504,10 @@
    for (auto it = start_it; it != end(); ++it) {
      tabs::TabInterface* tab = *it;
  
@@ -183,7 +221,7 @@
      if (focused_group.has_value() && tab->GetGroup() != focused_group) {
        continue;
      }
-@@ -4980,8 +5067,24 @@ void TabStripModel::SelectRelativeTabCyc
+@@ -4980,8 +5075,24 @@
  
  void TabStripModel::SelectMRUTab(TabRelativeDirection direction,
                                   TabStripUserGestureDetails detail) {
@@ -210,7 +248,7 @@
      StopMRUCycling();
    }
  
-@@ -4993,8 +5096,12 @@ void TabStripModel::SelectMRUTab(TabRela
+@@ -4993,8 +5104,12 @@
        return;
      }
  
@@ -224,7 +262,7 @@
      }
  
      std::sort(mru_cycle_list_.begin(), mru_cycle_list_.end(),
-@@ -5028,6 +5135,8 @@ void TabStripModel::SelectMRUTab(TabRela
+@@ -5028,6 +5143,8 @@
  void TabStripModel::StopMRUCycling() {
    mru_cycle_list_.clear();
    mru_cycle_position_ = 0;
@@ -233,7 +271,7 @@
  }
  
  std::vector<int> TabStripModel::GetTabCycleOrder(
-@@ -5046,6 +5155,7 @@ std::vector<int> TabStripModel::GetTabCy
+@@ -5046,6 +5163,7 @@
      if (i == active_index()) {
        active_position = order.size();
      } else if (IsTabCollapsed(i) ||
@@ -241,7 +279,7 @@
                 (focused_group.has_value() &&
                  !tabs::TabStripModelSelectionState::IsTabValidInFocusedGroup(
                      GetTabAtIndex(i), focused_group))) {
-@@ -5084,6 +5194,10 @@ void TabStripModel::SelectRelativeTab(Ta
+@@ -5084,6 +5202,10 @@
        return true;
      }
  
@@ -252,7 +290,7 @@
      // Do not select the tab if it is not part of the focused state.
      return focused_group.has_value() &&
             !tabs::TabStripModelSelectionState::IsTabValidInFocusedGroup(
-@@ -5117,19 +5231,37 @@ void TabStripModel::MoveTabRelative(TabR
+@@ -5117,19 +5239,37 @@
  
    // Calculate the target index the tabs needs to moved to. This will be the
    // destination index of the current tab at moving_index_range.start().
@@ -294,7 +332,7 @@
    }
  
    std::optional<tab_groups::TabGroupId> current_group =
-@@ -5168,7 +5300,12 @@ void TabStripModel::MoveTabRelative(TabR
+@@ -5168,7 +5308,12 @@
                             : tabs_in_group.start();
          target_group = std::nullopt;
        } else {
@@ -308,7 +346,7 @@
        }
      }
    }
-@@ -6115,7 +6252,13 @@ TabStripModel::GetSelectionRangeFromAnch
+@@ -6115,7 +6260,13 @@
      end_tab = GetSplitData(split_id.value())->ListTabs().back();
    }
  
@@ -323,7 +361,7 @@
  }
  
  std::vector<std::pair<int, int>> TabStripModel::CalculateIncrementalTabMoves(
-@@ -6623,6 +6766,9 @@ std::optional<int> TabStripModel::Determ
+@@ -6623,6 +6774,9 @@
        if (!ContainsIndex(index)) {
          return false;
        }

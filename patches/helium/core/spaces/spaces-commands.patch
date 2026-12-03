@@ -387,7 +387,7 @@
  #include "chrome/browser/ui/tabs/split_tab_metrics.h"
  #include "chrome/browser/ui/tabs/tab_change_type.h"
  #include "chrome/browser/ui/tabs/tab_close_types_data.h"
-@@ -3064,6 +3067,34 @@ bool TabStripModel::IsContextMenuCommand
+@@ -3072,6 +3075,34 @@
        return helium_pins::CanUseCurrentUrlAsPinnedUrl(
            GetTabAtIndex(context_index));
  
@@ -422,7 +422,7 @@
      case CommandGoBack:
        CHECK(delegate()->IsForWebApp(), base::NotFatalUntil::M162);
        return delegate()->CanGoBack(GetWebContentsAt(context_index));
-@@ -3313,6 +3344,21 @@ void TabStripModel::ExecuteContextMenuCo
+@@ -3321,6 +3352,21 @@
        helium_pins::UseCurrentUrlAsPinnedUrl(GetTabAtIndex(context_index));
        break;
  
@@ -444,7 +444,7 @@
      case CommandToggleTabMuted: {
        const bool mute = WillContextMenuMuteTabs(context_index);
        for (int index : GetIndicesForCommand(context_index)) {
-@@ -3764,7 +3810,16 @@ bool TabStripModel::SetSplitPanes(split_
+@@ -3772,7 +3818,16 @@
      }
    }
  
@@ -461,7 +461,7 @@
      RemoveSplit(split_id);
    }
    {
-@@ -3773,7 +3828,7 @@ bool TabStripModel::SetSplitPanes(split_
+@@ -3781,7 +3836,7 @@
      for (tabs::TabInterface* tab : tabs) {
        indices.push_back(GetIndexOfTab(tab));
      }

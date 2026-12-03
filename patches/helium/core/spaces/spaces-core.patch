@@ -1847,7 +1847,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_HELIUM_WINDOW_SPACES_CONTROLLER_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/helium_window_spaces_controller.cc
-@@ -0,0 +1,864 @@
+@@ -0,0 +1,867 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -2664,6 +2664,9 @@
 +
 +std::string HeliumWindowSpacesController::ResolveInitialSpaceForTab(
 +    tabs::TabInterface* tab) const {
++  if (updating_space_) {
++    return active_space_id_;
++  }
 +  TabStripModel* const model = browser_->GetTabStripModel();
 +
 +  if (const std::optional<split_tabs::SplitTabId> split_id = tab->GetSplit()) {
@@ -4006,7 +4009,50 @@
  
    WebContents::CreateParams create_params(
        params.browser->GetProfile(), initial_site_instance_for_new_contents);
-@@ -1095,6 +1124,32 @@ base::WeakPtr<content::NavigationHandle>
+@@ -880,6 +909,7 @@ base::WeakPtr<content::NavigationHandle>
+   // target browser. This must happen before GetBrowserAndTabForDisposition()
+   // has a chance to replace |params->browser| with another one, but after the
+   // above check that relies on the original source_contents value.
++  const bool had_explicit_source_contents = params->source_contents != nullptr;
+   if (!params->source_contents && params->browser) {
+     params->source_contents =
+         params->browser->GetTabStripModel()->GetActiveWebContents();
+@@ -1060,8 +1090,14 @@ base::WeakPtr<content::NavigationHandle>
+     if (params->source_contents &&
+         ((params->tabstrip_add_types & AddTabTypes::ADD_INHERIT_OPENER) ||
+          params->user_gesture)) {
+-      tab_to_insert->set_opener(
+-          tabs::TabInterface::MaybeGetFromContents(params->source_contents));
++      if (tabs::TabInterface* source_tab =
++              tabs::TabInterface::MaybeGetFromContents(params->source_contents);
++          source_tab &&
++          (had_explicit_source_contents || params->opener ||
++           helium_spaces::IsTabInActiveSpace(
++               params->browser->GetTabStripModel(), source_tab))) {
++        tab_to_insert->set_opener(source_tab);
++      }
+     }
+   }
+ 
+@@ -1077,8 +1113,15 @@ base::WeakPtr<content::NavigationHandle>
+       if (params->source_contents &&
+           ((params->tabstrip_add_types & AddTabTypes::ADD_INHERIT_OPENER) ||
+            params->user_gesture)) {
+-        tab_to_insert->set_opener(
+-            tabs::TabInterface::MaybeGetFromContents(params->source_contents));
++        if (tabs::TabInterface* source_tab =
++                tabs::TabInterface::MaybeGetFromContents(
++                    params->source_contents);
++            source_tab &&
++            (had_explicit_source_contents || params->opener ||
++             helium_spaces::IsTabInActiveSpace(
++                 params->browser->GetTabStripModel(), source_tab))) {
++          tab_to_insert->set_opener(source_tab);
++        }
+       }
+       contents_to_navigate_or_insert = tab_to_insert->GetContents();
+ 
+@@ -1095,6 +1138,32 @@ base::WeakPtr<content::NavigationHandle>
        // same as the source.
        DCHECK(params->source_contents);
        contents_to_navigate_or_insert = params->source_contents;
