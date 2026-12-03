@@ -510,8 +510,9 @@
  constexpr char kMobileKey[] = "helium.mobile_preview";
  constexpr char kRefreshKey[] = "helium.auto_refresh_seconds";
  constexpr char kJitterKey[] = "helium.refresh_jitter";
-@@ -310,10 +317,17 @@ void PaneSettings::RefreshImpl(bool from
-   web_contents()->GetController().Reload(content::ReloadType::NORMAL, true);
+@@ -322,11 +329,18 @@ void PaneSettings::RefreshImpl(bool from
+     ReleaseRefreshSlot();
+   }
  }
  
 +// static

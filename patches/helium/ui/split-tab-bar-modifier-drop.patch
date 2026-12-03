@@ -1290,7 +1290,7 @@
      // Note: `tab_strip_` can be destroyed during drag, also destroying `this`.
      const TabDragController::Liveness drag_controller_alive =
          drag_controller_->Drag(screen_location);
-@@ -410,6 +420,54 @@
+@@ -410,6 +420,58 @@
  
    TabDragPositioningDelegate* GetPositioningDelegate() override { return this; }
  
@@ -1315,7 +1315,11 @@
 +      }
 +      views::View::ConvertRectToScreen(tab, &visible_bounds);
 +      if (visible_bounds.Contains(point_in_screen)) {
-+        return GetTabStripModel()->GetWebContentsAt(i);
++        const std::optional<int> model_index = tab_strip_->GetModelIndexOf(tab);
++        if (model_index && GetTabStripModel()->ContainsIndex(*model_index)) {
++          return GetTabStripModel()->GetWebContentsAt(*model_index);
++        }
++        return nullptr;
 +      }
 +    }
 +    return nullptr;

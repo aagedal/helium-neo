@@ -85,7 +85,7 @@
  
 --- /dev/null
 +++ b/chrome/browser/ui/views/frame/split_pane_mover.cc
-@@ -0,0 +1,423 @@
+@@ -0,0 +1,428 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -253,7 +253,12 @@
 +  StartMonitoring();
 +}
 +
-+SplitPaneMover::~SplitPaneMover() = default;
++SplitPaneMover::~SplitPaneMover() {
++  dragging_ = false;
++  event_monitor_.reset();
++  handle_widget_.reset();
++  indicator_widget_.reset();
++}
 +
 +void SplitPaneMover::Reset() {
 +  if (dragging_ && handle_widget_) {

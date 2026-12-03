@@ -1810,7 +1810,7 @@
 +}  // namespace helium_spaces
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/helium_window_spaces_controller.h
-@@ -0,0 +1,114 @@
+@@ -0,0 +1,117 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1824,6 +1824,7 @@
 +
 +#include "base/callback_list.h"
 +#include "base/memory/raw_ptr.h"
++#include "base/memory/weak_ptr.h"
 +#include "base/scoped_observation.h"
 +#include "chrome/browser/ui/tabs/helium_spaces_service.h"
 +#include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
@@ -1900,6 +1901,7 @@
 +                               const std::string& container_id) override;
 +
 + private:
++  void ScheduleEnsureActiveTabVisible();
 +  void PersistWindowSpace();
 +  void ActivateTabForSpace(const std::string& space_id);
 +  tabs::TabInterface* FindTabToActivateInSpace(
@@ -1920,6 +1922,7 @@
 +      state_changed_callbacks_;
 +  ui::ScopedUnownedUserData<HeliumWindowSpacesController>
 +      scoped_unowned_user_data_;
++  base::WeakPtrFactory<HeliumWindowSpacesController> weak_factory_{this};
 +};
 +
 +}  // namespace helium_spaces
@@ -1927,7 +1930,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_HELIUM_WINDOW_SPACES_CONTROLLER_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/helium_window_spaces_controller.cc
-@@ -0,0 +1,886 @@
+@@ -0,0 +1,895 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1939,6 +1942,8 @@
 +#include <utility>
 +
 +#include "base/auto_reset.h"
++#include "base/functional/bind.h"
++#include "base/task/sequenced_task_runner.h"
 +#include "chrome/browser/profiles/profile.h"
 +#include "chrome/browser/sessions/session_restore.h"
 +#include "chrome/browser/sessions/session_service.h"
@@ -2534,7 +2539,7 @@
 +    ScheduleRebindTabToContainer(
 +        browser_, tab,
 +        GetSpaceContainerId(browser_->GetProfile(), group_space));
-+    EnsureActiveTabVisible();
++    ScheduleEnsureActiveTabVisible();
 +    NotifyVisualStateChanged();
 +  }
 +}
@@ -2595,9 +2600,16 @@
 +    }
 +  }
 +  if (changed) {
-+    EnsureActiveTabVisible();
++    ScheduleEnsureActiveTabVisible();
 +    NotifyVisualStateChanged();
 +  }
++}
++
++void HeliumWindowSpacesController::ScheduleEnsureActiveTabVisible() {
++  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++      FROM_HERE,
++      base::BindOnce(&HeliumWindowSpacesController::EnsureActiveTabVisible,
++                     weak_factory_.GetWeakPtr()));
 +}
 +
 +void HeliumWindowSpacesController::EnsureActiveTabVisible() {
@@ -4432,3 +4444,17 @@
      if (base::FeatureList::IsEnabled(features::kPrecomputeSiteInfo)) {
        instance->SetSiteInfoAndOriginalUrl(site_info, url_info.url);
      } else {
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -1865,6 +1865,11 @@ ChromeContentBrowserClient::GetStoragePa
+ 
+ bool ChromeContentBrowserClient::ShouldInheritStoragePartition(
+     const content::StoragePartitionConfig& partition_config) {
++  // Keep Helium Space session containers across target="_blank" / noopener.
++  if (partition_config.partition_domain() == "heliumspace" &&
++      !partition_config.partition_name().empty()) {
++    return true;
++  }
+   return base::FeatureList::IsEnabled(containers::features::kContainers) &&
+          containers::IsContainersStoragePartition(partition_config);
+ }

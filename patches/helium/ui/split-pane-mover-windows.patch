@@ -184,8 +184,14 @@
  std::unique_ptr<views::Widget> CreatePopup(views::Widget* parent,
                                             bool accept_events) {
    auto widget = std::make_unique<views::Widget>();
-@@ -172,6 +289,7 @@ SplitPaneMover::SplitPaneMover(MultiCont
- SplitPaneMover::~SplitPaneMover() = default;
+@@ -172,11 +289,13 @@ SplitPaneMover::SplitPaneMover(MultiCont
+ SplitPaneMover::~SplitPaneMover() {
+   dragging_ = false;
++  reveal_timer_.Stop();
+   event_monitor_.reset();
+   handle_widget_.reset();
+   indicator_widget_.reset();
+ }
  
  void SplitPaneMover::Reset() {
 +  reveal_timer_.Stop();
