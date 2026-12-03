@@ -42,7 +42,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_HELIUM_PAGE_ARCHIVE_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/helium/page_archive.cc
-@@ -0,0 +1,805 @@
+@@ -0,0 +1,890 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -55,9 +55,11 @@
 +#include <utility>
 +#include <variant>
 +
++#include "base/containers/flat_set.h"
 +#include "base/containers/span.h"
 +#include "base/files/file_util.h"
 +#include "base/functional/bind.h"
++#include "base/no_destructor.h"
 +#include "base/functional/callback_helpers.h"
 +#include "base/i18n/file_util_icu.h"
 +#include "base/logging.h"
@@ -87,6 +89,7 @@
 +#include "content/public/browser/browser_context.h"
 +#include "content/public/browser/download_manager.h"
 +#include "content/public/browser/download_request_utils.h"
++#include "content/public/browser/global_routing_id.h"
 +#include "content/public/browser/navigation_controller.h"
 +#include "content/public/browser/navigation_entry.h"
 +#include "content/public/browser/render_frame_host.h"
@@ -198,11 +201,33 @@
 +  return true;
 +})())";
 +
++base::flat_set<content::GlobalRenderFrameHostId>& ActiveArchives() {
++  static base::NoDestructor<base::flat_set<content::GlobalRenderFrameHostId>>
++      active;
++  return *active;
++}
++
++struct ActiveArchiveGuard {
++  explicit ActiveArchiveGuard(content::GlobalRenderFrameHostId id) : id(id) {}
++  ~ActiveArchiveGuard() { ActiveArchives().erase(id); }
++  content::GlobalRenderFrameHostId id;
++};
++
++void RestoreLayoutForFrame(content::GlobalRenderFrameHostId frame_id) {
++  if (content::RenderFrameHost* frame = content::RenderFrameHost::FromID(frame_id);
++      frame && frame->IsRenderFrameLive()) {
++    frame->ExecuteJavaScriptInIsolatedWorld(
++        kRefixScript, base::NullCallback(), ISOLATED_WORLD_ID_CHROME_INTERNAL);
++  }
++}
++
 +// The page being archived. Saving stops if the tab moves to another page, or
 +// another history entry, before the archive is made, so that the file never
 +// holds a different page than its name and header say.
 +struct ArchiveTarget {
 +  base::WeakPtr<content::WebContents> web_contents;
++  content::GlobalRenderFrameHostId frame_id;
++  std::shared_ptr<ActiveArchiveGuard> active_guard;
 +  GURL url;
 +  int entry_id = 0;
 +  base::FilePath path;
@@ -211,6 +236,10 @@
 +
 +  content::WebContents* Get() const {
 +    if (!web_contents || path.empty()) {
++      return nullptr;
++    }
++    if (web_contents->GetPrimaryMainFrame()->GetGlobalId() != frame_id) {
++      LOG(WARNING) << "The frame changed before it could be archived";
 +      return nullptr;
 +    }
 +    content::NavigationEntry* entry =
@@ -224,12 +253,37 @@
 +  }
 +};
 +
++std::string DecodePercentAscii(std::string_view input) {
++  std::string out;
++  out.reserve(input.size());
++  auto hex = [](char c) -> int {
++    if (c >= '0' && c <= '9') return c - '0';
++    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
++    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
++    return -1;
++  };
++  for (size_t i = 0; i < input.size(); ++i) {
++    if (input[i] == '%' && i + 2 < input.size()) {
++      const int hi = hex(input[i + 1]);
++      const int lo = hex(input[i + 2]);
++      if (hi >= 0 && lo >= 0) {
++        out.push_back(static_cast<char>((hi << 4) | lo));
++        i += 2;
++        continue;
++      }
++    }
++    out.push_back(input[i]);
++  }
++  return out;
++}
++
 +// Query parameters that commonly carry sign-in tokens, keys or one-time codes.
 +bool IsCredentialParameter(std::string_view name) {
-+  const std::string lower = base::ToLowerASCII(name);
++  const std::string lower = base::ToLowerASCII(DecodePercentAscii(name));
 +  for (const char* part : {"token", "secret", "password", "passwd", "session",
 +                           "signature", "credential", "apikey", "api_key",
-+                           "auth", "otp", "jwt", "nonce"}) {
++                           "api-key", "access_key", "access-key", "auth",
++                           "otp", "jwt", "nonce"}) {
 +    if (lower.find(part) != std::string::npos) {
 +      return true;
 +    }
@@ -397,43 +451,61 @@
 +    LOG(WARNING) << "Could not record where the archive came from";
 +  }
 +}
++#endif  // BUILDFLAG(IS_MAC)
 +
-+// The download records its own address as "Where from": an internal blob:
-+// address for a printed PDF, or the full address of a PDF document. Once it
-+// is complete, record the archived page's address instead.
-+class WhereFromUpdater : public download::DownloadItem::Observer {
++class ArchiveDownloadObserver : public download::DownloadItem::Observer {
 + public:
-+  static void Watch(const GURL& address,
-+                    download::DownloadItem* item,
-+                    download::DownloadInterruptReason reason) {
-+    if (!item || reason != download::DOWNLOAD_INTERRUPT_REASON_NONE) {
-+      return;
-+    }
-+    if (item->GetState() == download::DownloadItem::COMPLETE) {
-+      Update(item, address);
++  static void Watch(const std::string& guid,
++                    const GURL& address,
++                    bool record_where_from,
++                    download::DownloadItem* item) {
++    if (item->GetState() != download::DownloadItem::IN_PROGRESS) {
++      ClearDownloadTargetPath(guid);
++#if BUILDFLAG(IS_MAC)
++      if (record_where_from &&
++          item->GetState() == download::DownloadItem::COMPLETE) {
++        UpdateWhereFrom(item, address);
++      }
++#endif
 +      return;
 +    }
 +    // Deletes itself when the download finishes or goes away.
-+    new WhereFromUpdater(item, address);
++    new ArchiveDownloadObserver(item, guid, address, record_where_from);
 +  }
 +
 + private:
-+  WhereFromUpdater(download::DownloadItem* item, const GURL& address)
-+      : item_(item), address_(address) {
++  ArchiveDownloadObserver(download::DownloadItem* item,
++                          std::string guid,
++                          GURL address,
++                          bool record_where_from)
++      : item_(item),
++        guid_(std::move(guid)),
++        address_(std::move(address)),
++        record_where_from_(record_where_from) {
 +    item_->AddObserver(this);
 +  }
-+  ~WhereFromUpdater() override { item_->RemoveObserver(this); }
++  ~ArchiveDownloadObserver() override {
++    ClearDownloadTargetPath(guid_);
++    item_->RemoveObserver(this);
++  }
 +
-+  static void Update(download::DownloadItem* item, const GURL& address) {
++#if BUILDFLAG(IS_MAC)
++  static void UpdateWhereFrom(download::DownloadItem* item,
++                              const GURL& address) {
 +    base::ThreadPool::PostTask(
 +        FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
 +        base::BindOnce(&SetWhereFrom, item->GetTargetFilePath(), address));
 +  }
++#endif
 +
 +  void OnDownloadUpdated(download::DownloadItem* item) override {
 +    switch (item->GetState()) {
 +      case download::DownloadItem::COMPLETE:
-+        Update(item, address_);
++#if BUILDFLAG(IS_MAC)
++        if (record_where_from_) {
++          UpdateWhereFrom(item, address_);
++        }
++#endif
 +        delete this;
 +        return;
 +      case download::DownloadItem::CANCELLED:
@@ -449,21 +521,23 @@
 +  }
 +
 +  const raw_ptr<download::DownloadItem> item_;
++  const std::string guid_;
 +  const GURL address_;
++  const bool record_where_from_;
 +};
-+#endif  // BUILDFLAG(IS_MAC)
 +
 +void DownloadStarted(const std::string& guid,
 +                     const GURL& page_url,
++                     bool is_off_the_record,
 +                     download::DownloadItem* item,
 +                     download::DownloadInterruptReason reason) {
 +  if (!item || reason != download::DOWNLOAD_INTERRUPT_REASON_NONE) {
 +    ClearDownloadTargetPath(guid);
 +    return;
 +  }
-+#if BUILDFLAG(IS_MAC)
-+  WhereFromUpdater::Watch(ArchiveAddress(page_url), item, reason);
-+#endif
++  ArchiveDownloadObserver::Watch(guid, ArchiveAddress(page_url),
++                                 /*record_where_from=*/!is_off_the_record,
++                                 item);
 +}
 +
 +// Runs on a blocking thread. Creates the archive folder and returns a path in
@@ -516,7 +590,10 @@
 +  SetDownloadTargetPath(guid, path);
 +  params->set_guid(guid);
 +  params->set_prompt(false);
-+  params->set_callback(base::BindOnce(&DownloadStarted, guid, page_url));
++  const bool is_off_the_record =
++      web_contents->GetBrowserContext()->IsOffTheRecord();
++  params->set_callback(
++      base::BindOnce(&DownloadStarted, guid, page_url, is_off_the_record));
 +  auto* download_manager =
 +      Profile::FromBrowserContext(web_contents->GetBrowserContext())
 +          ->GetDownloadManager();
@@ -548,11 +625,10 @@
 +                bool restore_layout,
 +                print_to_pdf::PdfPrintResult result,
 +                scoped_refptr<base::RefCountedMemory> bytes) {
-+  content::WebContents* web_contents = target.web_contents.get();
-+  if (web_contents && restore_layout) {
-+    web_contents->GetPrimaryMainFrame()->ExecuteJavaScriptInIsolatedWorld(
-+        kRefixScript, base::NullCallback(), ISOLATED_WORLD_ID_CHROME_INTERNAL);
++  if (restore_layout) {
++    RestoreLayoutForFrame(target.frame_id);
 +  }
++  content::WebContents* web_contents = target.web_contents.get();
 +  if (!web_contents || result != print_to_pdf::PdfPrintResult::kPrintSuccess ||
 +      !bytes) {
 +    LOG(WARNING) << "Could not print page to PDF for the archive";
@@ -714,6 +790,9 @@
 +void Print(const ArchiveTarget& target, bool restore_layout) {
 +  content::WebContents* web_contents = target.Get();
 +  if (!web_contents) {
++    if (restore_layout) {
++      RestoreLayoutForFrame(target.frame_id);
++    }
 +    return;
 +  }
 +#if BUILDFLAG(ENABLE_PRINTING)
@@ -723,8 +802,7 @@
 +#endif
 +  LOG(WARNING) << "Printing is unavailable; the page was not archived";
 +  if (restore_layout) {
-+    web_contents->GetPrimaryMainFrame()->ExecuteJavaScriptInIsolatedWorld(
-+        kRefixScript, base::NullCallback(), ISOLATED_WORLD_ID_CHROME_INTERNAL);
++    RestoreLayoutForFrame(target.frame_id);
 +  }
 +}
 +
@@ -834,8 +912,15 @@
 +      (title.empty() || base::StartsWith(title, url_file.AsUTF16Unsafe()))) {
 +    title = url_file.RemoveFinalExtension().AsUTF16Unsafe();
 +  }
++  const content::GlobalRenderFrameHostId frame_id =
++      web_contents->GetPrimaryMainFrame()->GetGlobalId();
++  if (!ActiveArchives().insert(frame_id).second) {
++    return;
++  }
 +  ArchiveTarget target;
 +  target.web_contents = web_contents->GetWeakPtr();
++  target.frame_id = frame_id;
++  target.active_guard = std::make_shared<ActiveArchiveGuard>(frame_id);
 +  target.url = url;
 +  target.entry_id = entry->GetUniqueID();
 +  target.title = title;

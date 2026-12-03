@@ -279,7 +279,7 @@
        ":tab_menu",
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/page_change_monitor.cc
-@@ -0,0 +1,992 @@
+@@ -0,0 +1,1027 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -297,6 +297,7 @@
 +#include "base/i18n/time_formatting.h"
 +#include "base/json/json_writer.h"
 +#include "base/strings/string_number_conversions.h"
++#include "base/strings/string_util.h"
 +#include "base/strings/utf_string_conversions.h"
 +#include "base/task/bind_post_task.h"
 +#include "base/task/sequenced_task_runner.h"
@@ -489,10 +490,12 @@
 +}
 +
 +void PageChangeMonitor::UpdateBlocked() {
-+  if (web_contents()) {
-+    PaneSettings::GetOrCreate(web_contents())
-+        ->SetRefreshBlocked(scanning_ || picking_ ||
-+                            settle_timer_.IsRunning() || exports_pending_ > 0);
++  if (web_contents() && !web_contents()->IsBeingDestroyed()) {
++    if (auto* settings = PaneSettings::FromWebContents(web_contents())) {
++      settings->SetRefreshBlocked(scanning_ || picking_ ||
++                                  settle_timer_.IsRunning() ||
++                                  exports_pending_ > 0);
++    }
 +  }
 +}
 +
@@ -558,19 +561,30 @@
 +  if (!handle->IsInPrimaryMainFrame() || !handle->HasCommitted()) {
 +    return;
 +  }
-+  if (!selector_.empty() && !watched_url_.is_empty() &&
-+      handle->GetURL().GetWithoutRef() != watched_url_) {
-+    // Never carry a watched region or automatic exports onto another page.
-+    PaneSettings::GetOrCreate(web_contents())->SetMonitorSelector("");
-+    PaneSettingsMenuModel::SaveWorkspaceSettingsForTab(
-+        TabInterface::MaybeGetFromContents(web_contents()));
-+    status_ = Text(IDS_NEO_MONITOR_NAVIGATED);
++  if (!selector_.empty()) {
++    const GURL committed = handle->GetURL().GetWithoutRef();
++    if (watched_url_.is_empty()) {
++      if (committed.SchemeIsHTTPOrHTTPS()) {
++        watched_url_ = committed;
++      }
++    } else if (committed != watched_url_) {
++      // Never carry a watched region or automatic exports onto another page.
++      PaneSettings::GetOrCreate(web_contents())->SetMonitorSelector("");
++      PaneSettingsMenuModel::SaveWorkspaceSettingsForTab(
++          TabInterface::MaybeGetFromContents(web_contents()));
++      status_ = Text(IDS_NEO_MONITOR_NAVIGATED);
++    }
 +  }
 +}
 +
 +void PageChangeMonitor::WebContentsDestroyed() {
 +  picking_ = false;
 +  picker_timer_.Stop();
++  export_timeout_.Stop();
++  if (exports_pending_ > 0) {
++    exports_pending_ = 0;
++    --g_active_monitor_exports;
++  }
 +  CancelPending();
 +  settings_subscription_ = {};
 +  weak_factory_.InvalidateWeakPtrs();
@@ -952,8 +966,8 @@
 +      const size_t end =
 +          std::min(baseline_.find('\n', start), baseline_.size());
 +      if (count < 40) {
-+        std::string line =
-+            baseline_.substr(start, std::min<size_t>(end - start, 1000));
++        std::string line(base::TruncateUTF8ToByteSize(
++            std::string_view(baseline_).substr(start, end - start), 1000));
 +        current.push_back({PageChangeLine::Kind::kContext, std::move(line)});
 +      }
 +      ++count;
@@ -1046,6 +1060,9 @@
 +}
 +
 +void PageChangeMonitor::ToggleScreenshot() {
++  if (web_contents()->GetBrowserContext()->IsOffTheRecord()) {
++    return;
++  }
 +  auto* settings = PaneSettings::GetOrCreate(web_contents());
 +  settings->SetMonitorExports(!settings->monitor_screenshot(),
 +                              settings->monitor_pdf());
@@ -1054,6 +1071,9 @@
 +  }
 +}
 +void PageChangeMonitor::TogglePdf() {
++  if (web_contents()->GetBrowserContext()->IsOffTheRecord()) {
++    return;
++  }
 +  auto* settings = PaneSettings::GetOrCreate(web_contents());
 +  settings->SetMonitorExports(settings->monitor_screenshot(),
 +                              !settings->monitor_pdf());
@@ -1063,6 +1083,9 @@
 +}
 +
 +void PageChangeMonitor::ExportChange() {
++  if (web_contents()->GetBrowserContext()->IsOffTheRecord()) {
++    return;
++  }
 +  auto* settings = PaneSettings::GetOrCreate(web_contents());
 +  if ((!settings->monitor_screenshot() && !settings->monitor_pdf()) ||
 +      exports_pending_) {
@@ -1081,10 +1104,12 @@
 +  export_url_ = web_contents()->GetLastCommittedURL();
 +  export_generation_ = generation_;
 +  export_failed_ = false;
++  const std::string raw_stem = sharing_hub::ScreenshotFilenameStem(
++      watched_url_, export_title_, base::Time::Now());
++  const std::string short_stem(base::TruncateUTF8ToByteSize(raw_stem, 60));
 +  export_stem_ = export_folder_.Append(base::FilePath::FromUTF8Unsafe(
-+      sharing_hub::ScreenshotFilenameStem(watched_url_, export_title_,
-+                                          base::Time::Now()) +
-+      "_" + base::Uuid::GenerateRandomV4().AsLowercaseString()));
++      short_stem + "_" +
++      base::Uuid::GenerateRandomV4().AsLowercaseString().substr(0, 8)));
 +  const bool screenshot = settings->monitor_screenshot();
 +  const bool pdf = settings->monitor_pdf();
 +  exports_pending_ = static_cast<int>(screenshot) + static_cast<int>(pdf);
@@ -1244,14 +1269,22 @@
 +  if (generation != export_generation_ || exports_pending_ <= 0) {
 +    return;
 +  }
++  const bool same_session = (generation == generation_);
 +  // Stop adding work if a renderer or print job fails to answer. Existing
 +  // callbacks are generation-checked and cannot save a later page as this one.
 +  ++generation_;
 +  exports_pending_ = 0;
 +  --g_active_monitor_exports;
-+  PaneSettings::GetOrCreate(web_contents())->SetMonitorExports(false, false);
-+  status_ = Text(IDS_NEO_MONITOR_EXPORT_TIMEOUT);
++  if (same_session) {
++    if (auto* settings = PaneSettings::FromWebContents(web_contents())) {
++      settings->SetMonitorExports(false, false);
++    }
++    status_ = Text(IDS_NEO_MONITOR_EXPORT_TIMEOUT);
++  }
 +  UpdateBlocked();
++  if (baseline_.empty() && !selector_.empty()) {
++    ScheduleScan();
++  }
 +}
 +
 +void PageChangeMonitor::ExportFinished(int generation, bool success) {
@@ -1263,8 +1296,10 @@
 +  if (!exports_pending_) {
 +    export_timeout_.Stop();
 +    --g_active_monitor_exports;
-+    status_ = Text(export_failed_ ? IDS_NEO_MONITOR_EXPORT_FAILED
-+                                  : IDS_NEO_MONITOR_EXPORTED);
++    if (generation == generation_) {
++      status_ = Text(export_failed_ ? IDS_NEO_MONITOR_EXPORT_FAILED
++                                    : IDS_NEO_MONITOR_EXPORTED);
++    }
 +    UpdateBlocked();
 +    if (baseline_.empty() && !selector_.empty()) {
 +      ScheduleScan();
@@ -1484,7 +1519,7 @@
 +    removed.clear();
 +    added.clear();
 +  };
-+  if (m && n && (m + 1) * (n + 1) <= 1000000) {
++  if (m && n && (m + 1) <= 1000000 / (n + 1)) {
 +    // table[i][j] = LCS length of old[i..] and new[j..]; min(m, n) < 1000.
 +    const size_t width = n + 1;
 +    std::vector<uint16_t> table((m + 1) * width, 0);
@@ -1566,7 +1601,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_PAGE_CHANGE_MONITOR_DIFF_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/page_change_monitor_script.h
-@@ -0,0 +1,387 @@
+@@ -0,0 +1,427 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1586,10 +1621,34 @@
 +    // Prefer article text; ordinary documents can fall back to their body.
 +    roots = [document.querySelector('article') || document.querySelector('main') || document.body];
 +  } else {
-+    // A picked section may be a list of sibling blocks; all must still exist.
-+    try { roots = [...document.querySelectorAll(scope)]; }
-+    catch (_) { return {error: 'The watched section selector is invalid.'}; }
-+    if (roots.length !== scope.split(/(?<!\\),/).length) roots = [];
++    // A picked section may be a list of sibling blocks; each part must resolve
++    // uniquely so duplicate IDs cannot mask missing blocks.
++    const splitSelector = text => {
++      const parts = [];
++      let cur = '', escaped = false;
++      for (let i = 0; i < text.length; ++i) {
++        const ch = text[i];
++        if (escaped) { cur += ch; escaped = false; continue; }
++        if (ch === '\\') { cur += ch; escaped = true; continue; }
++        if (ch === ',') { parts.push(cur); cur = ''; continue; }
++        cur += ch;
++      }
++      parts.push(cur);
++      return parts;
++    };
++    roots = [];
++    const seen = new Set();
++    for (const part of splitSelector(scope)) {
++      let matched;
++      try { matched = document.querySelectorAll(part); }
++      catch (_) { return {error: 'The watched section selector is invalid.'}; }
++      if (matched.length !== 1 || seen.has(matched[0])) {
++        roots = [];
++        break;
++      }
++      seen.add(matched[0]);
++      roots.push(matched[0]);
++    }
 +  }
 +  if (!roots.length || roots.some(root => !root || root.closest(excluded)))
 +    return {error: 'The watched section is missing. Keeping the previous version.'};
@@ -1749,12 +1808,12 @@
 +      let index = 1;
 +      for (let s = e.previousElementSibling; s; s = s.previousElementSibling)
 +        if (s.localName === e.localName) ++index;
-+      parts.unshift(e.localName + ':nth-of-type(' + index + ')');
++      parts.unshift(CSS.escape(e.localName) + ':nth-of-type(' + index + ')');
 +    }
 +    const selector = parts.join(' > ');
-+    return selector && selector.length <= 2048 &&
-+        document.querySelector(selector) === element
-+        ? selector : '';
++    if (!selector || selector.length > 2048) return '';
++    try { return document.querySelector(selector) === element ? selector : ''; }
++    catch (_) { return ''; }
 +  };
 +  const place = (box, rect) => {
 +    box.style.display = 'block';
@@ -1854,11 +1913,21 @@
 +    show(elements);
 +    choose(elements);
 +  });
++  const cancelDrag = () => {
++    start = null;
++    drag.style.display = 'none';
++  };
++  layer.addEventListener('pointercancel', cancelDrag);
++  layer.addEventListener('lostpointercapture', cancelDrag);
 +  layer.addEventListener('contextmenu', event => event.preventDefault());
 +  cancelButton.addEventListener('click', event => {
 +    if (event.isTrusted) picker.cancel();
 +  });
 +  const onKey = event => {
++    if (!host.isConnected) {
++      picker.cancel();
++      return;
++    }
 +    if (!event.isTrusted) return;
 +    if (event.key === 'Escape') picker.cancel();
 +    if (!finished && event.key === 'Enter' && current?.length) choose(current);
@@ -1866,11 +1935,14 @@
 +    event.stopImmediatePropagation();
 +  };
 +  const onScroll = () => { if (!finished && current.length && !start) show(current); };
++  const container = document.body || document.documentElement;
++  if (!container) return {state: 'cancelled'};
++  container.append(host);
++  picker.isConnected = () => host.isConnected;
++  globalThis.heliumNeoPicker = picker;
 +  addEventListener('keydown', onKey, true);
 +  addEventListener('scroll', onScroll, true);
 +  addEventListener('resize', onScroll, true);
-+  (document.body || document.documentElement).append(host);
-+  globalThis.heliumNeoPicker = picker;
 +  return {state: 'picking'};
 +})
 +)JS";
@@ -1940,6 +2012,9 @@
 +(() => {
 +  const picker = globalThis.heliumNeoPicker;
 +  if (!picker) return {state: 'gone'};
++  if (!picker.result && picker.isConnected && !picker.isConnected()) {
++    picker.cancel();
++  }
 +  if (!picker.result) return {state: 'picking'};
 +  delete globalThis.heliumNeoPicker;
 +  return picker.result;
@@ -2074,9 +2149,10 @@
      return;
    }
    auto* settings = GetOrCreate(contents);
-@@ -64,6 +133,13 @@ void PaneSettings::RestoreFromExtraData(
+@@ -69,7 +138,14 @@ void PaneSettings::RestoreFromExtraData(
      settings->SetMobileEnabled(it->second == "1" || it->second == "2",
-                                it->second == "2", /*reload=*/false);
+                                it->second == "2",
+                                /*reload=*/already_loading_or_loaded);
    }
 +  settings->SetRefreshJitter(data.contains(kJitterKey) &&
 +                             data.at(kJitterKey) == "1");
@@ -2099,7 +2175,7 @@
    full_height = enabled && full_height;
    if (mobile_enabled_ == enabled && mobile_full_height_ == full_height) {
      return;
-@@ -107,23 +185,136 @@ void PaneSettings::SetRefreshSeconds(int
+@@ -107,23 +185,138 @@ void PaneSettings::SetRefreshSeconds(int
      return;
    }
    refresh_timer_.Stop();
@@ -2179,7 +2255,9 @@
 +}
 +
 +void PaneSettings::DidFinishNavigation(content::NavigationHandle* handle) {
-+  if (!owns_refresh_slot_ || !handle->IsInPrimaryMainFrame()) {
++  if (!owns_refresh_slot_ || !handle->IsInPrimaryMainFrame() ||
++      handle->IsSameDocument() ||
++      (!handle->HasCommitted() && !handle->IsErrorPage())) {
 +    return;
 +  }
 +  const auto* headers = handle->GetResponseHeaders();

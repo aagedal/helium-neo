@@ -425,7 +425,7 @@
    if (!find_text_->GetText().empty()) {
      find_in_page::FindTabHelper* find_tab_helper =
          find_in_page::FindTabHelper::FromWebContents(
-@@ -641,10 +779,267 @@ void FindBarView::EndFindSession() {
+@@ -641,10 +779,283 @@ void FindBarView::EndFindSession() {
  }
  
  void FindBarView::UpdateMatchCountAppearance(bool no_match) {
@@ -541,14 +541,26 @@
 +
 +void FindBarView::SearchForImageFile(const base::FilePath& path) {
 +  StartImageSearch();
++  const int generation = image_search_generation_;
 +  base::ThreadPool::PostTaskAndReplyWithResult(
 +      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
 +      base::BindOnce(&ReadImageFile, path),
-+      base::BindOnce(&FindBarView::SearchForEncodedImage,
-+                     weak_factory_.GetWeakPtr()));
++      base::BindOnce(
++          [](base::WeakPtr<FindBarView> view, int generation,
++             std::vector<uint8_t> data) {
++            if (!view || !view->image_mode_ ||
++                generation != view->image_search_generation_) {
++              return;
++            }
++            view->SearchForEncodedImage(std::move(data));
++          },
++          weak_factory_.GetWeakPtr(), generation));
 +}
 +
 +void FindBarView::OnMenuPastePng(const std::vector<uint8_t>& png) {
++  if (!GetWebContents()) {
++    return;
++  }
 +  StartImageSearch();
 +  if (png.empty()) {
 +    SetImageStatus(IDS_NEO_IMAGE_MATCH_NO_CLIPBOARD_IMAGE);
@@ -559,14 +571,18 @@
 +
 +void FindBarView::StartImageSearch() {
 +  content::WebContents* contents = GetWebContents();
-+  if (image_contents_ && image_contents_.get() != contents) {
++  if (image_contents_) {
 +    tabs::ClearImageMatches(image_contents_.get());
++  }
++  if (contents && contents != image_contents_.get()) {
++    tabs::ClearImageMatches(contents);
 +  }
 +  image_contents_ = contents ? contents->GetWeakPtr() : nullptr;
 +  if (contents) {
 +    // Text matches would compete with the image outlines.
-+    find_in_page::FindTabHelper::FromWebContents(contents)->StopFinding(
-+        find_in_page::SelectionAction::kClear);
++    if (auto* helper = find_in_page::FindTabHelper::FromWebContents(contents)) {
++      helper->StopFinding(find_in_page::SelectionAction::kClear);
++    }
 +  }
 +  image_mode_ = true;
 +  ++image_search_generation_;
@@ -968,7 +984,7 @@
    void RequestReloadImageForContextNode() override;
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/image_match_compare.cc
-@@ -0,0 +1,396 @@
+@@ -0,0 +1,406 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1169,8 +1185,12 @@
 +      std::min(window.width, window.height) < kMinWindowSide) {
 +    return false;
 +  }
-+  window.x = std::clamp(window.x, 0.0, integral.width - window.width);
-+  window.y = std::clamp(window.y, 0.0, integral.height - window.height);
++  window.width = std::min(window.width, static_cast<double>(integral.width));
++  window.height = std::min(window.height, static_cast<double>(integral.height));
++  window.x = std::clamp(window.x, 0.0,
++                        std::max(0.0, integral.width - window.width));
++  window.y = std::clamp(window.y, 0.0,
++                        std::max(0.0, integral.height - window.height));
 +  return true;
 +}
 +
@@ -1352,14 +1372,20 @@
 +    return best;
 +  }
 +  // Two different crops of one picture: some part of either must still
-+  // appear in the other.
++  // appear in the other. Require sufficient contrast in each crop.
 +  for (const Window& part : Parts(query_)) {
-+    best = std::max(best, Search(image, part.width / part.height,
-+                                 SignatureOf(query_, part)));
++    double part_deviation = 0;
++    const Signature sig = SignatureOf(query_, part, &part_deviation);
++    if (part_deviation >= kMinContrast) {
++      best = std::max(best, Search(image, part.width / part.height, sig));
++    }
 +  }
 +  for (const Window& part : Parts(image)) {
-+    best = std::max(best, Search(query_, part.width / part.height,
-+                                 SignatureOf(image, part)));
++    double part_deviation = 0;
++    const Signature sig = SignatureOf(image, part, &part_deviation);
++    if (part_deviation >= kMinContrast) {
++      best = std::max(best, Search(query_, part.width / part.height, sig));
++    }
 +  }
 +  return best;
 +}
@@ -1427,7 +1453,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_IMAGE_MATCH_COMPARE_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/image_match_finder.cc
-@@ -0,0 +1,365 @@
+@@ -0,0 +1,438 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1440,11 +1466,13 @@
 +#include <utility>
 +#include <vector>
 +
++#include "base/containers/flat_map.h"
 +#include "base/functional/bind.h"
 +#include "base/functional/callback.h"
 +#include "base/functional/callback_helpers.h"
 +#include "base/json/json_writer.h"
 +#include "base/memory/weak_ptr.h"
++#include "base/no_destructor.h"
 +#include "base/strings/string_number_conversions.h"
 +#include "base/strings/utf_string_conversions.h"
 +#include "base/task/sequenced_task_runner.h"
@@ -1459,6 +1487,7 @@
 +#include "chrome/common/image_match_thumbnail.h"
 +#include "chrome/grit/generated_resources.h"
 +#include "content/public/browser/browser_context.h"
++#include "content/public/browser/global_routing_id.h"
 +#include "content/public/browser/render_frame_host.h"
 +#include "content/public/browser/web_contents.h"
 +#include "mojo/public/cpp/bindings/associated_remote.h"
@@ -1470,6 +1499,7 @@
 +namespace {
 +
 +constexpr size_t kMaxShownMatches = 20;
++constexpr size_t kMaxThumbnailedImages = 3000;
 +// Lazy images nearest the viewport are loaded first, at most this many per
 +// page. Pages are never scrolled, so infinite scroll pages do not grow.
 +constexpr int kMaxLoadedImages = 300;
@@ -1510,6 +1540,7 @@
 +
 +struct PageResult {
 +  base::WeakPtr<content::WebContents> contents;
++  content::GlobalRenderFrameHostId frame_id;
 +  std::vector<Match> matches;
 +  uint32_t unloaded_count = 0;
 +  bool loading = false;
@@ -1581,26 +1612,70 @@
 +  }
 +}
 +
++class Scan;
++
++base::flat_map<content::WebContents*, base::WeakPtr<Scan>>& ActiveScans() {
++  static base::NoDestructor<
++      base::flat_map<content::WebContents*, base::WeakPtr<Scan>>>
++      scans;
++  return *scans;
++}
++
 +// Loads nearby lazy images in each page's main frame, then asks for its image
 +// thumbnails and compares them with the query. Deletes itself once every
-+// page answered or the time ran out.
++// page answered, it is cancelled, or the time ran out.
 +class Scan {
 + public:
 +  using Done = base::OnceCallback<void(std::vector<PageResult>)>;
 +
-+  static void Start(std::shared_ptr<const ImageMatcher> matcher,
-+                    const std::vector<content::WebContents*>& pages,
-+                    Done done) {
-+    (new Scan(std::move(matcher), std::move(done)))->Request(pages);
++  static base::WeakPtr<Scan> Start(
++      std::shared_ptr<const ImageMatcher> matcher,
++      const std::vector<content::WebContents*>& pages,
++      Done done) {
++    auto* scan = new Scan(std::move(matcher), std::move(done));
++    base::WeakPtr<Scan> weak = scan->weak_factory_.GetWeakPtr();
++    scan->Request(pages);
++    return weak;
++  }
++
++  void Cancel() {
++    if (finished_) {
++      return;
++    }
++    finished_ = true;
++    Unregister();
++    timeout_.Stop();
++    poll_timer_.Stop();
++    done_.Reset();
++    weak_factory_.InvalidateWeakPtrs();
++    base::SequencedTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE,
++                                                               this);
 +  }
 +
 +  Scan(const Scan&) = delete;
 +  Scan& operator=(const Scan&) = delete;
-+  ~Scan() = default;
++  ~Scan() { Unregister(); }
 +
 + private:
 +  Scan(std::shared_ptr<const ImageMatcher> matcher, Done done)
 +      : matcher_(std::move(matcher)), done_(std::move(done)) {}
++
++  void Unregister() {
++    auto& scans = ActiveScans();
++    for (auto it = scans.begin(); it != scans.end();) {
++      if (!it->second || it->second.get() == this) {
++        it = scans.erase(it);
++      } else {
++        ++it;
++      }
++    }
++  }
++
++  static bool SameLiveFrame(const PageResult& result) {
++    return result.contents && CanScan(result.contents.get()) &&
++           result.contents->GetPrimaryMainFrame()->GetGlobalId() ==
++               result.frame_id;
++  }
 +
 +  void Request(const std::vector<content::WebContents*>& pages) {
 +    results_.resize(pages.size());
@@ -1609,6 +1684,7 @@
 +    load_deadline_ = base::TimeTicks::Now() + kLoadWait;
 +    for (size_t i = 0; i < pages.size(); ++i) {
 +      results_[i].contents = pages[i]->GetWeakPtr();
++      results_[i].frame_id = pages[i]->GetPrimaryMainFrame()->GetGlobalId();
 +      results_[i].loading = true;
 +      results_[i].polling = true;
 +      pages[i]->GetPrimaryMainFrame()->ExecuteJavaScriptInIsolatedWorld(
@@ -1648,7 +1724,7 @@
 +      if (!result.loading) {
 +        continue;
 +      }
-+      if (!result.contents) {
++      if (!SameLiveFrame(result)) {
 +        result.loading = false;
 +        Answered(i);
 +        continue;
@@ -1677,7 +1753,7 @@
 +  void RequestThumbnails(size_t page) {
 +    PageResult& result = results_[page];
 +    result.loading = false;
-+    if (!result.contents) {
++    if (!SameLiveFrame(result)) {
 +      Answered(page);
 +      return;
 +    }
@@ -1693,6 +1769,9 @@
 +  void OnThumbnails(size_t page,
 +                    std::vector<chrome::mojom::ImageThumbnailPtr> thumbnails,
 +                    uint32_t unloaded_count) {
++    if (thumbnails.size() > kMaxThumbnailedImages) {
++      thumbnails.resize(kMaxThumbnailedImages);
++    }
 +    results_[page].unloaded_count = unloaded_count;
 +    std::vector<std::pair<uint32_t, GrayImage>> images;
 +    images.reserve(thumbnails.size());
@@ -1725,10 +1804,13 @@
 +      return;
 +    }
 +    finished_ = true;
++    Unregister();
 +    timeout_.Stop();
 +    poll_timer_.Stop();
 +    weak_factory_.InvalidateWeakPtrs();
-+    std::move(done_).Run(std::move(results_));
++    if (done_) {
++      std::move(done_).Run(std::move(results_));
++    }
 +    // A reply callback may still be running on one of |remotes_|.
 +    base::SequencedTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE,
 +                                                               this);
@@ -1748,7 +1830,13 @@
 +};
 +
 +void ShowInFindBar(ImageSearchDone done, std::vector<PageResult> results) {
-+  if (results.empty() || !results[0].contents) {
++  if (done.IsCancelled()) {
++    return;
++  }
++  if (results.empty() || !results[0].contents ||
++      !CanScan(results[0].contents.get()) ||
++      results[0].contents->GetPrimaryMainFrame()->GetGlobalId() !=
++          results[0].frame_id) {
 +    std::move(done).Run(0, true);
 +    return;
 +  }
@@ -1767,8 +1855,12 @@
 +    return;
 +  }
 +  ClearImageMatches(contents);
-+  Scan::Start(std::move(matcher), {contents},
-+              base::BindOnce(&ShowInFindBar, std::move(done)));
++  base::WeakPtr<Scan> scan =
++      Scan::Start(std::move(matcher), {contents},
++                  base::BindOnce(&ShowInFindBar, std::move(done)));
++  if (scan) {
++    ActiveScans()[contents] = scan;
++  }
 +}
 +
 +}  // namespace
@@ -1789,6 +1881,13 @@
 +}
 +
 +void ClearImageMatches(content::WebContents* contents) {
++  if (auto it = ActiveScans().find(contents); it != ActiveScans().end()) {
++    base::WeakPtr<Scan> scan = it->second;
++    ActiveScans().erase(it);
++    if (scan) {
++      scan->Cancel();
++    }
++  }
 +  RunOnPage(contents, "globalThis.heliumNeoImageMatch?.close()");
 +}
 +
@@ -1837,7 +1936,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_IMAGE_MATCH_FINDER_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/image_match_script.h
-@@ -0,0 +1,216 @@
+@@ -0,0 +1,229 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1979,14 +2078,27 @@
 +// fetch more content. Returns how many are loading.
 +inline constexpr char kImageMatchLoadScript[] = R"JS(
 +(count => {
-+  const lazy = ['data-src', 'data-lazy-src', 'data-original', 'data-lazy', 'data-url'];
++  const lazy = ['data-src', 'data-lazy-src', 'data-original', 'data-lazy'];
 +  const lazySet = ['data-srcset', 'data-lazy-srcset'];
-+  const real = value => value && !value.startsWith('data:');
-+  // Script-driven lazy loading, such as lazysizes, shows an inline or tiny
-+  // placeholder (often a 1x1 or 16x9 gif) until the image scrolls into view.
-+  // Images under 24 pixels are too small to compare anyway.
-+  const placeholder = img => !img.currentSrc || img.currentSrc.startsWith('data:') ||
-+      (img.complete && (img.naturalWidth < 24 || img.naturalHeight < 24));
++  const isHttpUrl = value => {
++    if (!value) return false;
++    try {
++      const u = new URL(value.trim(), document.baseURI);
++      return u.protocol === 'http:' || u.protocol === 'https:';
++    } catch (_) { return false; }
++  };
++  const isHttpSrcset = value => {
++    if (!value) return false;
++    const candidates = value.split(',').map(part => part.trim().split(/\s+/)[0]).filter(Boolean);
++    return candidates.length > 0 && candidates.every(isHttpUrl);
++  };
++  // Script-driven lazy loading shows an inline data: placeholder or empty src
++  // until the image scrolls into view. Never overwrite an already-loaded small
++  // HTTP(S) icon or promote 1x1 tracking pixels.
++  const placeholder = (img, rect) =>
++      rect.width >= 24 && rect.height >= 24 &&
++      (!img.currentSrc || img.currentSrc.startsWith('data:') ||
++       (img.complete && img.naturalWidth === 0));
 +  // With srcset descriptors in widths, 'auto' sizes come from the layout.
 +  const sizes = (node, img) => {
 +    const value = node.getAttribute('data-sizes');
@@ -2005,10 +2117,10 @@
 +  };
 +  const waiting = [];
 +  for (const img of document.getElementsByTagName('img')) {
-+    const standIn = placeholder(img);
++    const rect = img.getBoundingClientRect();
++    const standIn = placeholder(img, rect);
 +    if (img.complete && !standIn) continue;
 +    // Collapsed placeholders still sit roughly where the image will be.
-+    const rect = img.getBoundingClientRect();
 +    const distance = Math.max(0, rect.top - innerHeight, -rect.bottom);
 +    waiting.push({img, standIn, distance});
 +  }
@@ -2020,20 +2132,20 @@
 +      let changed = false;
 +      const picture = img.parentElement?.tagName === 'PICTURE' ? img.parentElement : null;
 +      for (const source of picture ? picture.querySelectorAll('source') : []) {
-+        const set = lazySet.map(name => source.getAttribute(name)).find(real);
++        const set = lazySet.map(name => source.getAttribute(name)).find(isHttpSrcset);
 +        if (set && source.getAttribute('srcset') !== set) {
 +          sizes(source, img);
 +          source.srcset = set;
 +          changed = true;
 +        }
 +      }
-+      const set = lazySet.map(name => img.getAttribute(name)).find(real);
++      const set = lazySet.map(name => img.getAttribute(name)).find(isHttpSrcset);
 +      if (set && img.getAttribute('srcset') !== set) {
 +        sizes(img, img);
 +        img.srcset = set;
 +        changed = true;
 +      }
-+      const src = lazy.map(name => img.getAttribute(name)).find(real);
++      const src = lazy.map(name => img.getAttribute(name)).find(isHttpUrl);
 +      if (src && img.getAttribute('src') !== src) {
 +        img.src = src;
 +        changed = true;

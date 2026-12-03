@@ -8,12 +8,18 @@
  #include "components/sessions/content/session_tab_helper.h"
  #include "content/public/browser/devtools_agent_host.h"
  #include "content/public/browser/navigation_controller.h"
-@@ -61,7 +62,7 @@ void PaneSettings::RestoreFromExtraData(
+@@ -61,7 +62,13 @@ void PaneSettings::RestoreFromExtraData(
    auto* settings = GetOrCreate(contents);
    if (auto it = data.find(kMobileKey); it != data.end()) {
++    // Reload if the restored tab already started or committed a load with the
++    // desktop user agent before extra data was applied.
++    const bool already_loading_or_loaded =
++        contents->IsLoading() ||
++        contents->GetController().GetLastCommittedEntry() != nullptr;
      settings->SetMobileEnabled(it->second == "1" || it->second == "2",
 -                               it->second == "2");
-+                               it->second == "2", /*reload=*/false);
++                               it->second == "2",
++                               /*reload=*/already_loading_or_loaded);
    }
    int seconds = 0;
    if (auto it = data.find(kRefreshKey);

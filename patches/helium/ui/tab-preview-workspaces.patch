@@ -565,7 +565,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_PANE_SETTINGS_GEOMETRY_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/pane_settings_menu_model.cc
-@@ -0,0 +1,211 @@
+@@ -0,0 +1,213 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -695,6 +695,9 @@
 +  auto mobile_contents = tab_->GetContents()->Clone();
 +  auto* desktop = desktop_contents.get();
 +  auto* mobile = mobile_contents.get();
++  // Install mobile emulation before inserting/activating so the initial load
++  // uses the mobile user agent and viewport.
++  PaneSettings::GetOrCreate(mobile)->SetMobileEnabled(true);
 +  model_->InsertWebContentsAt(model_->count(), std::move(desktop_contents),
 +                              AddTabTypes::ADD_ACTIVE);
 +  model_->InsertWebContentsAt(model_->count(), std::move(mobile_contents), 0);
@@ -710,7 +713,6 @@
 +                        split_tabs::SplitTabVisualData(
 +                            split_tabs::SplitTabLayout::kSideBySide, 0.65),
 +                        split_tabs::SplitTabCreatedSource::kTabContextMenu);
-+  PaneSettings::GetOrCreate(mobile)->SetMobileEnabled(true);
 +  if (auto* session = SessionServiceFactory::GetForProfileIfExisting(
 +          browser->GetProfile())) {
 +    session->TabRestored(desktop, false);
@@ -1013,17 +1015,19 @@
  #include "components/tab_groups/tab_group_id.h"
  #include "components/tabs/public/tab_interface.h"
  #include "content/public/browser/navigation_handle.h"
-@@ -412,6 +417,49 @@ TabGroupId TabGroupSyncDelegateDesktop::
+@@ -412,6 +417,56 @@ TabGroupId TabGroupSyncDelegateDesktop::
        service_->GetGroup(saved_group.saved_guid());
  
    listener_->ConnectToLocalTabGroup(*saved_group2, tab_guid_mapping);
 +
 +  auto* browser = tab_strip_model->delegate()->GetBrowserWindowInterface();
 +  const auto* workspace =
-+      browser->GetProfile()
-+          ->GetPrefs()
-+          ->GetDict("helium.preview_workspaces")
-+          .FindDict(saved_group.saved_guid().AsLowercaseString());
++      browser && browser->GetProfile()
++          ? browser->GetProfile()
++                ->GetPrefs()
++                ->GetDict("helium.preview_workspaces")
++                .FindDict(saved_group.saved_guid().AsLowercaseString())
++          : nullptr;
 +  if (workspace) {
 +    const auto* settings_by_tab = workspace->FindDict("tabs");
 +    tabs::TabInterface* desktop = nullptr;
@@ -1052,12 +1056,17 @@
 +    }
 +    if (desktop && mobile && desktop != mobile && !desktop->IsSplit() &&
 +        !mobile->IsSplit()) {
-+      tab_strip_model->AddToNewSplit(
-+          {tab_strip_model->GetIndexOfTab(desktop),
-+           tab_strip_model->GetIndexOfTab(mobile)},
-+          split_tabs::SplitTabVisualData(
-+              split_tabs::SplitTabLayout::kSideBySide, 0.65),
-+          split_tabs::SplitTabCreatedSource::kTabContextMenu);
++      const int desktop_index = tab_strip_model->GetIndexOfTab(desktop);
++      const int mobile_index = tab_strip_model->GetIndexOfTab(mobile);
++      if (desktop_index != TabStripModel::kNoTab &&
++          mobile_index != TabStripModel::kNoTab) {
++        std::vector<int> split_indices = {desktop_index, mobile_index};
++        std::ranges::sort(split_indices);
++        tab_strip_model->RestoreSplit(
++            split_tabs::SplitTabId::GenerateNew(), split_indices,
++            split_tabs::SplitTabVisualData(
++                split_tabs::SplitTabLayout::kSideBySide, 0.65));
++      }
 +    }
 +  }
    return tab_group_id;
