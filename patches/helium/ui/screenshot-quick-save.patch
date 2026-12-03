@@ -30,7 +30,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_SHARING_HUB_SCREENSHOT_SCREENSHOT_QUICK_SAVE_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/sharing_hub/screenshot/screenshot_quick_save.cc
-@@ -0,0 +1,291 @@
+@@ -0,0 +1,298 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -137,8 +137,10 @@
 +  if (BrowserWindowInterface* browser =
 +          GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
 +              web_contents.get())) {
-+    SharingHubWindowController::From(browser)->ShowScreenshotCapturedBubble(
-+        web_contents.get(), capture, download_guid);
++    if (auto* controller = SharingHubWindowController::From(browser)) {
++      controller->ShowScreenshotCapturedBubble(web_contents.get(), capture,
++                                               download_guid);
++    }
 +  }
 +}
 +
@@ -189,6 +191,7 @@
 +  ~SavedScreenshotWatcher() override = default;
 +
 +  void Stop() {
++    helium::ClearDownloadTargetPath(item_->GetGuid());
 +    item_->RemoveObserver(this);
 +    delete this;
 +  }
@@ -296,9 +299,13 @@
 +  Profile* profile =
 +      Profile::FromBrowserContext(web_contents->GetBrowserContext());
 +  PrefService* prefs = profile->GetPrefs();
-+  base::FilePath directory = prefs->GetFilePath(kScreenshotDirectoryPref);
-+  if (directory.empty()) {
-+    directory = DownloadPrefs::FromBrowserContext(profile)->DownloadPath();
++  DownloadPrefs* download_prefs = DownloadPrefs::FromBrowserContext(profile);
++  base::FilePath directory = download_prefs->IsDownloadPathManaged()
++                                 ? download_prefs->DownloadPath()
++                                 : prefs->GetFilePath(kScreenshotDirectoryPref);
++  if (directory.empty() || !directory.IsAbsolute() ||
++      directory.ReferencesParent()) {
++    directory = download_prefs->DownloadPath();
 +  }
 +  base::ThreadPool::PostTaskAndReplyWithResult(
 +      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
@@ -437,11 +444,12 @@
    bool hdr_detected_ = false;
 --- a/chrome/browser/ui/views/sharing_hub/screenshot/screenshot_captured_bubble.cc
 +++ b/chrome/browser/ui/views/sharing_hub/screenshot/screenshot_captured_bubble.cc
-@@ -9,8 +9,8 @@
+@@ -9,8 +9,9 @@
  
  #include "base/containers/span.h"
  #include "base/functional/bind.h"
 +#include "base/files/file_util.h"
++#include "base/files/important_file_writer.h"
  #include "base/i18n/time_formatting.h"
 -#include "base/uuid.h"
  #include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
@@ -663,9 +671,10 @@
      return;
    }
    auto automatic = AutomaticFields();
-@@ -756,25 +777,13 @@ void ScreenshotCapturedBubble::SaveCaptu
+@@ -756,26 +777,14 @@ void ScreenshotCapturedBubble::SaveCaptu
                     base::UTF16ToUTF8(captured_by_->GetText()));
-   prefs->SetInteger(kScreenshotFormatPref, static_cast<int>(format));
+   if (format_user_selected_ || !(hdr_detected_ && preserve_hdr_->GetChecked()))
+     prefs->SetInteger(kScreenshotFormatPref, static_cast<int>(format));
    prefs->SetBoolean(kScreenshotBundlePref, bundle);
 -  prefs->SetBoolean(kScreenshotQuickSavePref, quick_save_->GetChecked());
 -  if (quick_save_->GetChecked() &&
@@ -690,7 +699,7 @@
    base::ThreadPool::PostTaskAndReplyWithResult(
        FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
        base::BindOnce(&CreateScreenshotExport,
-@@ -788,86 +797,78 @@ void ScreenshotCapturedBubble::SaveCaptu
+@@ -788,86 +797,111 @@ void ScreenshotCapturedBubble::SaveCaptu
  }
  
  void ScreenshotCapturedBubble::ExportReady(ScreenshotExport result) {
@@ -734,10 +743,45 @@
 -    std::unique_ptr<std::string> archive,
 -    std::string extension,
 -    std::unique_ptr<content::BlobHandle> blob) {
-+  item->Rename(new_name,
-+               base::BindOnce(&ScreenshotCapturedBubble::Renamed,
-+                              weak_factory_.GetWeakPtr(),
-+                              std::move(result.bytes)));
++  // Decouple the rename -> atomic write continuation from the bubble's lifetime
++  // so closing the bubble mid-rename never leaves old bytes under a new
++  // extension.
++  base::WeakPtr<Profile> profile =
++      web_contents_
++          ? Profile::FromBrowserContext(web_contents_->GetBrowserContext())
++                ->GetWeakPtr()
++          : nullptr;
++  item->Rename(
++      new_name,
++      base::BindOnce(
++          [](base::WeakPtr<ScreenshotCapturedBubble> bubble,
++             base::WeakPtr<Profile> profile, std::string guid,
++             std::string bytes,
++             download::DownloadItem::DownloadRenameResult result) {
++            if (bubble) {
++              bubble->Renamed(std::move(bytes), result);
++              return;
++            }
++            if (result != download::DownloadItem::SUCCESS || !profile) {
++              return;
++            }
++            download::DownloadItem* item =
++                profile->GetDownloadManager()->GetDownloadByGuid(guid);
++            if (!item || item->GetState() != download::DownloadItem::COMPLETE ||
++                item->GetFileExternallyRemoved()) {
++              return;
++            }
++            base::ThreadPool::PostTask(
++                FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
++                base::BindOnce(
++                    [](const base::FilePath& path, const std::string& data) {
++                      base::ImportantFileWriter::WriteFileAtomically(path,
++                                                                     data);
++                    },
++                    item->GetTargetFilePath(), std::move(bytes)));
++          },
++          weak_factory_.GetWeakPtr(), std::move(profile), download_guid_,
++          std::move(result.bytes)));
 +}
 +
 +void ScreenshotCapturedBubble::Renamed(
@@ -758,13 +802,11 @@
 +    ShowStatus(IDS_NEO_CAPTURE_FILE_GONE);
 +    return;
 +  }
-+  // Rewrite the file in place, which keeps its extended attributes, such as
-+  // where it was downloaded from.
 +  base::ThreadPool::PostTaskAndReplyWithResult(
 +      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
 +      base::BindOnce(
 +          [](const base::FilePath& path, const std::string& bytes) {
-+            return base::WriteFile(path, bytes);
++            return base::ImportantFileWriter::WriteFileAtomically(path, bytes);
 +          },
 +          item->GetTargetFilePath(), std::move(bytes)),
 +      base::BindOnce(&ScreenshotCapturedBubble::FileWritten,
@@ -962,13 +1004,18 @@
  namespace views {
  class ImageView;
  }  // namespace views
-@@ -31,9 +36,17 @@ class HeliumDownloadOverlay : public vie
+@@ -31,14 +36,22 @@ class HeliumDownloadOverlay : public vie
                                public download::DownloadItem::Observer {
   public:
    // Shows the overlay for `item`, which must be complete, in place of the one
 -  // already shown in the window.
 +  // already shown in the window. Does nothing if it already shows `item`.
    static void Show(BrowserView* browser_view, download::DownloadItem* item);
+ 
+   // Suppresses showing the overlay for `item` until post-processing finishes.
+   static void SetOverlaySuppressed(download::DownloadItem* item,
+                                    bool suppressed);
+   static bool IsOverlaySuppressed(download::DownloadItem* item);
  
 +  // Adds a button with `icon` after the overlay's own buttons, behind a
 +  // separator, whenever it shows `item`. Pressing it closes the overlay and
@@ -989,17 +1036,16 @@
    void SetHovered(bool hovered);
    void OnFileIconLoaded(gfx::Image icon);
    void Close();
-@@ -64,6 +78,7 @@ class HeliumDownloadOverlay : public vie
-   base::OneShotTimer close_timer_;
+@@ -68,5 +82,6 @@ class HeliumDownloadOverlay : public vie
    base::CancelableTaskTracker icon_tracker_;
-   std::unique_ptr<views::Widget> widget_;
-+  bool closing_ = false;
+   bool closing_ = false;
+   bool dragging_ = false;
++  bool running_extra_action_ = false;
    base::WeakPtrFactory<HeliumDownloadOverlay> weak_factory_{this};
  };
- 
 --- a/chrome/browser/ui/views/download/bubble/helium_download_overlay.cc
 +++ b/chrome/browser/ui/views/download/bubble/helium_download_overlay.cc
-@@ -4,12 +4,15 @@
+@@ -4,11 +4,13 @@
  
  #include "chrome/browser/ui/views/download/bubble/helium_download_overlay.h"
  
@@ -1011,11 +1057,9 @@
  #include "base/functional/callback.h"
 +#include "base/memory/raw_ref.h"
  #include "base/no_destructor.h"
-+#include "base/supports_user_data.h"
+ #include "base/supports_user_data.h"
  #include "base/task/single_thread_task_runner.h"
- #include "chrome/app/vector_icons/vector_icons.h"
- #include "chrome/browser/browser_process.h"
-@@ -25,11 +28,13 @@
+@@ -25,11 +27,13 @@
  #include "ui/base/mojom/dialog_button.mojom.h"
  #include "ui/display/screen.h"
  #include "ui/gfx/text_elider.h"
@@ -1029,10 +1073,11 @@
  #include "ui/views/layout/box_layout.h"
  #include "ui/views/view_class_properties.h"
  
-@@ -41,6 +46,19 @@ constexpr int kFileIconSize = 32;
+@@ -41,6 +45,19 @@ constexpr int kFileIconSize = 32;
  constexpr int kButtonIconSize = 18;
  constexpr int kMaxNameWidth = 220;
  constexpr base::TimeDelta kCloseDelay = base::Seconds(6);
+ constexpr char kSuppressedKey[] = "helium_download_overlay_suppressed";
 +constexpr char kExtraActionKey[] = "helium_download_overlay_extra_action";
 +
 +// The button SetExtraAction() adds for a download.
@@ -1047,10 +1092,8 @@
 +  const base::RepeatingClosure callback;
 +};
  
- ui::ImageModel DefaultIcon() {
-   return ui::ImageModel::FromVectorIcon(vector_icons::kDraftIcon,
-@@ -123,6 +141,9 @@ void HeliumDownloadOverlay::Show(Browser
-                                  download::DownloadItem* item) {
+ struct OverlaySuppressed : public base::SupportsUserData::Data {};
+@@ -144,5 +161,8 @@ void HeliumDownloadOverlay::Show(Browser
    CHECK_EQ(item->GetState(), download::DownloadItem::COMPLETE);
    if (auto it = Overlays().find(browser_view); it != Overlays().end()) {
 +    if (it->second->item_ == item && !it->second->closing_) {
@@ -1059,7 +1102,7 @@
      it->second->Close();
    }
    auto* overlay = new HeliumDownloadOverlay(browser_view, item);
-@@ -137,6 +158,16 @@ void HeliumDownloadOverlay::Show(Browser
+@@ -154,6 +174,16 @@ void HeliumDownloadOverlay::Show(Browser
                       overlay->weak_factory_.GetWeakPtr()));
  }
  
@@ -1076,7 +1119,7 @@
  HeliumDownloadOverlay::HeliumDownloadOverlay(BrowserView* browser_view,
                                               download::DownloadItem* item)
      : views::BubbleDialogDelegate(browser_view, views::BubbleBorder::FLOAT),
-@@ -202,6 +233,22 @@ HeliumDownloadOverlay::HeliumDownloadOve
+@@ -219,6 +249,22 @@ HeliumDownloadOverlay::HeliumDownloadOve
    drag->GetViewAccessibility().SetName(l10n_util::GetStringFUTF16(
        IDS_HELIUM_DOWNLOAD_OVERLAY_DRAG_ACCESSIBILITY, file_name));
  
@@ -1099,11 +1142,15 @@
    SetContentsView(std::move(contents));
  
    IconManager* icon_manager = g_browser_process->icon_manager();
-@@ -291,6 +338,20 @@ void HeliumDownloadOverlay::StartDrag()
+@@ -329,6 +375,24 @@ void HeliumDownloadOverlay::StartDrag()
    }
  }
  
 +void HeliumDownloadOverlay::RunExtraAction() {
++  if (closing_) {
++    return;
++  }
++  running_extra_action_ = true;
 +  base::RepeatingClosure callback;
 +  if (item_) {
 +    if (const auto* action =
@@ -1120,14 +1167,16 @@
  void HeliumDownloadOverlay::SetHovered(bool hovered) {
    if (hovered) {
      close_timer_.Stop();
-@@ -311,6 +372,7 @@ void HeliumDownloadOverlay::OnFileIconLo
- }
- 
- void HeliumDownloadOverlay::Close() {
-+  closing_ = true;
-   close_timer_.Stop();
-   if (widget_) {
-     widget_->Close();
+@@ -369,4 +433,9 @@ void HeliumDownloadOverlay::OnClosed(vie
+   if (item_) {
++    // Release large capture bitmaps/context once the overlay is dismissed
++    // without launching the extra action.
++    if (!running_extra_action_) {
++      item_->RemoveUserData(kExtraActionKey);
++    }
+     item_->RemoveObserver(this);
+     item_ = nullptr;
+   }
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
 @@ -14806,7 +14806,7 @@ Check your passwords anytime in <ph name

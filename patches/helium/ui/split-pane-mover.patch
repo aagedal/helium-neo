@@ -45,7 +45,7 @@
    UpdatePaneResizeAreas();
 +  if (pane_mover_) {
 +    pane_mover_->Reset();
-+  } else if (GetWidget()) {
++  } else if (GetWidget() && browser_view_->GetIsNormalType()) {
 +    pane_mover_ = std::make_unique<SplitPaneMover>(
 +        this, browser_view_->browser()->tab_strip_model());
 +  }
@@ -85,7 +85,7 @@
  
 --- /dev/null
 +++ b/chrome/browser/ui/views/frame/split_pane_mover.cc
-@@ -0,0 +1,423 @@
+@@ -0,0 +1,512 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -99,6 +99,7 @@
 +#include "base/functional/bind.h"
 +#include "base/i18n/rtl.h"
 +#include "base/task/sequenced_task_runner.h"
++#include "build/build_config.h"
 +#include "cc/paint/paint_flags.h"
 +#include "chrome/app/vector_icons/vector_icons.h"
 +#include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -140,7 +141,11 @@
 +constexpr float kSwapAreaEnd = 0.7f;
 +constexpr int kModifiers = ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN |
 +                           ui::EF_ALT_DOWN | ui::EF_COMMAND_DOWN;
++#if BUILDFLAG(IS_MAC)
 +constexpr int kRevealModifiers = ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN;
++#else
++constexpr int kRevealModifiers = ui::EF_CONTROL_DOWN | ui::EF_SHIFT_DOWN;
++#endif
 +
 +// Marks where the dragged pane will go.
 +class Indicator : public views::View {
@@ -253,7 +258,13 @@
 +  StartMonitoring();
 +}
 +
-+SplitPaneMover::~SplitPaneMover() = default;
++SplitPaneMover::~SplitPaneMover() {
++  dragging_ = false;
++  widget_observation_.Reset();
++  event_monitor_.reset();
++  handle_widget_.reset();
++  indicator_widget_.reset();
++}
 +
 +void SplitPaneMover::Reset() {
 +  if (dragging_ && handle_widget_) {
@@ -261,12 +272,34 @@
 +    handle_widget_->ReleaseCapture();
 +  }
 +  dragging_ = false;
++  dragged_tab_ = tabs::TabHandle::Null();
++  dragged_split_.reset();
 +  target_.reset();
 +  HideIndicator();
 +  handle_pane_.reset();
 +  if (handle_widget_) {
 +    handle_widget_->Hide();
 +  }
++}
++
++void SplitPaneMover::OnWidgetActivationChanged(views::Widget* widget,
++                                               bool active) {
++  if (!active) {
++    Reset();
++  }
++}
++
++void SplitPaneMover::OnWidgetVisibilityChanged(views::Widget* widget,
++                                               bool visible) {
++  if (!visible) {
++    Reset();
++  }
++}
++
++void SplitPaneMover::OnWidgetDestroying(views::Widget* widget) {
++  Reset();
++  event_monitor_.reset();
++  widget_observation_.Reset();
 +}
 +
 +void SplitPaneMover::OnEvent(const ui::Event& event) {
@@ -290,10 +323,18 @@
 +        case ui::VKEY_RSHIFT:
 +          flags &= ~ui::EF_SHIFT_DOWN;
 +          break;
++#if BUILDFLAG(IS_MAC)
 +        case ui::VKEY_LWIN:
 +        case ui::VKEY_RWIN:
 +          flags &= ~ui::EF_COMMAND_DOWN;
 +          break;
++#else
++        case ui::VKEY_CONTROL:
++        case ui::VKEY_LCONTROL:
++        case ui::VKEY_RCONTROL:
++          flags &= ~ui::EF_CONTROL_DOWN;
++          break;
++#endif
 +        default:
 +          break;
 +      }
@@ -307,6 +348,7 @@
 +  if (!widget || !widget->GetNativeWindow()) {
 +    return;
 +  }
++  widget_observation_.Observe(widget);
 +  event_monitor_ = views::EventMonitor::CreateWindowMonitor(
 +      this, widget->GetNativeWindow(),
 +      {ui::EventType::kMouseMoved, ui::EventType::kKeyPressed,
@@ -315,6 +357,14 @@
 +
 +void SplitPaneMover::UpdateHandle(bool modifiers_down) {
 +  if (dragging_) {
++    return;
++  }
++  views::Widget* const widget = multi_contents_view_->GetWidget();
++  if (!widget || !widget->IsActive()) {
++    handle_pane_.reset();
++    if (handle_widget_) {
++      handle_widget_->Hide();
++    }
 +    return;
 +  }
 +  handle_pane_ =
@@ -328,8 +378,7 @@
 +    return;
 +  }
 +  if (!handle_widget_) {
-+    handle_widget_ = CreatePopup(multi_contents_view_->GetWidget(),
-+                                 /*accept_events=*/true);
++    handle_widget_ = CreatePopup(widget, /*accept_events=*/true);
 +    handle_widget_->SetContentsView(std::make_unique<Handle>(this));
 +  }
 +  const gfx::Rect pane = PaneBoundsInScreen(*handle_pane_);
@@ -398,8 +447,31 @@
 +}
 +
 +void SplitPaneMover::OnDragStarted() {
-+  dragging_ = handle_pane_.has_value();
++  dragging_ = false;
++  dragged_tab_ = tabs::TabHandle::Null();
++  dragged_split_.reset();
 +  target_.reset();
++  if (!handle_pane_) {
++    return;
++  }
++  tabs::TabInterface* tab = tab_strip_model_->GetActiveTab();
++  if (!tab) {
++    return;
++  }
++  dragged_split_ = tab->GetSplit();
++  if (dragged_split_) {
++    const std::vector<tabs::TabInterface*> panes =
++        tab_strip_model_->GetSplitData(*dragged_split_)->ListTabs();
++    if (*handle_pane_ >= panes.size()) {
++      dragged_split_.reset();
++      return;
++    }
++    tab = panes[*handle_pane_];
++  } else if (*handle_pane_ != 0) {
++    return;
++  }
++  dragged_tab_ = tab->GetHandle();
++  dragging_ = true;
 +}
 +
 +void SplitPaneMover::OnDragged(const gfx::Point& point_in_screen) {
@@ -445,6 +517,10 @@
 +    return;
 +  }
 +  dragging_ = false;
++  const tabs::TabHandle dragged_tab =
++      std::exchange(dragged_tab_, tabs::TabHandle::Null());
++  const std::optional<split_tabs::SplitTabId> dragged_split = dragged_split_;
++  dragged_split_.reset();
 +  const std::optional<size_t> pane = handle_pane_;
 +  const std::optional<Target> target = target_;
 +  target_.reset();
@@ -459,14 +535,18 @@
 +  // Rearranging recreates the split, which resets this object; leave the
 +  // handle's event first.
 +  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-+      FROM_HERE, base::BindOnce(&SplitPaneMover::Apply,
-+                                weak_factory_.GetWeakPtr(), *pane, *target));
++      FROM_HERE,
++      base::BindOnce(&SplitPaneMover::Apply, weak_factory_.GetWeakPtr(),
++                     dragged_tab, dragged_split, *pane, *target));
 +}
 +
 +void SplitPaneMover::ShowIndicator(const gfx::Rect& bounds_in_screen) {
++  views::Widget* const widget = multi_contents_view_->GetWidget();
++  if (!widget) {
++    return;
++  }
 +  if (!indicator_widget_) {
-+    indicator_widget_ = CreatePopup(multi_contents_view_->GetWidget(),
-+                                    /*accept_events=*/false);
++    indicator_widget_ = CreatePopup(widget, /*accept_events=*/false);
 +    indicator_widget_->SetContentsView(std::make_unique<Indicator>());
 +  }
 +  indicator_widget_->SetBounds(bounds_in_screen);
@@ -481,16 +561,20 @@
 +  }
 +}
 +
-+void SplitPaneMover::Apply(size_t pane, const Target& target) {
++void SplitPaneMover::Apply(tabs::TabHandle dragged_tab,
++                           std::optional<split_tabs::SplitTabId> dragged_split,
++                           size_t pane,
++                           const Target& target) {
 +  const tabs::TabInterface* active = tab_strip_model_->GetActiveTab();
-+  if (!active || !active->GetSplit()) {
++  if (!active || !active->GetSplit() || !dragged_split ||
++      *active->GetSplit() != *dragged_split) {
 +    return;
 +  }
 +  const split_tabs::SplitTabId split = *active->GetSplit();
 +  const split_tabs::SplitTabData* data = tab_strip_model_->GetSplitData(split);
 +  std::vector<tabs::TabInterface*> tabs = data->ListTabs();
 +  if (pane >= tabs.size() || target.pane >= tabs.size() ||
-+      pane == target.pane) {
++      pane == target.pane || tabs[pane] != dragged_tab.Get()) {
 +    return;
 +  }
 +  split_tabs::SplitLayoutTree tree = data->visual_data()->GetTree(tabs.size());
@@ -506,12 +590,17 @@
 +    tabs.insert(tabs.begin() + position, moved);
 +  }
 +  if (tab_strip_model_->SetSplitPanes(split, tabs, std::move(tree))) {
-+    tab_strip_model_->ActivateTabAt(tab_strip_model_->GetIndexOfTab(moved));
++    if (tabs::TabInterface* const resolved = dragged_tab.Get()) {
++      const int index = tab_strip_model_->GetIndexOfTab(resolved);
++      if (index != TabStripModel::kNoTab) {
++        tab_strip_model_->ActivateTabAt(index);
++      }
++    }
 +  }
 +}
 --- /dev/null
 +++ b/chrome/browser/ui/views/frame/split_pane_mover.h
-@@ -0,0 +1,85 @@
+@@ -0,0 +1,101 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -524,10 +613,14 @@
 +
 +#include "base/memory/raw_ptr.h"
 +#include "base/memory/weak_ptr.h"
++#include "base/scoped_observation.h"
 +#include "components/split_tabs/split_layout_tree.h"
++#include "components/split_tabs/split_tab_id.h"
++#include "components/tabs/public/tab_interface.h"
 +#include "ui/events/event_observer.h"
 +#include "ui/gfx/geometry/point.h"
 +#include "ui/gfx/geometry/rect.h"
++#include "ui/views/widget/widget_observer.h"
 +
 +class MultiContentsView;
 +class TabStripModel;
@@ -541,7 +634,7 @@
 +// is held, the pane under the pointer shows a handle in its top-left corner.
 +// Dragging the handle onto the edge of another pane moves the pane to that side
 +// of it; dropping it in the middle of a pane swaps the two.
-+class SplitPaneMover : public ui::EventObserver {
++class SplitPaneMover : public ui::EventObserver, public views::WidgetObserver {
 + public:
 +  SplitPaneMover(MultiContentsView* multi_contents_view,
 +                 TabStripModel* tab_strip_model);
@@ -554,6 +647,11 @@
 +
 +  // ui::EventObserver:
 +  void OnEvent(const ui::Event& event) override;
++
++  // views::WidgetObserver:
++  void OnWidgetActivationChanged(views::Widget* widget, bool active) override;
++  void OnWidgetVisibilityChanged(views::Widget* widget, bool visible) override;
++  void OnWidgetDestroying(views::Widget* widget) override;
 +
 + private:
 +  class Handle;
@@ -582,16 +680,23 @@
 +  void ShowIndicator(const gfx::Rect& bounds_in_screen);
 +  void HideIndicator();
 +  // Moves or swaps the dragged pane.
-+  void Apply(size_t pane, const Target& target);
++  void Apply(tabs::TabHandle dragged_tab,
++             std::optional<split_tabs::SplitTabId> dragged_split,
++             size_t pane,
++             const Target& target);
 +
 +  const raw_ptr<MultiContentsView> multi_contents_view_;
 +  const raw_ptr<TabStripModel> tab_strip_model_;
++  base::ScopedObservation<views::Widget, views::WidgetObserver>
++      widget_observation_{this};
 +  std::unique_ptr<views::EventMonitor> event_monitor_;
 +  std::unique_ptr<views::Widget> handle_widget_;
 +  std::unique_ptr<views::Widget> indicator_widget_;
 +  // The pane showing the handle.
 +  std::optional<size_t> handle_pane_;
 +  bool dragging_ = false;
++  tabs::TabHandle dragged_tab_ = tabs::TabHandle::Null();
++  std::optional<split_tabs::SplitTabId> dragged_split_;
 +  std::optional<Target> target_;
 +  base::WeakPtrFactory<SplitPaneMover> weak_factory_{this};
 +};

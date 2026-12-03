@@ -1057,12 +1057,12 @@
 +    return;
 +  }
 +
++  menu_runner_.reset();
++  context_menu_model_.reset();
 +  if (on_menu_will_show_) {
 +    on_menu_will_show_.Run();
 +  }
 +
-+  menu_runner_.reset();
-+  context_menu_model_.reset();
 +  menu_model_ =
 +      std::make_unique<HeliumSpacesMenuModel>(browser_, GetColorProvider());
 +  menu_runner_ = std::make_unique<views::MenuRunner>(
@@ -1090,6 +1090,8 @@
 +    return;
 +  }
 +
++  menu_runner_.reset();
++  menu_model_.reset();
 +  if (on_menu_will_show_) {
 +    on_menu_will_show_.Run();
 +  }
@@ -1097,8 +1099,6 @@
 +  const ui::ColorProvider* cp = GetColorProvider();
 +  const bool dark_mode =
 +      cp ? color_utils::IsDark(cp->GetColor(kColorToolbar)) : true;
-+  menu_runner_.reset();
-+  menu_model_.reset();
 +  context_menu_model_ = std::make_unique<HeliumSpaceContextMenuModel>(
 +      browser_, active_space_id, dark_mode);
 +  menu_runner_ = std::make_unique<views::MenuRunner>(
@@ -1531,9 +1531,9 @@
 +  bool pending_scroll_to_active_ = false;
 +  std::string active_space_id_;
 +
++  std::unique_ptr<ExpandOnHoverLock> expand_on_hover_lock_;
 +  std::unique_ptr<HeliumSpaceContextMenuModel> context_menu_model_;
 +  std::unique_ptr<views::MenuRunner> context_menu_runner_;
-+  std::unique_ptr<ExpandOnHoverLock> expand_on_hover_lock_;
 +
 +  base::CallbackListSubscription collapse_subscription_;
 +  base::CallbackListSubscription spaces_state_subscription_;
@@ -1542,7 +1542,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_TABS_VERTICAL_HELIUM_SPACES_SWITCHER_VIEW_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/tabs/vertical/helium_spaces_switcher_view.cc
-@@ -0,0 +1,760 @@
+@@ -0,0 +1,766 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -2024,6 +2024,12 @@
 +}
 +
 +HeliumSpacesSwitcherView::~HeliumSpacesSwitcherView() {
++  if (collapsed_button_) {
++    collapsed_button_->SetOnMenuWillShowCallback({});
++    collapsed_button_->SetOnMenuClosedCallback({});
++  }
++  context_menu_runner_.reset();
++  expand_on_hover_lock_.reset();
 +  TabStripModelObserver::StopObservingAll(this);
 +}
 +
@@ -2133,11 +2139,11 @@
 +    return;
 +  }
 +
++  context_menu_runner_.reset();
 +  OnMenuWillShow();
 +  const ui::ColorProvider* cp = GetColorProvider();
 +  const bool dark_mode =
 +      cp ? color_utils::IsDark(cp->GetColor(kColorToolbar)) : true;
-+  context_menu_runner_.reset();
 +  context_menu_model_ = std::make_unique<HeliumSpaceContextMenuModel>(
 +      browser_, space_id, dark_mode);
 +  context_menu_runner_ = std::make_unique<views::MenuRunner>(

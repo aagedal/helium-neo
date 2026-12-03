@@ -1,6 +1,6 @@
 --- a/chrome/browser/helium_webkit_streaming_mac.mm
 +++ b/chrome/browser/helium_webkit_streaming_mac.mm
-@@ -1123,17 +1123,49 @@ class WebKitStreamingThrottle : public c
+@@ -1123,17 +1123,53 @@ class WebKitStreamingThrottle : public c
    explicit WebKitStreamingThrottle(
        content::NavigationThrottleRegistry& registry)
        : NavigationThrottle(registry) {}
@@ -28,6 +28,10 @@
 +    if (redirect) {
 +      handle->RemoveRequestHeader(kWebKitRequestHeader);
 +      return result;
++    }
++    if (!handle->IsInPrimaryMainFrame() || handle->IsPost() ||
++        handle->IsRendererInitiated()) {
++      return CANCEL_AND_IGNORE;
 +    }
 +    // Never start another navigation inside a NavigationThrottle callback.
 +    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(

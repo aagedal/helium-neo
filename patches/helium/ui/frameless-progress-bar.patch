@@ -26,7 +26,7 @@
  #include "chrome/browser/ui/views/new_tab_footer/footer_web_view.h"
  #include "chrome/common/chrome_features.h"
  #include "components/search/ntp_features.h"
-@@ -88,6 +90,21 @@ ContentsContainerView::ContentsContainer
+@@ -88,6 +90,24 @@ ContentsContainerView::ContentsContainer
        std::make_unique<ContentsWebView>(browser_view->GetProfile()));
    contents_view_->SetID(VIEW_ID_TAB_CONTAINER);
  
@@ -34,15 +34,18 @@
 +      AddChildView(std::make_unique<LocationBarProgressView>(
 +          browser_view->GetProfile()->GetPrefs()));
 +  frameless_progress_view_->SetPaintAtTopEdge(gfx::RoundedCornersF());
-+  const auto update_progress_contents = base::BindRepeating(
-+      [](LocationBarProgressView* progress_view, views::WebView* web_view) {
-+        progress_view->SetWebContents(web_view->web_contents());
-+      },
-+      base::Unretained(frameless_progress_view_.get()));
 +  contents_attached_subscription_ =
-+      contents_view_->AddWebContentsAttachedCallback(update_progress_contents);
++      contents_view_->AddWebContentsAttachedCallback(base::BindRepeating(
++          [](LocationBarProgressView* progress_view, views::WebView* web_view) {
++            progress_view->SetWebContents(web_view->web_contents());
++          },
++          base::Unretained(frameless_progress_view_.get())));
 +  contents_detached_subscription_ =
-+      contents_view_->AddWebContentsDetachedCallback(update_progress_contents);
++      contents_view_->AddWebContentsDetachedCallback(base::BindRepeating(
++          [](LocationBarProgressView* progress_view, views::WebView*) {
++            progress_view->SetWebContents(nullptr);
++          },
++          base::Unretained(frameless_progress_view_.get())));
 +  UpdateFramelessProgressVisibility();
 +
    if (base::FeatureList::IsEnabled(ntp_features::kNtpFooter)) {
@@ -171,7 +174,15 @@
        "location_icon_view.cc",
 --- a/chrome/browser/ui/views/location_bar/location_bar_progress_view.cc
 +++ b/chrome/browser/ui/views/location_bar/location_bar_progress_view.cc
-@@ -133,6 +133,23 @@ void LocationBarProgressView::SetLocatio
+@@ -10,6 +10,7 @@
+ #include <iterator>
+ 
+ #include "base/functional/bind.h"
++#include "base/i18n/rtl.h"
+ #include "base/memory/ref_counted.h"
+ #include "base/time/time.h"
+ #include "cc/paint/paint_filter.h"
+@@ -133,6 +134,23 @@ void LocationBarProgressView::SetLocatio
    UpdateVisibility();
  }
  
@@ -204,7 +215,7 @@
  }
  
  bool LocationBarProgressView::IsShownInWindow() const {
-@@ -278,10 +295,27 @@ void LocationBarProgressView::OnPaint(gf
+@@ -278,10 +295,43 @@ void LocationBarProgressView::OnPaint(gf
        SK_ColorWHITE, primary_color, kAppearance.shine_white_mix);
  
    canvas->Save();
@@ -214,14 +225,30 @@
 -  canvas->ClipPath(SkPath::RRect(clip), /*do_anti_alias=*/true);
 +  if (top_edge_corner_radii_) {
 +    const gfx::RoundedCornersF& radii = *top_edge_corner_radii_;
++    // Because the view flips its canvas horizontally in RTL, map physical top
++    // corners to canvas left/right so each corner matches the frame curve.
++    const float left_radius =
++        base::i18n::IsRTL() ? radii.upper_right() : radii.upper_left();
++    const float right_radius =
++        base::i18n::IsRTL() ? radii.upper_left() : radii.upper_right();
 +    const SkVector corners[] = {
-+        {radii.upper_left(), radii.upper_left()},
-+        {radii.upper_right(), radii.upper_right()},
-+        {radii.lower_right(), radii.lower_right()},
-+        {radii.lower_left(), radii.lower_left()},
++        {left_radius, left_radius},
++        {right_radius, right_radius},
++        {0.0f, 0.0f},
++        {0.0f, 0.0f},
 +    };
++    // Expand the clip rect downward to at least the largest upper corner radius
++    // so SkRRect does not downscale corner radii larger than this view's 10 DIP
++    // height, while keeping the paint clipped to local bounds.
++    const gfx::Rect local_bounds = GetLocalBounds();
++    canvas->ClipRect(local_bounds);
++    SkRect clip_rect = gfx::RectToSkRect(local_bounds);
++    const float min_clip_height = std::max(left_radius, right_radius);
++    if (clip_rect.height() < min_clip_height) {
++      clip_rect.fBottom = clip_rect.fTop + min_clip_height;
++    }
 +    SkRRect clip;
-+    clip.setRectRadii(gfx::RectToSkRect(GetLocalBounds()), corners);
++    clip.setRectRadii(clip_rect, corners);
 +    canvas->ClipPath(SkPath::RRect(clip), /*do_anti_alias=*/true);
 +    // The bar is drawn along the bottom edge below, so flip it to the top.
 +    canvas->Translate(gfx::Vector2d(0, height()));

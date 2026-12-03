@@ -375,7 +375,7 @@
 +}
 --- /dev/null
 +++ b/chrome/browser/ui/views/helium/command_bar_view.h
-@@ -0,0 +1,215 @@
+@@ -0,0 +1,219 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -460,6 +460,9 @@
 +  // AutocompleteController::Observer:
 +  void OnResultChanged(AutocompleteController* controller,
 +                       bool default_match_changed) override;
++
++  // Synchronously tears down profile-bound controllers before async close.
++  void Shutdown();
 +
 + private:
 +  class Bubble;
@@ -580,6 +583,7 @@
 +  bool just_deleted_text_ = false;
 +  bool user_edited_ = false;
 +  bool user_moved_selection_ = false;
++  bool dismissed_ = false;
 +
 +  std::vector<Entry> entries_;
 +  std::vector<raw_ptr<RowView>> rows_;
@@ -593,7 +597,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_HELIUM_COMMAND_BAR_VIEW_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/helium/command_bar_view.cc
-@@ -0,0 +1,1579 @@
+@@ -0,0 +1,1618 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -613,6 +617,7 @@
 +#include "base/strings/string_util.h"
 +#include "base/strings/utf_string_conversions.h"
 +#include "base/task/single_thread_task_runner.h"
++#include "build/build_config.h"
 +#include "chrome/browser/autocomplete/chrome_autocomplete_provider_client.h"
 +#include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
 +#include "chrome/browser/favicon/favicon_service_factory.h"
@@ -942,6 +947,7 @@
 +    if (current_ == this) {
 +      current_ = nullptr;
 +    }
++    contents_ = nullptr;
 +  }
 +
 +  static Bubble* current() { return current_; }
@@ -988,6 +994,9 @@
 +    if (current_ == this) {
 +      current_ = nullptr;
 +    }
++    if (contents_) {
++      contents_->Shutdown();
++    }
 +    // The delegate must outlive the widget, so delete both after the close
 +    // finishes.
 +    base::SingleThreadTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE,
@@ -998,8 +1007,8 @@
 +
 +  const raw_ptr<BrowserWindowInterface> browser_;
 +  const Mode mode_;
-+  raw_ptr<CommandBarView> contents_ = nullptr;
 +  std::unique_ptr<views::Widget> widget_;
++  raw_ptr<CommandBarView> contents_ = nullptr;
 +};
 +
 +// static
@@ -1224,14 +1233,25 @@
 +}
 +
 +CommandBarView::~CommandBarView() {
-+  autocomplete_controller_->RemoveObserver(this);
++  Shutdown();
++}
++
++void CommandBarView::Shutdown() {
++  dismissed_ = true;
++  favicon_tracker_.TryCancelAll();
++  engine_favicon_tracker_.TryCancelAll();
++  if (autocomplete_controller_) {
++    autocomplete_controller_->RemoveObserver(this);
++    autocomplete_controller_->Stop(AutocompleteStopReason::kInteraction);
++    autocomplete_controller_.reset();
++  }
++  scheme_classifier_.reset();
 +}
 +
 +void CommandBarView::RemovedFromWidget() {
 +  // Results that arrive after the overlay closed must not touch the browser,
 +  // which may be closing too.
-+  autocomplete_controller_->RemoveObserver(this);
-+  autocomplete_controller_->Stop(AutocompleteStopReason::kInteraction);
++  Shutdown();
 +}
 +
 +void CommandBarView::ContentsChanged(views::Textfield* sender,
@@ -1253,15 +1273,21 @@
 +  deleting_ = key_event.key_code() == ui::VKEY_BACK ||
 +              key_event.key_code() == ui::VKEY_DELETE;
 +
-+  const bool control = key_event.IsControlDown();
++  const bool control_only = key_event.IsControlDown() &&
++                            !key_event.IsAltDown() &&
++                            !key_event.IsCommandDown() &&
++                            !key_event.IsShiftDown();
 +  switch (key_event.key_code()) {
 +    case ui::VKEY_UP:
 +    case ui::VKEY_DOWN:
++#if BUILDFLAG(IS_MAC)
 +    case ui::VKEY_N:
-+    case ui::VKEY_P: {
++    case ui::VKEY_P:
++#endif
++    {
 +      const bool is_arrow = key_event.key_code() == ui::VKEY_UP ||
 +                            key_event.key_code() == ui::VKEY_DOWN;
-+      if ((!is_arrow && !control) || entries_.empty()) {
++      if ((!is_arrow && !control_only) || entries_.empty()) {
 +        return false;
 +      }
 +      const bool down = key_event.key_code() == ui::VKEY_DOWN ||
@@ -1314,6 +1340,9 @@
 +
 +void CommandBarView::OnResultChanged(AutocompleteController* controller,
 +                                     bool default_match_changed) {
++  if (!autocomplete_controller_) {
++    return;
++  }
 +  RebuildEntries();
 +}
 +
@@ -1330,6 +1359,9 @@
 +}
 +
 +void CommandBarView::StartQuery() {
++  if (!autocomplete_controller_ || !scheme_classifier_) {
++    return;
++  }
 +  const std::u16string text(
 +      base::TrimWhitespace(user_text_, base::TRIM_LEADING));
 +  if (text.empty() || IsCommandQuery()) {
@@ -1492,13 +1524,15 @@
 +              : AutocompleteMatch::GURLToStrippedGURL(
 +                    match.destination_url, input_, template_url_service,
 +                    std::u16string(), /*keep_search_intent_params=*/true);
-+      auto it = std::ranges::find(open_urls, stripped,
-+                                  &std::pair<GURL, tabs::TabHandle>::first);
-+      if (it != open_urls.end() && it->second.Get()) {
-+        entry = CreateTabEntry(it->second.Get());
-+        std::erase_if(tabs, [&](const ScoredTab& scored) {
-+          return scored.tab == it->second;
-+        });
++      if (stripped.is_valid()) {
++        auto it = std::ranges::find(open_urls, stripped,
++                                    &std::pair<GURL, tabs::TabHandle>::first);
++        if (it != open_urls.end() && it->second.Get()) {
++          entry = CreateTabEntry(it->second.Get());
++          std::erase_if(tabs, [&](const ScoredTab& scored) {
++            return scored.tab == it->second;
++          });
++        }
 +      }
 +    }
 +    if (!entry.tab.Get()) {
@@ -1748,7 +1782,7 @@
 +
 +void CommandBarView::OpenEntry(size_t index,
 +                               WindowOpenDisposition disposition) {
-+  if (index >= entries_.size()) {
++  if (dismissed_ || index >= entries_.size()) {
 +    return;
 +  }
 +  // Copy, since opening may rebuild or destroy this view.
@@ -1758,6 +1792,7 @@
 +    ContentsChanged(textfield_, entry.fill_text);
 +    return;
 +  }
++  dismissed_ = true;
 +  if (tabs::TabInterface* tab = entry.tab.Get()) {
 +    BrowserWindowInterface* window = tab->GetBrowserWindowInterface();
 +    if (window) {
@@ -1789,7 +1824,9 @@
 +    return;
 +  }
 +  if (entry.match) {
-+    autocomplete_controller_->Stop(AutocompleteStopReason::kInteraction);
++    if (autocomplete_controller_) {
++      autocomplete_controller_->Stop(AutocompleteStopReason::kInteraction);
++    }
 +    OpenMatch(*entry.match, disposition);
 +  }
 +  Dismiss();
@@ -1811,10 +1848,12 @@
 +
 +  TemplateURLService* template_url_service =
 +      TemplateURLServiceFactory::GetForProfile(browser_->GetProfile());
-+  if (TemplateURL* template_url = match.GetTemplateURL(template_url_service);
-+      template_url && ui::PageTransitionTypeIncludingQualifiersIs(
-+                          match.transition, ui::PAGE_TRANSITION_KEYWORD)) {
-+    template_url_service->IncrementUsageCount(template_url);
++  if (!browser_->GetProfile()->IsOffTheRecord()) {
++    if (TemplateURL* template_url = match.GetTemplateURL(template_url_service);
++        template_url && ui::PageTransitionTypeIncludingQualifiersIs(
++                            match.transition, ui::PAGE_TRANSITION_KEYWORD)) {
++      template_url_service->IncrementUsageCount(template_url);
++    }
 +  }
 +
 +  std::string extra_headers;
@@ -1856,12 +1895,16 @@
 +}
 +
 +void CommandBarView::OpenNewTabPage() {
++  if (dismissed_) {
++    return;
++  }
 +  BrowserWindowInterface* browser = browser_;
 +  Dismiss();
 +  chrome::NewTab(browser, NewTabTypes::kNewTabCommand);
 +}
 +
 +void CommandBarView::Dismiss() {
++  dismissed_ = true;
 +  if (views::Widget* widget = GetWidget()) {
 +    widget->Close();
 +  }

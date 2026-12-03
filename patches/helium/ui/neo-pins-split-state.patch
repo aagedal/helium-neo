@@ -118,7 +118,7 @@
        list.pins_.push_back({*id, pin_url});
        if (const std::string* const split = dict->FindString(kSplitKey)) {
          Pin& pin = list.pins_.back();
-@@ -62,17 +135,64 @@ PinList PinList::FromPref(const base::Li
+@@ -62,17 +135,69 @@ PinList PinList::FromPref(const base::Li
                  ? split_tabs::SplitTabLayout::kStacked
                  : split_tabs::SplitTabLayout::kSideBySide,
              dict->FindDouble(kSplitRatioKey).value_or(0.5));
@@ -141,7 +141,13 @@
 -      const std::string new_id = CreatePinId();
 -      list.pins_.push_back({new_id, pin_url});
 -      list.migrated_ids_.insert(new_id);
-+    if (std::ranges::contains(list.pins_, pin_url, &Pin::url)) {
++    // Read the legacy split before deduplicating URLs so multi-pane splits
++    // containing the same URL (e.g. Desktop+Mobile previews or multiple NTPs)
++    // keep all panes instead of dissolving.
++    std::optional<LegacySplit> split = ReadLegacySplit(*dict);
++    const bool continues_split = split && split->id == legacy_split;
++    if (!continues_split &&
++        std::ranges::contains(list.pins_, pin_url, &Pin::url)) {
 +      legacy_split.clear();
 +      continue;
 +    }
@@ -154,14 +160,13 @@
 +    // Neo saved each pane of a pinned split with the split's id and layout.
 +    // The panes of a split follow each other, so consecutive pins of the same
 +    // split become one split, named after its first pin.
-+    std::optional<LegacySplit> split = ReadLegacySplit(*dict);
 +    if (!split) {
 +      legacy_split.clear();
 +      continue;
 +    }
 +
 +    Pin& pin = list.pins_.back();
-+    if (split->id == legacy_split) {
++    if (continues_split) {
 +      const Pin& previous = list.pins_[list.pins_.size() - 2];
 +      pin.split = previous.split;
 +      pin.split_visual_data = previous.split_visual_data;
@@ -333,7 +338,16 @@
  
    if (pins_changed) {
      SavePins();
-@@ -1069,13 +1093,11 @@ void HeliumPinsService::RemoveStaleSplit
+@@ -1061,20 +1085,20 @@ void HeliumPinsService::RemoveStaleSplit
+     const Pin* const pin = find_pin(members.front());
+     if (!pin || pin->split.empty() ||
++        members.size() != static_cast<size_t>(
++                              std::ranges::count(pins_, pin->split, &Pin::split)) ||
+         std::ranges::any_of(members, [&](tabs::TabInterface* tab) {
+           const Pin* const member_pin = find_pin(tab);
+           return !member_pin || member_pin->split != pin->split;
+         })) {
+       model->RemoveSplit(split_id);
        continue;
      }
  
@@ -510,8 +524,9 @@
  constexpr char kMobileKey[] = "helium.mobile_preview";
  constexpr char kRefreshKey[] = "helium.auto_refresh_seconds";
  constexpr char kJitterKey[] = "helium.refresh_jitter";
-@@ -310,10 +317,17 @@ void PaneSettings::RefreshImpl(bool from
-   web_contents()->GetController().Reload(content::ReloadType::NORMAL, true);
+@@ -322,11 +329,18 @@ void PaneSettings::RefreshImpl(bool from
+     ReleaseRefreshSlot();
+   }
  }
  
 +// static

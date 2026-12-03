@@ -436,31 +436,34 @@
    const auto old_visual_data = *split_data->visual_data();
 -  split_data->visual_data()->set_pane_weights(weights);
 +  split_data->visual_data()->set_tree(tree);
-   if (old_visual_data == *split_data->visual_data()) {
+-  if (old_visual_data == *split_data->visual_data()) {
++  if (old_visual_data == *split_data->visual_data() && is_intermediate) {
      return;
    }
-@@ -2894,6 +2897,20 @@ bool TabStripModel::IsContextMenuCommand
+@@ -2894,6 +2897,22 @@ bool TabStripModel::IsContextMenuCommand
        return true;
      }
  
 +    case CommandAddToActiveSplit: {
-+      const std::optional<split_tabs::SplitTabId> split =
-+          GetActiveTab()->GetSplit();
++      tabs::TabInterface* const active_tab = GetActiveTab();
++      if (!active_tab) {
++        return false;
++      }
++      const std::optional<split_tabs::SplitTabId> split = active_tab->GetSplit();
 +      // Moving the last tab out of a group would delete the group without
 +      // the confirmation other commands show.
 +      return split && !GetTabAtIndex(context_index)->IsSplit() &&
 +             GetIndicesForCommand(context_index).size() == 1 &&
 +             GetSplitData(*split)->ListTabs().size() <
 +                 split_tabs::kMaxSplitPanes &&
-+             (GetTabGroupForTab(context_index) ==
-+                  GetActiveTab()->GetGroup() ||
++             (GetTabGroupForTab(context_index) == active_tab->GetGroup() ||
 +              GetGroupsDestroyedFromRemovingIndices({context_index}).empty());
 +    }
 +
      case CommandAddToSplit:
      case CommandSwapWithActiveSplit:
      case CommandArrangeSplit:
-@@ -3301,6 +3318,24 @@ void TabStripModel::ExecuteContextMenuCo
+@@ -3301,6 +3318,30 @@ void TabStripModel::ExecuteContextMenuCo
        break;
      }
  
@@ -475,9 +478,15 @@
 +      const split_tabs::SplitEdge edge =
 +          data->visual_data()->GetTree(data->ListTabs().size())
 +              .EdgeBesidePane(pane);
-+      tabs::TabInterface* const tab = GetTabAtIndex(context_index);
++      const tabs::TabHandle tab_handle =
++          GetTabAtIndex(context_index)->GetHandle();
 +      if (InsertTabIntoSplit(split, context_index, pane, edge)) {
-+        ActivateTabAt(GetIndexOfTab(tab));
++        if (tabs::TabInterface* const tab = tab_handle.Get()) {
++          const int index = GetIndexOfTab(tab);
++          if (index != kNoTab) {
++            ActivateTabAt(index);
++          }
++        }
 +      }
 +      break;
 +    }
@@ -485,7 +494,7 @@
      case CommandSwapWithActiveSplit: {
        base::UmaHistogramCounts1000(
            "Tab.ContextMenu.SwapWithActiveSplit.SelectedTabsCount",
-@@ -3635,6 +3670,73 @@ void TabStripModel::ExecuteAddToExisting
+@@ -3635,6 +3670,101 @@ void TabStripModel::ExecuteAddToExisting
                                     browser_index);
  }
  
@@ -496,35 +505,63 @@
 +      tree.pane_count() != tabs.size()) {
 +    return false;
 +  }
++  std::vector<tabs::TabHandle> handles;
++  handles.reserve(tabs.size());
 +  for (tabs::TabInterface* tab : tabs) {
-+    if (GetIndexOfTab(tab) == kNoTab ||
++    if (!tab || GetIndexOfTab(tab) == kNoTab ||
 +        (tab->IsSplit() && tab->GetSplit() != split_id) ||
 +        std::ranges::count(tabs, tab) != 1) {
 +      return false;
 +    }
++    handles.push_back(tab->GetHandle());
 +  }
 +
++  // Preserve an existing split member as the pivot so inserting at pane 0 or
++  // replacing pane 0 keeps the split's pinned and group state.
++  tabs::TabHandle pivot_handle = handles.front();
 +  if (ContainsSplit(split_id)) {
++    const std::vector<tabs::TabInterface*> existing =
++        GetSplitData(split_id)->ListTabs();
++    for (tabs::TabInterface* candidate : existing) {
++      if (std::ranges::contains(tabs, candidate)) {
++        pivot_handle = candidate->GetHandle();
++        break;
++      }
++    }
 +    RemoveSplit(split_id);
 +  }
 +  {
 +    ReentrancyCheck reentrancy_check(&reentrancy_guard_);
 +    std::vector<int> indices;
-+    for (tabs::TabInterface* tab : tabs) {
-+      indices.push_back(GetIndexOfTab(tab));
++    indices.reserve(handles.size());
++    for (tabs::TabHandle handle : handles) {
++      tabs::TabInterface* const tab = handle.Get();
++      const int index = tab ? GetIndexOfTab(tab) : kNoTab;
++      if (index == kNoTab) {
++        return false;
++      }
++      indices.push_back(index);
 +    }
-+    const int pivot_index = indices.front();
++    tabs::TabInterface* const pivot_tab = pivot_handle.Get();
++    int pivot_index = pivot_tab ? GetIndexOfTab(pivot_tab) : kNoTab;
++    if (pivot_index == kNoTab) {
++      pivot_index = indices.front();
++    }
 +    std::ranges::sort(indices);
 +    AddToSplitImpl(split_id, indices, pivot_index,
 +                   split_tabs::SplitTabVisualData(std::move(tree)),
 +                   SplitTabChange::SplitTabAddReason::kNewSplitTabAdded);
 +  }
++  if (!ContainsSplit(split_id)) {
++    return false;
++  }
 +  // The split keeps the tab strip order; move each tab to its pane.
 +  const int first_index = GetIndexRangeOfSplit(split_id).start();
-+  for (size_t pane = 0; pane < tabs.size(); ++pane) {
-+    const int index = GetIndexOfTab(tabs[pane]);
++  for (size_t pane = 0; pane < handles.size(); ++pane) {
++    tabs::TabInterface* const tab = handles[pane].Get();
++    const int index = tab ? GetIndexOfTab(tab) : kNoTab;
 +    const int target = first_index + static_cast<int>(pane);
-+    if (index != target) {
++    if (index != kNoTab && index != target) {
 +      MoveWebContentsAt(index, target, /*select_after_move=*/false);
 +    }
 +  }
@@ -773,10 +810,13 @@
      auto [start_label_id, end_label_id] = GetAccessibleAlertStringIds();
 --- a/chrome/browser/ui/views/frame/multi_contents_view.cc
 +++ b/chrome/browser/ui/views/frame/multi_contents_view.cc
-@@ -320,7 +320,7 @@ void MultiContentsView::ShowSplitView(
+@@ -320,7 +320,10 @@ void MultiContentsView::ShowSplitView(
    CHECK_GE(pane_count, 2u);
    CHECK_LE(pane_count, contents_container_views_.size());
    pane_count_ = pane_count;
++  if (static_cast<size_t>(active_index_) >= pane_count_) {
++    active_index_ = 0;
++  }
 -  pane_resize_state_ = {};
 +  divider_resize_state_.reset();
    for (size_t i = 0; i < contents_container_views_.size(); ++i) {
@@ -812,7 +852,7 @@
    UpdatePaneResizeAreas();
    UpdateContentsBorderAndOverlay();
    InvalidateLayout();
-@@ -462,81 +463,104 @@ std::vector<views::View*> MultiContentsV
+@@ -462,81 +463,105 @@ std::vector<views::View*> MultiContentsV
    return accessible_panes;
  }
  
@@ -949,8 +989,9 @@
 +        start.index,
 +        start.first_size,
 +        start.first_size + start.second_size,
-+        divider == 0 ? GetMinViewSize(GetSplitArea())
-+                     : split_tabs::SplitLayoutTree::kDefaultMinimumSize};
++        divider == 0 && pane_count_ == 2
++            ? GetMinViewSize(GetSplitArea())
++            : split_tabs::SplitLayoutTree::kDefaultMinimumSize};
 +  }
 +  const DividerResizeState& state = *divider_resize_state_;
 +  if (state.total_size > 0) {
@@ -1583,7 +1624,7 @@
 +
 +  std::optional<SplitLayoutNode> Parse() {
 +    SplitLayoutNode root;
-+    if (!ParseNode(root, 0) || position_ != text_.size()) {
++    if (!ParseNode(root, 0) || position_ != text_.size() || panes_ < 2) {
 +      return std::nullopt;
 +    }
 +    return root;
@@ -2040,7 +2081,7 @@
 +#endif  // COMPONENTS_SPLIT_TABS_SPLIT_LAYOUT_TREE_H_
 --- a/components/split_tabs/split_tab_visual_data.cc
 +++ b/components/split_tabs/split_tab_visual_data.cc
-@@ -4,18 +4,139 @@
+@@ -4,18 +4,141 @@
  
  #include "components/split_tabs/split_tab_visual_data.h"
  
@@ -2121,7 +2162,7 @@
 +    const std::array<double, kMaxSplitPanes>& weights) {
 +  SplitTabVisualData data(split_layout, split_ratio);
 +  data.arrangement_ =
-+      Arrangement{split_layout, split_ratio, arrangement, weights};
++      Arrangement{split_layout, data.split_ratio(), arrangement, weights};
 +  return data;
 +}
 +
@@ -2143,10 +2184,12 @@
 +}
 +
 +void SplitTabVisualData::set_split_ratio(double split_ratio) {
++  const double ratio =
++      std::isfinite(split_ratio) ? std::clamp(split_ratio, 0.01, 0.99) : 0.5;
 +  if (arrangement_) {
-+    arrangement_->ratio = split_ratio;
++    arrangement_->ratio = ratio;
 +  }
-+  tree_.set_first_fraction(split_ratio);
++  tree_.set_first_fraction(ratio);
 +}
 +
 +double SplitTabVisualData::split_ratio() const {

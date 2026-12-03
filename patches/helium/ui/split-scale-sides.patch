@@ -26,7 +26,9 @@
  }
  
  void MultiContentsResizeArea::OnTabStripModelChanged(
-@@ -150,6 +157,7 @@ void MultiContentsResizeArea::OnGestureE
+@@ -149,7 +156,9 @@ void MultiContentsResizeArea::OnGestureE
++  scale_sides_ = false;
+   ResizeArea::OnGestureEvent(event);
  }
  
  void MultiContentsResizeArea::OnMouseReleased(const ui::MouseEvent& event) {
@@ -97,14 +99,15 @@
    if (!IsInSplitView()) {
      return;
    }
-@@ -554,11 +565,19 @@ void MultiContentsView::ResizeDivider(si
+@@ -554,12 +565,20 @@ void MultiContentsView::ResizeDivider(si
          start.index,
          start.first_size,
          start.first_size + start.second_size,
 +        start.before_size,
 +        start.before_size + start.after_size,
-         divider == 0 ? GetMinViewSize(GetSplitArea())
-                      : split_tabs::SplitLayoutTree::kDefaultMinimumSize};
+         divider == 0 && pane_count_ == 2
+             ? GetMinViewSize(GetSplitArea())
+             : split_tabs::SplitLayoutTree::kDefaultMinimumSize};
    }
    const DividerResizeState& state = *divider_resize_state_;
 -  if (state.total_size > 0) {

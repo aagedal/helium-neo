@@ -248,7 +248,7 @@
      StopMRUCycling();
    }
  
-@@ -4993,8 +5104,12 @@
+@@ -4993,12 +5104,23 @@
        return;
      }
  
@@ -261,7 +261,23 @@
 +      }
      }
  
-     std::sort(mru_cycle_list_.begin(), mru_cycle_list_.end(),
+-    std::sort(mru_cycle_list_.begin(), mru_cycle_list_.end(),
+-              [this](int a, int b) {
+-                return GetWebContentsAt(a)->GetLastActiveTimeTicks() >
+-                       GetWebContentsAt(b)->GetLastActiveTimeTicks();
+-              });
++    const int active = active_index();
++    std::stable_sort(mru_cycle_list_.begin(), mru_cycle_list_.end(),
++                     [this, active](int a, int b) {
++                       if (a == active) {
++                         return b != active;
++                       }
++                       if (b == active) {
++                         return false;
++                       }
++                       return GetWebContentsAt(a)->GetLastActiveTimeTicks() >
++                              GetWebContentsAt(b)->GetLastActiveTimeTicks();
++                     });
 @@ -5028,6 +5143,8 @@
  void TabStripModel::StopMRUCycling() {
    mru_cycle_list_.clear();

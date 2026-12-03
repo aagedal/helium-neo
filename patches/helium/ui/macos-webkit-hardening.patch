@@ -23,13 +23,14 @@
    kForward,
 --- a/chrome/browser/helium_webkit_streaming_mac.mm
 +++ b/chrome/browser/helium_webkit_streaming_mac.mm
-@@ -7,24 +7,38 @@
+@@ -7,24 +7,39 @@
  #import <Cocoa/Cocoa.h>
  #import <WebKit/WebKit.h>
  
 +#include <map>
  #include <memory>
 +#include <string>
++#include <vector>
  
  #include "base/command_line.h"
 +#include "base/containers/span.h"
@@ -62,7 +63,7 @@
  #include "url/gurl.h"
  
  namespace {
-@@ -58,6 +72,106 @@ const char* StreamingService(const GURL&
+@@ -58,6 +72,119 @@ const char* StreamingService(const GURL&
  bool IsStreamingURL(const GURL& url) {
    return StreamingService(url) != nullptr;
  }
@@ -109,17 +110,12 @@
 +    return result;
 +  result.id = base::Uuid::GenerateRandomV4().AsLowercaseString();
 +  result.created = true;
-+  // FLAG_CREATE fails if another task created the file first; use that one.
-+  base::File out(file, base::File::FLAG_CREATE | base::File::FLAG_WRITE);
-+  if (!out.IsValid()) {
-+    std::string existing;
-+    if (ReadStoreId(file, &existing))
-+      return {existing, false};
-+    out = base::File(file,
-+                     base::File::FLAG_CREATE_ALWAYS | base::File::FLAG_WRITE);
-+  }
-+  if (!out.IsValid() || !out.WriteAtCurrentPosAndCheck(
-+                            base::as_byte_span(result.id))) {
++  const base::FilePath tmp = profile_path.Append(
++      std::string(kStoreIdFile) + "." +
++      base::Uuid::GenerateRandomV4().AsLowercaseString() + ".tmp");
++  if (!base::WriteFile(tmp, result.id) ||
++      !base::ReplaceFile(tmp, file, nullptr)) {
++    base::DeleteFile(tmp);
 +    LOG(WARNING) << "Could not save the WebKit store identifier";
 +  }
 +  return result;
@@ -128,6 +124,16 @@
 +std::map<base::FilePath, std::string>& StoreIds() {
 +  static base::NoDestructor<std::map<base::FilePath, std::string>> ids;
 +  return *ids;
++}
++
++std::map<base::FilePath,
++         std::vector<base::OnceCallback<void(const std::string&)>>>&
++PendingStoreCallbacks() {
++  static base::NoDestructor<std::map<
++      base::FilePath,
++      std::vector<base::OnceCallback<void(const std::string&)>>>>
++      pending;
++  return *pending;
 +}
 +
 +void RemoveLegacyStore(const base::FilePath& profile_path) {
@@ -142,7 +148,7 @@
 +}
 +
 +// Runs |callback| with the profile's store identifier, asynchronously the
-+// first time.
++// first time. Coalesces concurrent lookups per profile path.
 +void WithStoreIdentifier(const base::FilePath& profile_path,
 +                         base::OnceCallback<void(const std::string&)> callback) {
 +  auto it = StoreIds().find(profile_path);
@@ -150,21 +156,29 @@
 +    std::move(callback).Run(it->second);
 +    return;
 +  }
++  auto& pending = PendingStoreCallbacks()[profile_path];
++  const bool first = pending.empty();
++  pending.push_back(std::move(callback));
++  if (!first) {
++    return;
++  }
 +  base::ThreadPool::PostTaskAndReplyWithResult(
 +      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_BLOCKING},
 +      base::BindOnce(&LoadOrCreateStoreId, profile_path),
 +      base::BindOnce(
-+          [](const base::FilePath& path,
-+             base::OnceCallback<void(const std::string&)> callback,
-+             StoreId result) {
++          [](const base::FilePath& path, StoreId result) {
 +            // A new identifier replaces the old path-derived store; remove
 +            // it so its data does not linger.
 +            if (result.created)
 +              RemoveLegacyStore(path);
 +            auto entry = StoreIds().emplace(path, result.id).first;
-+            std::move(callback).Run(entry->second);
++            auto callbacks = std::move(PendingStoreCallbacks()[path]);
++            PendingStoreCallbacks().erase(path);
++            for (auto& cb : callbacks) {
++              std::move(cb).Run(entry->second);
++            }
 +          },
-+          profile_path, std::move(callback)));
++          profile_path));
 +}
  }  // namespace
  
@@ -185,8 +199,9 @@
  - (NSView*)streamingView;
  - (NSURL*)pageURL;
  - (WKWebView*)webView;
-@@ -129,11 +249,14 @@ bool IsStreamingURL(const GURL& url) {
+@@ -129,12 +249,15 @@ bool IsStreamingURL(const GURL& url) {
    NSTextField* _status;
+   NSURL* _committedURL;
    NSString* _windowKey;
    base::RepeatingClosure _navigationChanged;
 +  base::RepeatingCallback<void(const GURL&, bool)> _handOff;
@@ -398,7 +413,7 @@
 +                                  new_window));
 +  }
 +  void OpenInChromium(const GURL& url, bool new_window) {
-+    if (!web_contents() || !IsWebKitPageURL(url))
++    if (!controller_ || !web_contents() || !IsWebKitPageURL(url))
 +      return;
 +    // In the current tab, DidStartNavigation ends the WebKit session.
 +    web_contents()->OpenURL(

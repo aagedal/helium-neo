@@ -1,6 +1,6 @@
 --- a/chrome/browser/helium_webkit_streaming_mac.mm
 +++ b/chrome/browser/helium_webkit_streaming_mac.mm
-@@ -908,36 +908,102 @@ class StreamingTab : public base::Suppor
+@@ -908,36 +908,117 @@ class StreamingTab : public base::Suppor
      web_contents()->NotifyNavigationStateChanged(content::INVALIDATE_TYPE_ALL);
    }
  
@@ -12,6 +12,8 @@
 +  // its sandboxed renderer, as it does for its own favicons, and it is shown on
 +  // that page's entry.
    void UpdateFavicon(content::NavigationEntry& entry) {
++    if (preparing_shell_)
++      return;
      const GURL page = url();
      if (!IsWebKitPageURL(page))
        return;
@@ -22,6 +24,7 @@
 +    if (fallback != fallback_favicon_url_) {
 +      fallback_favicon_url_ = fallback;
 +      declared_favicon_url_ = GURL();
++      declared_checked_url_ = GURL();
        favicon_ = gfx::Image();
 -      web_contents()->DownloadImage(
 -          icon, /*is_favicon=*/true, /*preferred_size=*/gfx::Size(),
@@ -31,9 +34,14 @@
 +      DownloadFavicon(fallback);
      }
 +    // Sites such as TV 2 Play answer /favicon.ico with their app's HTML page.
-+    // Ask until the page has declared an icon, as its head may still load.
-+    if (declared_favicon_url_.is_empty())
++    // Ask once after the page finishes loading so we don't spam JS on every
++    // KVO update.
++    if (declared_favicon_url_.is_empty() &&
++        declared_checked_url_ != fallback_favicon_url_ &&
++        !controller_.webView.isLoading) {
++      declared_checked_url_ = fallback_favicon_url_;
 +      FindDeclaredFavicon();
++    }
      if (!favicon_.IsEmpty()) {
        entry.GetFavicon().valid = true;
        entry.GetFavicon().url = favicon_url_;
@@ -91,8 +99,15 @@
 +  // `site` is the default icon of the site the page was on when asked.
 +  void DeclaredFaviconFound(const GURL& site, const GURL& icon) {
 +    finding_declared_favicon_ = false;
-+    if (site != fallback_favicon_url_ || !icon.SchemeIsHTTPOrHTTPS() ||
-+        icon == fallback_favicon_url_ || !declared_favicon_url_.is_empty()) {
++    if (!controller_ || !web_contents() || site != fallback_favicon_url_ ||
++        !IsWebKitPageURL(icon) || icon == fallback_favicon_url_ ||
++        !declared_favicon_url_.is_empty()) {
++      return;
++    }
++    if (url().SchemeIs("https") && !icon.SchemeIs("https"))
++      return;
++    if (icon.HostIsIPAddress() || icon.host() == "localhost" ||
++        icon.DomainIs("localhost")) {
 +      return;
 +    }
 +    declared_favicon_url_ = icon;
@@ -104,7 +119,7 @@
                           const std::vector<SkBitmap>& bitmaps,
                           const std::vector<gfx::Size>& sizes) {
 -    if (image_url != favicon_url_ || bitmaps.empty())
-+    if (image_url != favicon_url_)
++    if (!controller_ || !web_contents() || image_url != favicon_url_)
        return;
 +    if (bitmaps.empty()) {
 +      // The declared icon failed, perhaps as SVG; keep the site's default.
@@ -115,7 +130,23 @@
      // The smallest bitmap that is sharp at 2x, else the largest one.
      const SkBitmap* best = nullptr;
      for (const SkBitmap& bitmap : bitmaps) {
-@@ -1054,7 +1120,11 @@ class StreamingTab : public base::Suppor
+@@ -1039,16 +1105,28 @@ class StreamingTab : public base::Suppor
+     changed_.Notify();
+     [old shutdown];
+     preparing_shell_ = false;
++    activation_factory_.InvalidateWeakPtrs();
++    favicon_url_ = GURL();
++    fallback_favicon_url_ = GURL();
++    declared_favicon_url_ = GURL();
++    declared_checked_url_ = GURL();
++    finding_declared_favicon_ = false;
++    favicon_ = gfx::Image();
+     if (web_contents() && !web_contents()->IsBeingDestroyed()) {
+       web_contents()->NotifyNavigationStateChanged(content::INVALIDATE_TYPE_ALL);
+     }
+   }
+   HeliumStreamingWindow* __strong controller_ = nil;
+   bool preparing_shell_ = false;
    bool manual_webkit_ = false;
    bool prefer_chromium_ = false;
    GURL last_requested_url_;
@@ -123,6 +154,7 @@
    GURL favicon_url_;
 +  GURL fallback_favicon_url_;
 +  GURL declared_favicon_url_;
++  GURL declared_checked_url_;
 +  bool finding_declared_favicon_ = false;
    gfx::Image favicon_;
    base::RepeatingClosureList changed_;

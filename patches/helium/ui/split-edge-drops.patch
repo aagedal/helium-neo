@@ -54,14 +54,17 @@
    TabGroupModel* group_model() const { return group_model_.get(); }
 --- a/chrome/browser/ui/views/frame/browser_view.cc
 +++ b/chrome/browser/ui/views/frame/browser_view.cc
-@@ -3285,6 +3285,14 @@ void BrowserView::TabDraggingStatusChang
+@@ -3285,6 +3285,17 @@ void BrowserView::TabDraggingStatusChang
  #endif
  }
  
 +bool BrowserView::IsActiveSplitFull() const {
 +  const TabStripModel* model = browser_->GetTabStripModel();
-+  const std::optional<split_tabs::SplitTabId> split =
-+      model->GetActiveTab()->GetSplit();
++  const tabs::TabInterface* active_tab = model->GetActiveTab();
++  if (!active_tab) {
++    return false;
++  }
++  const std::optional<split_tabs::SplitTabId> split = active_tab->GetSplit();
 +  return split && model->GetSplitData(*split)->ListTabs().size() >=
 +                      split_tabs::kMaxSplitPanes;
 +}

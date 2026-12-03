@@ -193,7 +193,7 @@
    menu_model_.AddItemWithStringId(IDC_CONTENT_CONTEXT_COPYIMAGE,
                                    IDS_CONTENT_CONTEXT_COPYIMAGE);
    menu_model_.AddItemWithStringId(IDC_CONTENT_CONTEXT_COPYIMAGELOCATION,
-@@ -3586,6 +3590,14 @@ bool RenderViewContextMenu::IsCommandIdE
+@@ -3586,6 +3590,18 @@ bool RenderViewContextMenu::IsCommandIdE
      case IDC_CONTENT_CONTEXT_SAVEIMAGEAS:
        return IsSaveImageAsEnabled();
  
@@ -203,6 +203,10 @@
 +      return params_.media_type == ContextMenuDataMediaType::kImage &&
 +             params_.src_url.is_valid() &&
 +             !params_.src_url.SchemeIs(content::kChromeUIScheme) &&
++             !params_.src_url.SchemeIs(content::kChromeUIUntrustedScheme) &&
++             (params_.src_url.SchemeIsHTTPOrHTTPS() ||
++              params_.src_url.SchemeIs(url::kDataScheme) ||
++              params_.src_url.SchemeIsBlob()) &&
 +             IsSaveImageAsEnabled();
 +
      // The images shown in the most visited thumbnails can't be opened or
@@ -221,11 +225,19 @@
      case IDC_CONTENT_CONTEXT_COPYLINKLOCATION:
        WriteURLToClipboard(params_.unfiltered_link_url, id);
        break;
-@@ -5262,6 +5280,51 @@ void RenderViewContextMenu::ExecSaveAs()
+@@ -5262,6 +5280,64 @@ void RenderViewContextMenu::ExecSaveAs()
                                               target_frame_host, is_subresource);
  }
  
 +void RenderViewContextMenu::ExecSaveImageWithContext() {
++  // Bail out if the page navigated while the context menu was open so the
++  // image is never stamped with another site's URL or title.
++  content::RenderFrameHost* source_frame =
++      source_document_at_menu_open_.AsRenderFrameHostIfValid();
++  if (!source_frame ||
++      &source_frame->GetPage() != &source_web_contents_->GetPrimaryPage()) {
++    return;
++  }
 +  RenderFrameHost* frame_host = GetRenderFrameHost();
 +  if (!frame_host) {
 +    return;
@@ -256,6 +268,7 @@
 +  // As "Save Image As", but without asking where.
 +  auto dl_params =
 +      frame_host->CreateDownloadUrlParameters(url, traffic_annotation);
++  dl_params->set_isolation_info(frame_host->GetIsolationInfoForSubresources());
 +  content::Referrer referrer = CreateReferrer(url, params_);
 +  dl_params->set_referrer(referrer.url);
 +  dl_params->set_referrer_policy(
@@ -266,8 +279,12 @@
 +  dl_params->set_prefer_cache(true);
 +  dl_params->set_suggested_name(params_.suggested_filename);
 +  dl_params->set_download_source(download::DownloadSource::CONTEXT_MENU);
++  const GURL page_url = params_.page_url.is_valid()
++                            ? params_.page_url
++                            : embedder_web_contents_->GetLastCommittedURL();
++  const std::u16string page_title = embedder_web_contents_->GetTitle();
 +  sharing_hub::ScreenshotCapturedBubbleController::Get(embedder_web_contents_)
-+      ->SaveImageWithContext(std::move(dl_params));
++      ->SaveImageWithContext(std::move(dl_params), page_url, page_title);
 +}
 +
  void RenderViewContextMenu::ExecGlic() {
@@ -336,13 +353,16 @@
  #include "chrome/browser/ui/views/sharing_hub/screenshot/screenshot_quick_save.h"
  #include "chrome/grit/generated_resources.h"
  #include "content/public/browser/web_contents.h"
-@@ -34,6 +36,11 @@ void ScreenshotCapturedBubbleController:
+@@ -34,6 +36,14 @@ void ScreenshotCapturedBubbleController:
    QuickSaveScreenshot(&GetWebContents(), image);
  }
  
 +void ScreenshotCapturedBubbleController::SaveImageWithContext(
-+    std::unique_ptr<download::DownloadUrlParameters> params) {
-+  sharing_hub::SaveImageWithContext(&GetWebContents(), std::move(params));
++    std::unique_ptr<download::DownloadUrlParameters> params,
++    const GURL& page_url,
++    const std::u16string& page_title) {
++  sharing_hub::SaveImageWithContext(&GetWebContents(), std::move(params),
++                                    page_url, page_title);
 +}
 +
  void ScreenshotCapturedBubbleController::HideBubble() {
@@ -350,16 +370,18 @@
  }
 --- a/chrome/browser/ui/sharing_hub/screenshot/screenshot_captured_bubble_controller.h
 +++ b/chrome/browser/ui/sharing_hub/screenshot/screenshot_captured_bubble_controller.h
-@@ -5,12 +5,17 @@
+@@ -5,12 +5,19 @@
  #ifndef CHROME_BROWSER_UI_SHARING_HUB_SCREENSHOT_SCREENSHOT_CAPTURED_BUBBLE_CONTROLLER_H_
  #define CHROME_BROWSER_UI_SHARING_HUB_SCREENSHOT_SCREENSHOT_CAPTURED_BUBBLE_CONTROLLER_H_
  
 +#include <memory>
++#include <string>
  #include <vector>
  
  #include "content/public/browser/web_contents_user_data.h"
  
  class BrowserWindowInterface;
++class GURL;
  
 +namespace download {
 +class DownloadUrlParameters;
@@ -368,14 +390,16 @@
  namespace content {
  class WebContents;
  }
-@@ -41,6 +46,11 @@ class ScreenshotCapturedBubbleController
+@@ -41,6 +46,13 @@ class ScreenshotCapturedBubbleController
    // Start the capture flow.
    void Capture(BrowserWindowInterface* browser);
  
 +  // Saves the image `params` downloads with the page it was saved from in its
 +  // metadata, without asking where.
 +  void SaveImageWithContext(
-+      std::unique_ptr<download::DownloadUrlParameters> params);
++      std::unique_ptr<download::DownloadUrlParameters> params,
++      const GURL& page_url,
++      const std::u16string& page_title);
 +
    // Handler for when the bubble is dismissed.
    void OnBubbleClosed();
@@ -433,7 +457,7 @@
      "//ui/strings:ui_strings",
 --- /dev/null
 +++ b/chrome/browser/image_editor/image_context_metadata.cc
-@@ -0,0 +1,1020 @@
+@@ -0,0 +1,1028 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -502,6 +526,9 @@
 +// Credentials are JUMBF boxes in APP11 segments.
 +
 +constexpr std::string_view kJpegXmpHeader("http://ns.adobe.com/xap/1.0/\0", 29);
++constexpr std::string_view kJpegExtendedXmpHeader(
++    "http://ns.adobe.com/xmp/extension/\0",
++    35);
 +constexpr std::string_view kJpegExifHeader("Exif\0\0", 6);
 +constexpr uint8_t kJpegApp0 = 0xE0;
 +constexpr uint8_t kJpegApp1 = 0xE1;
@@ -567,6 +594,11 @@
 +        info.unsupported = true;
 +      }
 +      info.xmp = std::string(segment.payload.substr(kJpegXmpHeader.size()));
++    } else if (segment.marker == kJpegApp1 &&
++               segment.payload.starts_with(kJpegExtendedXmpHeader)) {
++      // Extended XMP spans multiple APP1 segments; leave the image untouched
++      // and fall back to a sidecar.
++      info.unsupported = true;
 +    } else if (segment.marker == kJpegApp11 &&
 +               segment.payload.starts_with("JP") &&
 +               segment.payload.find("c2pa") != std::string_view::npos) {
@@ -2101,7 +2133,7 @@
 +}  // namespace image_editor
 --- /dev/null
 +++ b/chrome/browser/ui/views/sharing_hub/screenshot/image_context_bubble.cc
-@@ -0,0 +1,413 @@
+@@ -0,0 +1,427 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -2139,15 +2171,18 @@
 +#include "ui/base/metadata/metadata_header_macros.h"
 +#include "ui/base/metadata/metadata_impl_macros.h"
 +#include "ui/base/mojom/dialog_button.mojom.h"
++#include "ui/display/screen.h"
 +#include "ui/shell_dialogs/select_file_dialog.h"
 +#include "ui/shell_dialogs/selected_file_info.h"
 +#include "ui/views/accessibility/view_accessibility.h"
 +#include "ui/views/controls/button/checkbox.h"
 +#include "ui/views/controls/button/md_text_button.h"
 +#include "ui/views/controls/label.h"
++#include "ui/views/controls/scroll_view.h"
 +#include "ui/views/controls/textarea/textarea.h"
 +#include "ui/views/controls/textfield/textfield.h"
 +#include "ui/views/layout/box_layout.h"
++#include "ui/views/layout/fill_layout.h"
 +#include "ui/views/style/typography.h"
 +
 +namespace sharing_hub {
@@ -2205,6 +2240,11 @@
 +    const gfx::Rect anchor_bounds = anchor->GetBoundsInScreen();
 +    bounds.set_x(anchor_bounds.right() - bounds.width() - kOverlayInset);
 +    bounds.set_y(anchor_bounds.y() + kOverlayInset);
++    const gfx::Rect work_area =
++        display::Screen::Get()->GetDisplayMatching(anchor_bounds).work_area();
++    if (!work_area.IsEmpty()) {
++      bounds.AdjustToFit(work_area);
++    }
 +    return bounds;
 +  }
 +
@@ -2212,11 +2252,16 @@
 +
 +  void Init() override {
 +    set_margins(gfx::Insets(20));
-+    SetLayoutManager(
-+        std::make_unique<views::BoxLayout>(
++    SetLayoutManager(std::make_unique<views::FillLayout>());
++    auto* scroll = AddChildView(std::make_unique<views::ScrollView>());
++    scroll->ClipHeightTo(0, 560);
++    auto contents = std::make_unique<views::View>();
++    contents
++        ->SetLayoutManager(std::make_unique<views::BoxLayout>(
 +            views::BoxLayout::Orientation::kVertical, gfx::Insets(), 8))
 +        ->set_cross_axis_alignment(
 +            views::BoxLayout::CrossAxisAlignment::kStart);
++    content_ = scroll->SetContents(std::move(contents));
 +    const image_editor::ImageMetadataInfo& info = image_->info;
 +    const image_editor::ImageXmpSummary own =
 +        image_->own_xmp ? image_editor::SummarizeXmp(*image_->own_xmp)
@@ -2308,7 +2353,7 @@
 +    folder_label_ = AddText(std::u16string());
 +    folder_label_->SetSelectable(true);
 +    UpdateFolderLabel();
-+    AddChildView(std::make_unique<views::MdTextButton>(
++    content_->AddChildView(std::make_unique<views::MdTextButton>(
 +        base::BindRepeating(&ImageContextBubble::ChooseFolder,
 +                            base::Unretained(this)),
 +        l10n_util::GetStringUTF16(IDS_HELIUM_IMAGE_CONTEXT_CHANGE_FOLDER)));
@@ -2329,7 +2374,7 @@
 +  void FileSelectionCanceled() override { folder_dialog_ = nullptr; }
 +
 +  views::Label* AddText(const std::u16string& text, int max_lines = 0) {
-+    auto* label = AddChildView(std::make_unique<views::Label>(text));
++    auto* label = content_->AddChildView(std::make_unique<views::Label>(text));
 +    label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
 +    label->SetMultiLine(true);
 +    label->SetMaxLines(max_lines);
@@ -2349,11 +2394,11 @@
 +    AddText(label);
 +    field->GetViewAccessibility().SetName(label);
 +    field->SetPreferredSize(gfx::Size(kContentWidth, height));
-+    return AddChildView(std::move(field));
++    return content_->AddChildView(std::move(field));
 +  }
 +
 +  views::Checkbox* AddCheckbox(int message_id, bool checked) {
-+    auto* checkbox = AddChildView(std::make_unique<views::Checkbox>(
++    auto* checkbox = content_->AddChildView(std::make_unique<views::Checkbox>(
 +        l10n_util::GetStringUTF16(message_id)));
 +    checkbox->SetMultiLine(true);
 +    checkbox->SetMaxSize(gfx::Size(kContentWidth, 0));
@@ -2469,6 +2514,7 @@
 +  const scoped_refptr<SavedImageContext> image_;
 +  const base::WeakPtr<content::WebContents> web_contents_;
 +  bool overlay_ = false;
++  raw_ptr<views::View> content_ = nullptr;
 +  raw_ptr<views::Textfield> source_ = nullptr;
 +  raw_ptr<views::Textfield> description_ = nullptr;
 +  raw_ptr<views::Checkbox> sidecar_ = nullptr;
@@ -2517,7 +2563,7 @@
 +}  // namespace sharing_hub
 --- /dev/null
 +++ b/chrome/browser/ui/views/sharing_hub/screenshot/image_context_bubble.h
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,29 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -2527,6 +2573,8 @@
 +
 +#include "base/memory/scoped_refptr.h"
 +#include "base/memory/weak_ptr.h"
++
++class GURL;
 +
 +namespace content {
 +class WebContents;
@@ -2547,7 +2595,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_SHARING_HUB_SCREENSHOT_IMAGE_CONTEXT_BUBBLE_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/sharing_hub/screenshot/image_context_save.cc
-@@ -0,0 +1,422 @@
+@@ -0,0 +1,494 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -2558,8 +2606,11 @@
 +#include <string>
 +#include <utility>
 +
++#include "base/containers/span.h"
++#include "base/files/file.h"
 +#include "base/files/file_path.h"
 +#include "base/files/file_util.h"
++#include "base/files/important_file_writer.h"
 +#include "base/functional/bind.h"
 +#include "base/i18n/time_formatting.h"
 +#include "base/memory/raw_ptr.h"
@@ -2576,8 +2627,11 @@
 +#include "chrome/browser/image_editor/image_context_metadata.h"
 +#include "chrome/browser/profiles/profile.h"
 +#include "chrome/browser/sharing_hub/sharing_hub_features.h"
++#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
++#include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 +#include "chrome/browser/ui/simple_message_box.h"
 +#include "chrome/browser/ui/views/download/bubble/helium_download_overlay.h"
++#include "chrome/browser/ui/views/frame/browser_view.h"
 +#include "chrome/browser/ui/views/sharing_hub/screenshot/image_context_bubble.h"
 +#include "chrome/grit/generated_resources.h"
 +#include "components/download/public/common/download_item.h"
@@ -2599,16 +2653,44 @@
 +using Location = SavedImageContext::Location;
 +
 +constexpr size_t kMaxImageSize = 256 * 1024 * 1024;
++constexpr size_t kMaxXmpParseSize = 2 * 1024 * 1024;
 +
-+// Leaves out user names and passwords.
++// Leaves out user names, passwords, and huge data: URLs.
 +std::string AddressForRecord(const GURL& url) {
-+  if (!url.is_valid()) {
++  if (!url.is_valid() || url.SchemeIs(url::kDataScheme)) {
 +    return std::string();
 +  }
 +  GURL::Replacements replacements;
 +  replacements.ClearUsername();
 +  replacements.ClearPassword();
 +  return url.ReplaceComponents(replacements).spec();
++}
++
++BrowserView* GetBrowserView(content::WebContents* web_contents) {
++  BrowserWindowInterface* browser =
++      GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(web_contents);
++  return browser ? BrowserView::GetBrowserViewForBrowser(browser) : nullptr;
++}
++
++void RevealOverlayIfReady(base::WeakPtr<content::WebContents> web_contents,
++                          const std::string& download_guid,
++                          bool show_overlay) {
++  if (!web_contents) {
++    return;
++  }
++  download::DownloadItem* item =
++      web_contents->GetBrowserContext()
++          ->GetDownloadManager()
++          ->GetDownloadByGuid(download_guid);
++  if (!item) {
++    return;
++  }
++  HeliumDownloadOverlay::SetOverlaySuppressed(item, false);
++  if (show_overlay && item->GetState() == download::DownloadItem::COMPLETE) {
++    if (BrowserView* browser_view = GetBrowserView(web_contents.get())) {
++      HeliumDownloadOverlay::Show(browser_view, item);
++    }
++  }
 +}
 +
 +// A readable summary first, then the record, as screenshots have.
@@ -2673,14 +2755,24 @@
 +  std::string original_file;
 +};
 +
-+// A free name for an XMP file next to `image`, as photo apps look for it.
-+base::FilePath FreeSidecarPath(const base::FilePath& image) {
++// Creates a new XMP sidecar exclusively (avoiding symlinks and TOCTOU races)
++// and writes `contents` into it, returning the chosen path or empty on error.
++base::FilePath CreateSidecarAtomically(const base::FilePath& image,
++                                       std::string_view contents) {
 +  for (const base::FilePath& sidecar :
 +       {image.ReplaceExtension(FILE_PATH_LITERAL("xmp")),
 +        image.AddExtension(FILE_PATH_LITERAL("xmp"))}) {
-+    if (!base::PathExists(sidecar)) {
++    base::File file(sidecar,
++                    base::File::FLAG_CREATE | base::File::FLAG_WRITE);
++    if (!file.IsValid()) {
++      continue;
++    }
++    if (file.WriteAtCurrentPosAndCheck(base::as_byte_span(contents))) {
 +      return sidecar;
 +    }
++    file.Close();
++    base::DeleteFile(sidecar);
++    return base::FilePath();
 +  }
 +  return base::FilePath();
 +}
@@ -2690,12 +2782,17 @@
 +                        .sidecar = task.sidecar,
 +                        .original_file = std::move(task.original_file)};
 +  const auto write_sidecar = [&] {
-+    const base::FilePath sidecar =
-+        result.sidecar.empty() ? FreeSidecarPath(task.path) : result.sidecar;
-+    if (sidecar.empty() || !base::WriteFile(sidecar, task.sidecar_xmp)) {
++    if (result.sidecar.empty()) {
++      const base::FilePath created =
++          CreateSidecarAtomically(task.path, task.sidecar_xmp);
++      if (created.empty()) {
++        return false;
++      }
++      result.sidecar = created;
++    } else if (!base::ImportantFileWriter::WriteFileAtomically(
++                   result.sidecar, task.sidecar_xmp)) {
 +      return false;
 +    }
-+    result.sidecar = sidecar;
 +    result.location = Location::kSidecar;
 +    return true;
 +  };
@@ -2711,9 +2808,6 @@
 +      if (!base::ReadFileToStringWithMaxSize(task.path, &file, kMaxImageSize)) {
 +        return result;
 +      }
-+      if (task.keep_original && task.location != Location::kImage) {
-+        result.original_file = file;
-+      }
 +      const std::optional<std::string> embedded =
 +          image_editor::EmbedXmp(file, task.container, task.image_xmp);
 +      if (!embedded) {
@@ -2721,10 +2815,12 @@
 +        result.success = write_sidecar();
 +        return result;
 +      }
-+      // Rewrite the file in place, which keeps its extended attributes, such
-+      // as the addresses macOS shows under "Where from".
-+      if (!base::WriteFile(task.path, *embedded)) {
++      if (!base::ImportantFileWriter::WriteFileAtomically(task.path,
++                                                          *embedded)) {
 +        return result;
++      }
++      if (task.keep_original && task.location != Location::kImage) {
++        result.original_file = std::move(file);
 +      }
 +      remove_sidecar();
 +      result.location = Location::kImage;
@@ -2736,7 +2832,8 @@
 +        // Only images with Content Credentials move out of the file. Put it
 +        // back as it was downloaded.
 +        if (result.original_file.empty() ||
-+            !base::WriteFile(task.path, result.original_file)) {
++            !base::ImportantFileWriter::WriteFileAtomically(
++                task.path, result.original_file)) {
 +          return result;
 +        }
 +        result.original_file.clear();
@@ -2776,6 +2873,8 @@
 +void FirstStored(base::WeakPtr<content::WebContents> web_contents,
 +                 scoped_refptr<SavedImageContext> image,
 +                 bool success) {
++  RevealOverlayIfReady(web_contents, image->download_guid,
++                       /*show_overlay=*/true);
 +  if (!success) {
 +    ShowMessage(web_contents, IDS_HELIUM_SAVE_IMAGE_WITH_CONTEXT_FAILED);
 +  } else if (image->location == Location::kNowhere) {
@@ -2798,6 +2897,8 @@
 +                scoped_refptr<SavedImageContext> image,
 +                DownloadedImage downloaded) {
 +  if (!downloaded.read) {
++    RevealOverlayIfReady(web_contents, image->download_guid,
++                         /*show_overlay=*/false);
 +    ShowMessage(web_contents, IDS_HELIUM_SAVE_IMAGE_WITH_CONTEXT_FAILED);
 +    return;
 +  }
@@ -2806,9 +2907,17 @@
 +    UpdateSavedImage(image, base::BindOnce(&FirstStored, web_contents, image));
 +    return;
 +  }
++  if (image->info.xmp->size() > kMaxXmpParseSize) {
++    image->info.unsupported = true;
++    image->info.xmp->clear();
++    UpdateSavedImage(image, base::BindOnce(&FirstStored, web_contents, image));
++    return;
++  }
++  std::string raw_xmp = std::move(*image->info.xmp);
++  image->info.xmp->clear();
 +  // The XMP comes from the web, so it's parsed in a sandboxed process.
 +  data_decoder::DataDecoder::ParseXmlIsolated(
-+      *image->info.xmp,
++      raw_xmp,
 +      data_decoder::mojom::XmlParser::WhitespaceBehavior::kPreserveSignificant,
 +      base::BindOnce(&OwnXmpParsed, web_contents, image));
 +}
@@ -2842,6 +2951,7 @@
 +            base::BindOnce(&Downloaded, web_contents_, image_));
 +        break;
 +      default:
++        HeliumDownloadOverlay::SetOverlaySuppressed(item, false);
 +        // The download UI reports failed and cancelled downloads.
 +        break;
 +    }
@@ -2862,6 +2972,7 @@
 +  ~SavedImageWatcher() override = default;
 +
 +  void Stop() {
++    helium::ClearDownloadTargetDirectory(image_->download_guid);
 +    item_->RemoveObserver(this);
 +    delete this;
 +  }
@@ -2876,9 +2987,12 @@
 +                     download::DownloadItem* item,
 +                     download::DownloadInterruptReason reason) {
 +  if (!item || reason != download::DOWNLOAD_INTERRUPT_REASON_NONE) {
-+    helium::ClearDownloadTargetPath(image->download_guid);
++    helium::ClearDownloadTargetDirectory(image->download_guid);
 +    return;
 +  }
++  // Hold the overlay until async metadata embedding finishes so the user
++  // never opens or drags the file mid-rewrite.
++  HeliumDownloadOverlay::SetOverlaySuppressed(item, true);
 +  HeliumDownloadOverlay::SetExtraAction(
 +      item, kEditIcon, l10n_util::GetStringUTF16(IDS_NEO_CAPTURE_EDIT_METADATA),
 +      base::BindRepeating(&ShowImageContextBubble, web_contents, image));
@@ -2892,20 +3006,26 @@
 +
 +void SaveImageWithContext(
 +    content::WebContents* web_contents,
-+    std::unique_ptr<download::DownloadUrlParameters> params) {
++    std::unique_ptr<download::DownloadUrlParameters> params,
++    const GURL& page_url,
++    const std::u16string& page_title) {
 +  Profile* profile =
 +      Profile::FromBrowserContext(web_contents->GetBrowserContext());
 +  const PrefService* prefs = profile->GetPrefs();
-+  base::FilePath directory = prefs->GetFilePath(kSavedImageDirectoryPref);
-+  if (directory.empty()) {
-+    directory = DownloadPrefs::FromBrowserContext(profile)->DownloadPath();
++  DownloadPrefs* download_prefs = DownloadPrefs::FromBrowserContext(profile);
++  base::FilePath directory =
++      download_prefs->IsDownloadPathManaged()
++          ? download_prefs->DownloadPath()
++          : prefs->GetFilePath(kSavedImageDirectoryPref);
++  if (directory.empty() || !directory.IsAbsolute() ||
++      directory.ReferencesParent()) {
++    directory = download_prefs->DownloadPath();
 +  }
 +
 +  auto image = base::MakeRefCounted<SavedImageContext>();
 +  ImageContext& context = image->context;
-+  const GURL& page_url = web_contents->GetLastCommittedURL();
 +  context.page_url = AddressForRecord(page_url);
-+  context.page_title = base::UTF16ToUTF8(web_contents->GetTitle());
++  context.page_title = base::UTF16ToUTF8(page_title);
 +  if (params->url().SchemeIsHTTPOrHTTPS()) {
 +    context.image_url = AddressForRecord(params->url());
 +  }
@@ -2972,7 +3092,7 @@
 +}  // namespace sharing_hub
 --- /dev/null
 +++ b/chrome/browser/ui/views/sharing_hub/screenshot/image_context_save.h
-@@ -0,0 +1,83 @@
+@@ -0,0 +1,87 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -2990,6 +3110,8 @@
 +#include "base/values.h"
 +#include "chrome/browser/image_editor/image_context_metadata.h"
 +#include "chrome/browser/ui/views/sharing_hub/screenshot/screenshot_documentation.h"
++
++class GURL;
 +
 +namespace content {
 +class WebContents;
@@ -3046,7 +3168,9 @@
 +// overlay then offers to edit it.
 +void SaveImageWithContext(
 +    content::WebContents* web_contents,
-+    std::unique_ptr<download::DownloadUrlParameters> params);
++    std::unique_ptr<download::DownloadUrlParameters> params,
++    const GURL& page_url,
++    const std::u16string& page_title);
 +
 +// Stores the context of `image` where its options say, replacing what was
 +// stored before, then runs `done` with whether that succeeded.

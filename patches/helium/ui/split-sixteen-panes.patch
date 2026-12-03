@@ -53,7 +53,7 @@
 +    const std::array<double, kLegacySplitPaneWeights>& weights) {
    SplitTabVisualData data(split_layout, split_ratio);
    data.arrangement_ =
-       Arrangement{split_layout, split_ratio, arrangement, weights};
+       Arrangement{split_layout, data.split_ratio(), arrangement, weights};
 @@ -134,9 +135,11 @@ SplitTabArrangement SplitTabVisualData::
    return arrangement_ ? arrangement_->arrangement : SplitTabArrangement::kGrid;
  }

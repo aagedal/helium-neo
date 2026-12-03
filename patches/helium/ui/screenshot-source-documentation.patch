@@ -200,13 +200,14 @@
  
  assert(is_chromeos || is_linux || is_mac || is_win,
         "Image Editor is for desktop plaforms only")
-@@ -23,9 +24,15 @@ static_library("image_editor") {
+@@ -23,9 +24,16 @@ static_library("image_editor") {
    ]
  
    deps = [
 +    ":screenshot_color",
 +    ":screenshot_source",
      "//base",
++    "//base:i18n",
 +    "//chrome/app:generated_resources",
 +    "//chrome/common",
      "//components/lens",
@@ -358,7 +359,7 @@
 +        continue;
 +      for (int c = 0; c < 3; ++c) {
 +        const float v = pixels[4 * x + c];
-+        if (!std::isfinite(v))
++        if (!std::isfinite(v) || v < -0.001f || v > 10000.f / 203.f)
 +          return {};
 +        peak = std::max(peak, v);
 +      }
@@ -619,7 +620,7 @@
    CreateAndAddUIOverlay();
    RequestRepaint(gfx::Rect());
  }
-@@ -210,17 +231,257 @@ void ScreenshotFlow::StartForRegionSelec
+@@ -210,17 +231,276 @@ void ScreenshotFlow::StartForRegionSelec
  void ScreenshotFlow::CaptureAndRunScreenshotCompleteCallback(
      ScreenshotCaptureResultCode result_code,
      gfx::Rect region) {
@@ -740,16 +741,17 @@
 +  return pending_capture_ && web_contents_ &&
 +         capture_document_.AsRenderFrameHostIfValid() ==
 +             web_contents_->GetPrimaryMainFrame() &&
-+         web_contents_->GetLastCommittedURL() == pending_capture_->page_url &&
-+         web_contents_->GetViewBounds().size() ==
-+             pending_capture_->screen_bounds.size();
++         web_contents_->GetLastCommittedURL() == pending_capture_->page_url;
 +}
 +
 +void ScreenshotFlow::LeaveTimestamp() {
 +  if (!timestamp_hover_active_)
 +    return;
 +  timestamp_hover_active_ = false;
-+  if (!CaptureDocumentIsCurrent())
++  ++timestamp_request_id_;
++  if (!web_contents_ ||
++      capture_document_.AsRenderFrameHostIfValid() !=
++          web_contents_->GetPrimaryMainFrame())
 +    return;
 +  if (auto* view = web_contents_->GetRenderWidgetHostView()) {
 +    blink::WebMouseEvent event(blink::WebInputEvent::Type::kMouseLeave,
@@ -761,10 +763,14 @@
 +
 +void ScreenshotFlow::ObserveNextTimestamp() {
 +  LeaveTimestamp();
++  ++timestamp_request_id_;
 +  auto* candidates = pending_sources_.FindList("candidates");
-+  auto* view = CaptureDocumentIsCurrent()
-+                   ? web_contents_->GetRenderWidgetHostView()
-+                   : nullptr;
++  const bool geometry_matches =
++      CaptureDocumentIsCurrent() &&
++      web_contents_->GetViewBounds().size() ==
++          pending_capture_->screen_bounds.size();
++  auto* view =
++      geometry_matches ? web_contents_->GetRenderWidgetHostView() : nullptr;
 +  while (view && candidates && timestamp_candidate_ < candidates->size() &&
 +         base::TimeTicks::Now() < timestamp_deadline_) {
 +    auto& candidate = (*candidates)[timestamp_candidate_].GetDict();
@@ -810,32 +816,45 @@
 +}
 +
 +void ScreenshotFlow::ReadHoveredTimestamp(size_t index) {
-+  if (!CaptureDocumentIsCurrent()) {
++  if (!CaptureDocumentIsCurrent() ||
++      web_contents_->GetViewBounds().size() !=
++          pending_capture_->screen_bounds.size()) {
++    LeaveTimestamp();
 +    timestamp_observation_done_ = true;
++    ClearScreenshotHoverTargets(pending_sources_);
 +    FinishPendingCapture();
 +    return;
 +  }
++  const uint64_t request_id = ++timestamp_request_id_;
 +  const auto& candidate =
 +      (*pending_sources_.FindList("candidates"))[index].GetDict();
 +  source_timeout_.Start(FROM_HERE, base::Milliseconds(500),
 +                        base::BindOnce(&ScreenshotFlow::HoveredTimestampReady,
-+                                       weak_this_, index, base::Value()));
++                                       weak_this_, index, request_id,
++                                       base::Value()));
 +  web_contents_->GetPrimaryMainFrame()->ExecuteJavaScriptInIsolatedWorld(
 +      ScreenshotTimestampScript(*candidate.FindString("url"),
 +                                *candidate.FindDict("site_details")),
-+      base::BindOnce(&ScreenshotFlow::HoveredTimestampReady, weak_this_, index),
++      base::BindOnce(&ScreenshotFlow::HoveredTimestampReady, weak_this_, index,
++                     request_id),
 +      ISOLATED_WORLD_ID_CHROME_INTERNAL);
 +}
 +
-+void ScreenshotFlow::HoveredTimestampReady(size_t index, base::Value value) {
++void ScreenshotFlow::HoveredTimestampReady(size_t index,
++                                           uint64_t request_id,
++                                           base::Value value) {
 +  if (!pending_capture_ || timestamp_observation_done_ ||
-+      index != timestamp_candidate_)
++      index != timestamp_candidate_ || request_id != timestamp_request_id_)
 +    return;
 +  source_timeout_.Stop();
-+  const bool applied =
++  const bool geometry_matches =
 +      CaptureDocumentIsCurrent() &&
++      web_contents_->GetViewBounds().size() ==
++          pending_capture_->screen_bounds.size();
++  const bool applied =
++      geometry_matches &&
 +      ApplyScreenshotTimestamp(pending_sources_, index, std::move(value));
-+  if (!applied && CaptureDocumentIsCurrent() &&
++  if (!applied && geometry_matches &&
 +      base::TimeTicks::Now() < timestamp_deadline_ &&
 +      ++timestamp_read_attempt_ < 4) {
 +    source_timeout_.Start(FROM_HERE, base::Milliseconds(300),
@@ -858,6 +877,7 @@
 +  if (!pending_capture_ || !pending_image_ || !source_ready_)
 +    return;
 +  if (!CaptureDocumentIsCurrent()) {
++    LeaveTimestamp();
 +    pending_capture_.reset();
 +    pending_image_.reset();
 +    return;
@@ -1039,7 +1059,7 @@
    // The result code of the capture describing why the user exited.
    ScreenshotCaptureResultCode result_code;
  };
-@@ -184,10 +202,19 @@ class ScreenshotFlow : public content::W
+@@ -184,10 +202,21 @@ class ScreenshotFlow : public content::W
  
    // Completes the capture process and runs the |flow_callback| with provided
    // |image| data sourced from |bounds|.
@@ -1054,14 +1074,16 @@
 +  void FinishPendingCapture();
 +  void ObserveNextTimestamp();
 +  void ReadHoveredTimestamp(size_t index);
-+  void HoveredTimestampReady(size_t index, base::Value value);
++  void HoveredTimestampReady(size_t index,
++                             uint64_t request_id,
++                             base::Value value);
 +  void LeaveTimestamp();
 +  bool CaptureDocumentIsCurrent() const;
 +
    // Completes the region selection process and runs the
    // |region_selection_callback_|.
    void CompleteRegionSelection(ScreenshotCaptureResultCode result_code,
-@@ -236,6 +263,19 @@ class ScreenshotFlow : public content::W
+@@ -236,6 +263,20 @@ class ScreenshotFlow : public content::W
        this};
  #endif
  
@@ -1074,6 +1096,7 @@
 +  bool timestamp_observation_done_ = false;
 +  size_t timestamp_candidate_ = 0;
 +  int timestamp_read_attempt_ = 0;
++  uint64_t timestamp_request_id_ = 0;
 +  base::TimeTicks timestamp_deadline_;
 +  bool timestamp_hover_active_ = false;
 +  base::OneShotTimer source_timeout_;
@@ -1083,7 +1106,7 @@
    gfx::Point drag_end_;
 --- /dev/null
 +++ b/chrome/browser/image_editor/screenshot_source.cc
-@@ -0,0 +1,1683 @@
+@@ -0,0 +1,1844 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1136,10 +1159,10 @@
 +        return {url:'https://t.me/' + match[1] + '/' + match[2], original_url:u.href, platform:'telegram'};
 +      }
 +      if (host === 'x.com' || host === 'twitter.com') {
-+        match = path.match(/^\/(?:[A-Za-z0-9_]+|i\/web|i)\/status\/(\d+)(?:\/.*)?$/);
++        match = path.match(/^\/([A-Za-z0-9_]+|i\/web|i)\/status\/(\d+)(?:\/.*)?$/);
 +        if (!match) return null;
 +        // Use the observed account path; strip photo/video suffixes and tracking.
-+        path = path.slice(0, path.indexOf('/status/') + 8) + match[1];
++        path = '/' + match[1] + '/status/' + match[2];
 +        platform = 'twitter_x';
 +      } else if (host === 'linkedin.com' || /^[a-z]{2}\.linkedin\.com$/.test(host)) {
 +        if ([...u.searchParams.keys()].some(key => /comment|reply/i.test(key)) || u.hash) return null;
@@ -1781,7 +1804,7 @@
 +            !(parsed.platform === 'bluesky' && fullTimestamp(displayed)) &&
 +            !machine && !epochUtc && !fullTimestamp(tooltip) && !fullTimestamp(aria) &&
 +            normalize(parsed.url) && visible(hoverNode) &&
-+            exposed(post, post.getBoundingClientRect())) {
++            exposed(hoverNode, hoverNode.getBoundingClientRect())) {
 +          const r = hoverNode.getBoundingClientRect();
 +          const selector = selectorFor(hoverNode);
 +          if (selector) {
@@ -1875,7 +1898,7 @@
 +    const ranks = {SocialMediaPosting:3, DiscussionForumPosting:3, Comment:3, Article:2, NewsArticle:2,
 +      ReportageNewsArticle:2, AnalysisNewsArticle:2, OpinionNewsArticle:2, BackgroundNewsArticle:2,
 +      BlogPosting:2, LiveBlogPosting:2, VideoObject:1};
-+    const rank = item => Math.max(0, ...[].concat(item['@type'] || []).map(t => ranks[t] || 0));
++    const rank = item => Math.max(0, ...[].concat(item['@type'] || []).map(t => Object.hasOwn(ranks, t) ? ranks[t] : 0));
 +    const items = [];
 +    const visit = (value, depth) => {
 +      if (!value || typeof value !== 'object' || depth > 2 || items.length >= 64) return;
@@ -2310,7 +2333,8 @@
 +      (list.length > 1 || unlinkedEnclosingPost || unlinkedBlueskyQuote || unlinkedTikTokComment || unattributedTikTokReference || unattributedRedditItem || redditReference || redditCrosspost || youtubeReview || linkedinReview || mastodonReview || telegramReview || (postCount > 1 && list.length)) ? 'ambiguous' :
 +      list.length === 1 ? 'unique' : 'none';
 +  let selectedDetails = {};
-+  if (!truncated && !list.length && postCount === 1) {
++  if (!truncated && !list.length && postCount === 1 &&
++      location.protocol === 'https:' && !location.port) {
 +    const host = location.hostname.replace(/^(www|mobile|m|mbasic)\./, '');
 +    const platform = ['x.com','twitter.com'].includes(host) ? 'twitter_x' :
 +        host === 'truthsocial.com' ? 'truth_social' : ['threads.com','threads.net'].includes(host) ? 'threads' : host === 'instagram.com' ? 'instagram' :
@@ -2386,7 +2410,7 @@
 +  const linked = (open[0].getAttribute('aria-describedby') || '').split(/\s+/)
 +      .map(id => document.getElementById(id)).filter(e => e?.matches('[role="tooltip"]') && shown(e));
 +  const portals = [...document.querySelectorAll('[data-base-ui-portal] [data-open][data-base-ui-focusable]')]
-+      .filter(e => e.className.includes('--x-tooltip-') && shown(e));
++      .filter(e => (e.getAttribute('class') || '').includes('--x-tooltip-') && shown(e));
 +  const tips = linked.length ? linked : portals;
 +  if (tips.length !== 1) return null;
 +  const value = (tips[0].innerText || '').replace(/\s+/g, ' ').trim();
@@ -2468,22 +2492,166 @@
 +           (parts[2] == "video" || parts[2] == "photo") && !parts[3].empty() &&
 +           base::ContainsOnlyChars(parts[3], "0123456789");
 +  }
-+  return url.host() == "x.com" || url.host() == "www.instagram.com" ||
-+         url.host() == "www.facebook.com" || url.host() == "truthsocial.com" ||
-+         url.host() == "www.threads.com" || url.host() == "bsky.app";
++  if (url.host() == "x.com") {
++    const auto parts = base::SplitStringPiece(
++        url.path(), "/", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL);
++    if (url.has_query() || url.has_ref() || parts.empty() || !parts[0].empty())
++      return false;
++    if (parts.size() == 4) {
++      return !parts[1].empty() &&
++             base::ContainsOnlyChars(parts[1],
++                 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") &&
++             parts[2] == "status" && !parts[3].empty() &&
++             base::ContainsOnlyChars(parts[3], "0123456789");
++    }
++    if (parts.size() == 5) {
++      return parts[1] == "i" && parts[2] == "web" && parts[3] == "status" &&
++             !parts[4].empty() && base::ContainsOnlyChars(parts[4], "0123456789");
++    }
++    return false;
++  }
++  if (url.host() == "www.instagram.com") {
++    const auto parts = base::SplitStringPiece(
++        url.path(), "/", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL);
++    return !url.has_query() && !url.has_ref() && parts.size() == 4 &&
++           parts[0].empty() &&
++           (parts[1] == "p" || parts[1] == "reel" || parts[1] == "tv") &&
++           !parts[2].empty() &&
++           base::ContainsOnlyChars(parts[2],
++               "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") &&
++           parts[3].empty();
++  }
++  if (url.host() == "www.threads.com") {
++    const auto parts = base::SplitStringPiece(
++        url.path(), "/", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL);
++    return !url.has_query() && !url.has_ref() && parts.size() == 4 &&
++           parts[0].empty() && parts[1].size() > 1 && parts[1].front() == '@' &&
++           base::ContainsOnlyChars(parts[1].substr(1),
++               "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.") &&
++           parts[2] == "post" && !parts[3].empty() &&
++           base::ContainsOnlyChars(parts[3],
++               "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-");
++  }
++  if (url.host() == "truthsocial.com") {
++    const auto parts = base::SplitStringPiece(
++        url.path(), "/", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL);
++    return !url.has_query() && !url.has_ref() && parts.size() == 4 &&
++           parts[0].empty() && parts[1].size() > 1 && parts[1].front() == '@' &&
++           base::ContainsOnlyChars(parts[1].substr(1),
++               "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-") &&
++           parts[2] == "posts" && !parts[3].empty() &&
++           base::ContainsOnlyChars(parts[3], "0123456789");
++  }
++  if (url.host() == "bsky.app") {
++    const auto parts = base::SplitStringPiece(
++        url.path(), "/", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL);
++    return !url.has_query() && !url.has_ref() && parts.size() == 5 &&
++           parts[0].empty() && parts[1] == "profile" && !parts[2].empty() &&
++           base::ContainsOnlyChars(parts[2],
++               "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:-") &&
++           parts[3] == "post" && !parts[4].empty() &&
++           base::ContainsOnlyChars(parts[4],
++               "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-");
++  }
++  if (url.host() == "www.facebook.com") {
++    if (url.has_ref())
++      return false;
++    const auto is_digits = [](std::string_view v) {
++      return !v.empty() && base::ContainsOnlyChars(v, "0123456789");
++    };
++    const auto is_id = [](std::string_view v) {
++      return !v.empty() && base::ContainsOnlyChars(
++          v, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-");
++    };
++    const auto is_handle = [](std::string_view v) {
++      return !v.empty() && base::ContainsOnlyChars(
++          v, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-");
++    };
++    const auto query_parts = url.has_query()
++        ? base::SplitStringPiece(url.query(), "&", base::KEEP_WHITESPACE,
++                                 base::SPLIT_WANT_ALL)
++        : std::vector<std::string_view>{};
++    const auto only_optional_comments = [&](size_t start_idx) {
++      for (size_t i = start_idx; i < query_parts.size(); ++i) {
++        const std::string_view q = query_parts[i];
++        if (q.starts_with("comment_id=")) {
++          if (!is_digits(q.substr(11)))
++            return false;
++        } else if (q.starts_with("reply_comment_id=")) {
++          if (!is_digits(q.substr(17)))
++            return false;
++        } else {
++          return false;
++        }
++      }
++      return true;
++    };
++    const std::string_view path = url.path();
++    if (path == "/permalink.php" || path == "/story.php") {
++      return query_parts.size() >= 2 &&
++             query_parts[0].starts_with("story_fbid=") &&
++             is_id(query_parts[0].substr(11)) &&
++             query_parts[1].starts_with("id=") &&
++             is_digits(query_parts[1].substr(3)) &&
++             only_optional_comments(2);
++    }
++    if (path == "/photo.php" || path == "/photo" || path == "/photo/") {
++      return query_parts.size() >= 1 &&
++             query_parts[0].starts_with("fbid=") &&
++             is_digits(query_parts[0].substr(5)) &&
++             only_optional_comments(1);
++    }
++    if (path == "/watch/") {
++      return query_parts.size() >= 1 &&
++             query_parts[0].starts_with("v=") &&
++             is_digits(query_parts[0].substr(2)) &&
++             only_optional_comments(1);
++    }
++    if (!only_optional_comments(0))
++      return false;
++    const auto parts = base::SplitStringPiece(
++        path, "/", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL);
++    if (parts.size() == 3 && parts[0].empty()) {
++      return (parts[1] == "videos" || parts[1] == "reel") &&
++             is_digits(parts[2]);
++    }
++    if (parts.size() == 4 && parts[0].empty()) {
++      if (parts[2] == "videos")
++        return is_handle(parts[1]) && is_digits(parts[3]);
++      if (parts[2] == "posts") {
++        if (!is_handle(parts[1]))
++          return false;
++        if (is_id(parts[3]))
++          return true;
++        const size_t colon = parts[3].find(':');
++        return colon != std::string_view::npos &&
++               is_digits(parts[3].substr(0, colon)) &&
++               is_digits(parts[3].substr(colon + 1));
++      }
++    }
++    if (parts.size() == 5 && parts[0].empty()) {
++      return parts[1] == "groups" && is_handle(parts[2]) &&
++             (parts[3] == "posts" || parts[3] == "permalink") &&
++             is_id(parts[4]);
++    }
++    return false;
++  }
++  return false;
 +}
 +
 +// The platform a URL belongs to, across its domains and subdomains; empty for
 +// other sites.
 +std::string_view SiteFamily(const GURL& url) {
-+  if (!url.is_valid() || !url.SchemeIs("https"))
++  if (!url.is_valid() || !url.SchemeIs("https") || url.has_port())
 +    return {};
++  if (url.host() == "t.me")
++    return "telegram";
 +  static constexpr std::pair<const char*, const char*> kSites[] = {
 +      {"x.com", "x"},           {"twitter.com", "x"},
 +      {"instagram.com", "instagram"}, {"facebook.com", "facebook"},
 +      {"truthsocial.com", "truthsocial"}, {"threads.com", "threads"},
 +      {"threads.net", "threads"}, {"bsky.app", "bluesky"},
-+      {"t.me", "telegram"},     {"telegram.org", "telegram"},
++      {"telegram.org", "telegram"},
 +      {"linkedin.com", "linkedin"}, {"youtube.com", "youtube"},
 +      {"reddit.com", "reddit"}, {"tiktok.com", "tiktok"}};
 +  for (const auto& [domain, family] : kSites) {
@@ -2650,6 +2818,22 @@
 +  if (!candidates || !status)
 +    return;
 +  const std::string_view page_site = SiteFamily(page_url);
++  if (page_site.empty()) {
++    sources.Remove("selected_post_details");
++  }
++  if (const auto* page_details = sources.FindDict("page_details")) {
++    const auto* raw_page = page_details->FindString("url");
++    const GURL details_url(raw_page ? *raw_page : "");
++    auto strip_www = [](std::string_view h) {
++      return h.starts_with("www.") ? h.substr(4) : h;
++    };
++    if (!details_url.is_valid() || !page_url.is_valid() ||
++        !page_url.SchemeIsHTTPOrHTTPS() || page_url.has_port() ||
++        details_url.scheme() != page_url.scheme() ||
++        strip_www(details_url.host()) != strip_www(page_url.host())) {
++      sources.Remove("page_details");
++    }
++  }
 +  bool restricted = false;
 +  base::ListValue kept;
 +  for (auto& value : *candidates) {
@@ -2660,7 +2844,7 @@
 +    const GURL url(raw ? *raw : "");
 +    const bool on_site =
 +        mastodon ? url.is_valid() && page_url.SchemeIs("https") &&
-+                       url.host() == page_url.host()
++                       !page_url.has_port() && url.host() == page_url.host()
 +                 : !page_site.empty() && SiteFamily(url) == page_site;
 +    if (!on_site) {
 +      restricted = true;
@@ -3889,7 +4073,7 @@
 +}
 --- a/chrome/browser/ui/views/sharing_hub/screenshot/screenshot_captured_bubble.cc
 +++ b/chrome/browser/ui/views/sharing_hub/screenshot/screenshot_captured_bubble.cc
-@@ -3,242 +3,858 @@
+@@ -3,242 +3,866 @@
  // found in the LICENSE file.
  
  #include "chrome/browser/ui/views/sharing_hub/screenshot/screenshot_captured_bubble.h"
@@ -4037,6 +4221,8 @@
 +ScreenshotCapturedBubble::~ScreenshotCapturedBubble() {
 +  if (folder_dialog_)
 +    folder_dialog_->ListenerDestroyed();
++  // Destroy child Textfields before views::TextfieldController base teardown.
++  RemoveAllChildViews();
 +}
  
 -void ScreenshotCapturedBubble::OnThemeChanged() {
@@ -4192,7 +4378,7 @@
 +    format_->SetSelectedIndex(static_cast<size_t>(ScreenshotFormat::kJpegXL));
 +  color_status_ = AddLabel(this, u"", available_width);
 +  format_->SetCallback(
-+      base::BindRepeating(&ScreenshotCapturedBubble::UpdateColorStatus,
++      base::BindRepeating(&ScreenshotCapturedBubble::FormatChanged,
 +                          weak_factory_.GetWeakPtr()));
 +  UpdateColorStatus();
 +  AddLabel(options,
@@ -4529,6 +4715,11 @@
 +  SizeToContents();
 +}
 +
++void ScreenshotCapturedBubble::FormatChanged() {
++  format_user_selected_ = true;
++  UpdateColorStatus();
++}
++
 +void ScreenshotCapturedBubble::UpdateColorStatus() {
 +  const bool hdr_export = hdr_detected_ && preserve_hdr_->GetChecked() &&
 +                          format_->GetSelectedIndex().value_or(0) ==
@@ -4767,7 +4958,8 @@
 +                    ->GetPrefs();
 +  prefs->SetString(kScreenshotCapturedByPref,
 +                   base::UTF16ToUTF8(captured_by_->GetText()));
-+  prefs->SetInteger(kScreenshotFormatPref, static_cast<int>(format));
++  if (format_user_selected_ || !(hdr_detected_ && preserve_hdr_->GetChecked()))
++    prefs->SetInteger(kScreenshotFormatPref, static_cast<int>(format));
 +  prefs->SetBoolean(kScreenshotBundlePref, bundle);
 +  prefs->SetBoolean(kScreenshotQuickSavePref, quick_save_->GetChecked());
 +  if (quick_save_->GetChecked() &&
@@ -4931,7 +5123,7 @@
  BEGIN_METADATA(ScreenshotCapturedBubble)
 --- a/chrome/browser/ui/views/sharing_hub/screenshot/screenshot_captured_bubble.h
 +++ b/chrome/browser/ui/views/sharing_hub/screenshot/screenshot_captured_bubble.h
-@@ -5,75 +5,130 @@
+@@ -5,75 +5,132 @@
  #ifndef CHROME_BROWSER_UI_VIEWS_SHARING_HUB_SCREENSHOT_SCREENSHOT_CAPTURED_BUBBLE_H_
  #define CHROME_BROWSER_UI_VIEWS_SHARING_HUB_SCREENSHOT_SCREENSHOT_CAPTURED_BUBBLE_H_
  
@@ -5029,6 +5221,7 @@
 +  void FileSelected(const ui::SelectedFileInfo& file, int index) override;
 +  void FileSelectionCanceled() override;
 +  void UpdateColorStatus();
++  void FormatChanged();
 +  void UpdateMetadataPreview();
 +  base::DictValue AutomaticFields() const;
 +  base::DictValue UserFields() const;
@@ -5064,6 +5257,7 @@
 +  bool account_edited_ = false;
 +  bool publication_date_edited_ = false;
 +  bool post_text_edited_ = false;
++  bool format_user_selected_ = false;
 +  raw_ptr<views::Label> details_status_ = nullptr;
 +  raw_ptr<views::Combobox> candidates_ = nullptr;
 +  raw_ptr<views::Combobox> format_ = nullptr;
@@ -5101,7 +5295,7 @@
  
 --- /dev/null
 +++ b/chrome/browser/ui/views/sharing_hub/screenshot/screenshot_documentation.cc
-@@ -0,0 +1,886 @@
+@@ -0,0 +1,940 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -5278,9 +5472,22 @@
 +
 +std::string JpegWithXmp(const std::vector<uint8_t>& jpeg,
 +                        const std::string& xmp) {
++  if (jpeg.size() < 2 || jpeg[0] != 0xff || jpeg[1] != 0xd8)
++    return {};
 +  constexpr char standard[] = "http://ns.adobe.com/xap/1.0/";
 +  constexpr char extended[] = "http://ns.adobe.com/xmp/extension/";
-+  std::string out("\xff\xd8", 2);
++  // Keep any leading JFIF APP0 segment immediately after SOI as required by
++  // the JFIF specification.
++  size_t insert_at = 2;
++  while (insert_at + 4 <= jpeg.size() && jpeg[insert_at] == 0xff &&
++         jpeg[insert_at + 1] == 0xe0) {
++    const size_t seg_len =
++        (static_cast<size_t>(jpeg[insert_at + 2]) << 8) | jpeg[insert_at + 3];
++    if (seg_len < 2 || insert_at + 2 + seg_len > jpeg.size())
++      break;
++    insert_at += 2 + seg_len;
++  }
++  std::string out(reinterpret_cast<const char*>(jpeg.data()), insert_at);
 +  if (xmp.size() + sizeof(standard) <= 65533) {
 +    JpegSegment(out, std::string(standard, sizeof(standard)) + xmp);
 +  } else {
@@ -5308,7 +5515,8 @@
 +      JpegSegment(out, segment);
 +    }
 +  }
-+  out.append(reinterpret_cast<const char*>(jpeg.data()) + 2, jpeg.size() - 2);
++  out.append(reinterpret_cast<const char*>(jpeg.data()) + insert_at,
++             jpeg.size() - insert_at);
 +  return out;
 +}
 +
@@ -5316,7 +5524,7 @@
 +                   ScreenshotFormat format,
 +                   const std::string& xmp,
 +                   bool hdr) {
-+  if (xmp.size() > std::numeric_limits<uint32_t>::max() - 64)
++  if (xmp.size() > 0x7FFFFFFFu - 64)
 +    return {};
 +  if (format == ScreenshotFormat::kPng) {
 +    auto png = gfx::PNGCodec::EncodeBGRASkBitmap(bitmap, false);
@@ -5509,19 +5717,29 @@
 +  const auto* reviewed = user_provided.FindString("post_permalink");
 +  if (!url || (reviewed && !reviewed->empty() && *reviewed != *url))
 +    return {};
-+  // A page can claim any name. Use it only when it matches the address, as
-+  // "TV 2" does for tv2.no.
++  // A page can claim any name. Use it only when it is ASCII and matches the
++  // host (excluding TLD), as "TV 2" does for tv2.no.
 +  const std::string name = Trimmed(*page, "site_name");
++  if (name.empty() || !base::IsStringASCII(name))
++    return {};
 +  std::string name_key, host_key;
 +  for (char c : name) {
 +    if (base::IsAsciiAlphaNumeric(c))
 +      name_key += base::ToLowerASCII(c);
 +  }
-+  for (char c : ObservedHost(automatic, false)) {
++  const std::string host = ObservedHost(automatic, false);
++  const size_t dot = host.rfind('.');
++  const std::string_view host_stem =
++      dot == std::string::npos ? std::string_view(host)
++                               : std::string_view(host).substr(0, dot);
++  for (char c : host_stem) {
 +    if (base::IsAsciiAlphaNumeric(c))
 +      host_key += base::ToLowerASCII(c);
 +  }
-+  if (name_key.empty() || host_key.find(name_key) == std::string::npos)
++  if (name_key.size() < 2 || host_key.empty())
++    return {};
++  if (name_key.size() == 2 ? name_key != host_key
++                           : host_key.find(name_key) == std::string::npos)
 +    return {};
 +  return std::string(base::TruncateUTF8ToByteSize(name, 96));
 +}
@@ -5531,11 +5749,21 @@
 +}
 +
 +std::string DateTimeText(int year, int month, int day, int hour, int minute) {
-+  if (year < 1990 || year > 2100 || month < 1 || month > 12 || day < 1 ||
-+      day > 31)
++  const bool has_time = hour != -1 || minute != -1;
++  if (year < 1990 || year > 2100)
++    return {};
++  if (has_time && (hour < 0 || hour >= 24 || minute < 0 || minute >= 60))
++    return {};
++  base::Time::Exploded exploded = {};
++  exploded.year = year;
++  exploded.month = month;
++  exploded.day_of_month = day;
++  exploded.hour = has_time ? hour : 0;
++  exploded.minute = has_time ? minute : 0;
++  if (!exploded.HasValidValues())
 +    return {};
 +  std::string result = base::StringPrintf("%04d-%02d-%02d", year, month, day);
-+  if (hour >= 0 && hour < 24 && minute >= 0 && minute < 60)
++  if (has_time)
 +    result += base::StringPrintf("_%02d:%02d", hour, minute);
 +  return result;
 +}
@@ -5678,11 +5906,31 @@
 +    base::StringToInt(tokens[i].text, &hour);
 +    base::StringToInt(tokens[i + 1].text, &minute);
 +    used[i] = used[i + 1] = true;
-+    if (i + 2 < tokens.size() && !tokens[i + 2].number) {
-+      const std::string marker = base::ToLowerASCII(tokens[i + 2].text);
++    size_t meridiem_index = i + 2;
++    // Optional seconds (e.g. "3:14:55 PM") precede AM/PM.
++    if (meridiem_index < tokens.size() && tokens[meridiem_index].number &&
++        tokens[meridiem_index].text.size() == 2) {
++      const size_t sec_gap_start =
++          tokens[i + 1].text.data() + tokens[i + 1].text.size() - text.data();
++      const size_t sec_gap_end = tokens[meridiem_index].text.data() - text.data();
++      const std::string_view sec_gap = std::string_view(text).substr(
++          sec_gap_start, sec_gap_end - sec_gap_start);
++      if (sec_gap == gap) {
++        int second = 0;
++        base::StringToInt(tokens[meridiem_index].text, &second);
++        if (second < 0 || second >= 60)
++          return {};
++        used[meridiem_index] = true;
++        ++meridiem_index;
++      }
++    }
++    if (meridiem_index < tokens.size() && !tokens[meridiem_index].number) {
++      const std::string marker = base::ToLowerASCII(tokens[meridiem_index].text);
 +      const bool pm = marker == "pm" || marker == "p";
-+      if ((pm || marker == "am" || marker == "a") && hour >= 1 && hour <= 12)
++      if ((pm || marker == "am" || marker == "a") && hour >= 1 && hour <= 12) {
 +        hour = pm ? hour % 12 + 12 : hour % 12;
++        used[meridiem_index] = true;
++      }
 +    }
 +    break;
 +  }
@@ -7333,7 +7581,7 @@
  #endif
    }
  
-@@ -1258,6 +1257,15 @@ void RenderWidgetHostViewAura::CopyFromS
+@@ -1258,6 +1257,20 @@ void RenderWidgetHostViewAura::CopyFromS
        is_copy_request_secure, timeout, std::move(callback));
  }
  
@@ -7342,6 +7590,11 @@
 +    const gfx::Size& output_size,
 +    base::TimeDelta timeout,
 +    base::OnceCallback<void(const content::CopyFromSurfaceResult&)> callback) {
++  if (!delegated_frame_host_) {
++    std::move(callback).Run(
++        base::unexpected(content::CopyFromSurfaceError::kFrameGone));
++    return;
++  }
 +  delegated_frame_host_->CopyFromCompositingSurfaceWithHDR(
 +      src_rect, output_size, timeout, std::move(callback));
 +}
@@ -7408,7 +7661,7 @@
                            const gfx::Rect& node_bounds_in_screen) override;
 --- a/content/browser/renderer_host/render_widget_host_view_mac.mm
 +++ b/content/browser/renderer_host/render_widget_host_view_mac.mm
-@@ -1222,6 +1222,16 @@ void RenderWidgetHostViewMac::CopyFromSu
+@@ -1222,6 +1222,21 @@ void RenderWidgetHostViewMac::CopyFromSu
        is_copy_request_secure, timeout, std::move(callback));
  }
  
@@ -7417,6 +7670,11 @@
 +    const gfx::Size& output_size,
 +    base::TimeDelta timeout,
 +    base::OnceCallback<void(const content::CopyFromSurfaceResult&)> callback) {
++  if (!browser_compositor_ || !browser_compositor_->GetDelegatedFrameHost()) {
++    std::move(callback).Run(
++        base::unexpected(content::CopyFromSurfaceError::kFrameGone));
++    return;
++  }
 +  browser_compositor_->GetDelegatedFrameHost()
 +      ->CopyFromCompositingSurfaceWithHDR(src_rect, output_size, timeout,
 +                                          std::move(callback));

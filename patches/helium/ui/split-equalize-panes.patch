@@ -63,7 +63,7 @@
 +      data->visual_data()->GetTree(data->ListTabs().size());
 +  split_tabs::SplitLayoutTree equal = tree;
 +  equal.EqualizeAll();
-+  return equal == tree;
++  return equal.Serialize() == tree.Serialize();
 +}
 +
  split_tabs::SplitTabId SplitTabMenuModel::GetSplitTabId() const {
@@ -108,7 +108,7 @@
  }
  
  bool MultiContentsResizeArea::OnMousePressed(const ui::MouseEvent& event) {
-@@ -148,10 +151,11 @@ void MultiContentsResizeArea::SetLayout(
+@@ -148,11 +151,12 @@ void MultiContentsResizeArea::SetLayout(
  
  void MultiContentsResizeArea::OnGestureEvent(ui::GestureEvent* event) {
    // If the gesture event was a double tap and was not part of a resizing event,
@@ -120,6 +120,7 @@
 +    multi_contents_view_->EqualizeDivider(GetDividerIndex(),
 +                                          /*whole_container=*/false);
    }
+   scale_sides_ = false;
    ResizeArea::OnGestureEvent(event);
  }
 @@ -159,10 +163,12 @@ void MultiContentsResizeArea::OnGestureE

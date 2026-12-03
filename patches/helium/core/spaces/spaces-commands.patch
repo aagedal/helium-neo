@@ -144,9 +144,11 @@
      case IDC_NAME_WINDOW:
        PromptToNameWindow(browser_);
        break;
-@@ -3050,12 +3079,40 @@ void BrowserCommandController::UpdateCom
-         command,
-         browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL);
+@@ -3050,14 +3079,42 @@ void BrowserCommandController::UpdateCom
+   for (int command :
+        {IDC_HELIUM_FOCUS_SPLIT_PANE_LEFT, IDC_HELIUM_FOCUS_SPLIT_PANE_RIGHT,
+         IDC_HELIUM_FOCUS_SPLIT_PANE_UP, IDC_HELIUM_FOCUS_SPLIT_PANE_DOWN}) {
+     command_updater_->UpdateCommandEnabled(command, in_normal_split);
    }
 +  UpdateCommandsForSpaces();
    command_updater_->UpdateCommandEnabled(IDC_GROUP_UNGROUPED_TABS,
@@ -509,7 +511,7 @@
  #include "chrome/browser/ui/tabs/pane_settings_menu_model.h"
  #include "chrome/browser/ui/tabs/split_layout_templates.h"
  #include "chrome/browser/ui/tabs/split_tab_menu_model.h"
-@@ -87,6 +99,354 @@
+@@ -87,6 +99,357 @@
  using base::UserMetricsAction;
  
  namespace {
@@ -738,7 +740,10 @@
 +    } else {
 +      for (tabs::TabInterface* selected :
 +           tab_strip_->selection_model().selected_tabs()) {
-+        if (selected) {
++        if (selected &&
++            !(selected->IsPinned() &&
++              (helium_spaces::IsGlobalPin(selected) ||
++               !spaces_service->PinsArePerSpace()))) {
 +          target_handles_.push_back(selected->GetHandle());
 +        }
 +      }
@@ -992,7 +997,7 @@
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
  #include "chrome/browser/ui/views/frame/browser_view.h"
  #include "chrome/browser/ui/views/helium/command_bar_commands.h"
-@@ -882,12 +887,19 @@ void CommandBarView::RebuildEntries() {
+@@ -882,12 +887,22 @@ void CommandBarView::RebuildEntries() {
        if (window == browser_.get() && tab == tab_strip->GetActiveTab()) {
          continue;
        }
@@ -1003,6 +1008,9 @@
                template_url_service, std::u16string(),
                /*keep_search_intent_params=*/true),
            tab->GetHandle());
++      if (!item.first.is_valid()) {
++        continue;
++      }
 +      // Prefer tabs in this window's active Space when matching open URLs.
 +      if (window == browser_.get() &&
 +          helium_spaces::IsTabInActiveSpace(tab_strip, tab)) {

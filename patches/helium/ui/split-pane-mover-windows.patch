@@ -17,7 +17,7 @@
 +void MultiContentsView::AddedToWidget() {
 +  views::View::AddedToWidget();
 +  // Pages can be moved to other windows with the pointer, in a split or not.
-+  if (!pane_mover_) {
++  if (!pane_mover_ && browser_view_->GetIsNormalType()) {
 +    pane_mover_ = std::make_unique<SplitPaneMover>(
 +        this, browser_view_->browser()->tab_strip_model());
 +  }
@@ -46,19 +46,19 @@
  #include <utility>
  #include <vector>
  
-@@ -13,7 +14,11 @@
+@@ -13,8 +14,11 @@
  #include "base/task/sequenced_task_runner.h"
+ #include "build/build_config.h"
  #include "cc/paint/paint_flags.h"
  #include "chrome/app/vector_icons/vector_icons.h"
 +#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-+#include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 +#include "chrome/browser/ui/tabs/tab_model.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
 +#include "chrome/browser/ui/views/frame/browser_view.h"
  #include "chrome/browser/ui/views/frame/contents_container_view.h"
  #include "chrome/browser/ui/views/frame/multi_contents_resize_area.h"
  #include "chrome/browser/ui/views/frame/multi_contents_view.h"
-@@ -54,6 +59,8 @@ constexpr float kSwapAreaEnd = 0.7f;
+@@ -54,7 +59,9 @@ constexpr float kSwapAreaEnd = 0.7f;
  // Width of the band along the border of the split where a pane is dropped
  // along that whole side.
  constexpr int kSplitEdgeZone = 24;
@@ -66,8 +66,9 @@
 +constexpr base::TimeDelta kRevealDelay = base::Milliseconds(250);
  constexpr int kModifiers = ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN |
                             ui::EF_ALT_DOWN | ui::EF_COMMAND_DOWN;
+ #if BUILDFLAG(IS_MAC)
  constexpr int kRevealModifiers = ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN;
-@@ -87,6 +94,116 @@ class Indicator : public views::View {
+@@ -87,6 +94,145 @@ class Indicator : public views::View {
  BEGIN_METADATA(Indicator)
  END_METADATA
  
@@ -141,31 +142,54 @@
 +              size_t pane,
 +              std::optional<split_tabs::SplitEdge> edge) {
 +  tabs::TabInterface* const active = model.GetActiveTab();
++  if (!active) {
++    return;
++  }
++  if (active->IsPinned()) {
++    // Never silently pin an unpinned tab or merge it into a pinned split.
++    edge.reset();
++  }
 +  const std::optional<split_tabs::SplitTabId> split = active->GetSplit();
-+  const int index =
-+      split ? model.GetSplitData(*split)->GetIndexRange().end()
-+            : model.active_index() + 1;
-+  const int inserted = model.InsertDetachedTabAt(
-+      index, std::move(tab),
-+      active->IsPinned() ? AddTabTypes::ADD_PINNED : AddTabTypes::ADD_NONE,
-+      active->GetGroup());
-+  tabs::TabInterface* const placed = model.GetTabAtIndex(inserted);
++  int index = split ? model.GetSplitData(*split)->GetIndexRange().end()
++                    : model.active_index() + 1;
++  if (!edge) {
++    index = std::max(index, model.IndexOfFirstNonPinnedTab());
++  }
++  const int add_types = edge && active->IsPinned() ? AddTabTypes::ADD_PINNED
++                                                   : AddTabTypes::ADD_NONE;
++  const std::optional<tab_groups::TabGroupId> group =
++      edge ? active->GetGroup() : std::nullopt;
++  const int inserted =
++      model.InsertDetachedTabAt(index, std::move(tab), add_types, group);
++  if (!model.ContainsIndex(inserted)) {
++    return;
++  }
++  const tabs::TabHandle placed_handle =
++      model.GetTabAtIndex(inserted)->GetHandle();
 +  if (edge && split) {
 +    model.InsertTabIntoSplit(*split, inserted, pane, *edge);
 +  } else if (edge) {
-+    const bool before = *edge == split_tabs::SplitEdge::kLeft ||
-+                        *edge == split_tabs::SplitEdge::kTop;
-+    const bool across = *edge == split_tabs::SplitEdge::kLeft ||
-+                        *edge == split_tabs::SplitEdge::kRight;
-+    model.SetSplitPanes(
-+        split_tabs::SplitTabId::GenerateNew(),
-+        before ? std::vector<tabs::TabInterface*>{placed, active}
-+               : std::vector<tabs::TabInterface*>{active, placed},
-+        split_tabs::SplitLayoutTree::Linear(
-+            2, across ? split_tabs::SplitAxis::kRow
-+                      : split_tabs::SplitAxis::kColumn));
++    tabs::TabInterface* const placed = placed_handle.Get();
++    if (placed && model.GetIndexOfTab(active) != TabStripModel::kNoTab) {
++      const bool before = *edge == split_tabs::SplitEdge::kLeft ||
++                          *edge == split_tabs::SplitEdge::kTop;
++      const bool across = *edge == split_tabs::SplitEdge::kLeft ||
++                          *edge == split_tabs::SplitEdge::kRight;
++      model.SetSplitPanes(
++          split_tabs::SplitTabId::GenerateNew(),
++          before ? std::vector<tabs::TabInterface*>{placed, active}
++                 : std::vector<tabs::TabInterface*>{active, placed},
++          split_tabs::SplitLayoutTree::Linear(
++              2, across ? split_tabs::SplitAxis::kRow
++                        : split_tabs::SplitAxis::kColumn));
++    }
 +  }
-+  model.ActivateTabAt(model.GetIndexOfTab(placed));
++  if (tabs::TabInterface* const placed = placed_handle.Get()) {
++    const int placed_index = model.GetIndexOfTab(placed);
++    if (placed_index != TabStripModel::kNoTab) {
++      model.ActivateTabAt(placed_index);
++    }
++  }
 +}
 +
 +bool IsRevealModifier(ui::KeyboardCode key) {
@@ -173,8 +197,14 @@
 +    case ui::VKEY_SHIFT:
 +    case ui::VKEY_LSHIFT:
 +    case ui::VKEY_RSHIFT:
++#if BUILDFLAG(IS_MAC)
 +    case ui::VKEY_LWIN:
 +    case ui::VKEY_RWIN:
++#else
++    case ui::VKEY_CONTROL:
++    case ui::VKEY_LCONTROL:
++    case ui::VKEY_RCONTROL:
++#endif
 +      return true;
 +    default:
 +      return false;
@@ -184,15 +214,23 @@
  std::unique_ptr<views::Widget> CreatePopup(views::Widget* parent,
                                             bool accept_events) {
    auto widget = std::make_unique<views::Widget>();
-@@ -172,6 +289,7 @@ SplitPaneMover::SplitPaneMover(MultiCont
- SplitPaneMover::~SplitPaneMover() = default;
+@@ -172,12 +289,14 @@ SplitPaneMover::SplitPaneMover(MultiCont
+ SplitPaneMover::~SplitPaneMover() {
+   dragging_ = false;
++  reveal_timer_.Stop();
+   widget_observation_.Reset();
+   event_monitor_.reset();
+   handle_widget_.reset();
+   indicator_widget_.reset();
+ }
  
  void SplitPaneMover::Reset() {
 +  reveal_timer_.Stop();
    if (dragging_ && handle_widget_) {
      // Ends the drag through OnDragEnded().
      handle_widget_->ReleaseCapture();
-@@ -186,10 +304,6 @@ void SplitPaneMover::Reset() {
+@@ -214,11 +332,7 @@ void SplitPaneMover::OnWidgetDestroying(
+   widget_observation_.Reset();
  }
  
  void SplitPaneMover::OnEvent(const ui::Event& event) {
@@ -230,7 +268,7 @@
  }
  
  void SplitPaneMover::StartMonitoring() {
-@@ -261,43 +392,63 @@ void SplitPaneMover::UpdateHandle(bool m
+@@ -261,43 +392,76 @@ void SplitPaneMover::UpdateHandle(bool m
  
  std::optional<size_t> SplitPaneMover::PaneAt(
      const gfx::Point& point_in_screen) const {
@@ -285,8 +323,10 @@
 +                                                           ignore);
 +  BrowserView* other =
 +      window ? BrowserView::GetBrowserViewForNativeWindow(window) : nullptr;
-+  if (!other || other->GetWidget() == multi_contents_view_->GetWidget() ||
-+      other->GetWidget()->IsClosed() || !other->GetIsNormalType() ||
++  if (!other || !other->GetWidget() ||
++      other->GetWidget() == multi_contents_view_->GetWidget() ||
++      other->GetWidget()->IsClosed() || other->browser()->IsDeleteScheduled() ||
++      !other->GetIsNormalType() ||
 +      other->GetProfile() != tab_strip_model_->profile() ||
 +      !other->browser()->GetTabStripModel()->GetActiveTab()) {
 +    return nullptr;
@@ -297,20 +337,31 @@
  
  std::optional<SplitPaneMover::Target> SplitPaneMover::TargetAt(
      const gfx::Point& point_in_screen) const {
-+  if (BrowserView* other = OtherWindowAt(point_in_screen)) {
-+    MultiContentsView& view = *other->multi_contents_view();
-+    TabStripModel& model = *other->browser()->GetTabStripModel();
-+    const std::optional<size_t> pane = ::PaneAt(view, model, point_in_screen);
-+    if (!pane) {
-+      return std::nullopt;
++  // Persistent pins exist in every window already; moving one across windows
++  // would duplicate its pin_id.
++  tabs::TabInterface* const dragged = dragged_tab_.Get();
++  const bool can_move_to_other_window = !dragged || !dragged->IsPinned();
++  if (can_move_to_other_window) {
++    if (BrowserView* other = OtherWindowAt(point_in_screen)) {
++      MultiContentsView& view = *other->multi_contents_view();
++      TabStripModel& model = *other->browser()->GetTabStripModel();
++      const std::optional<size_t> pane = ::PaneAt(view, model, point_in_screen);
++      if (!pane) {
++        return std::nullopt;
++      }
++      std::optional<split_tabs::SplitEdge> edge =
++          EdgeAt(PaneBounds(view, *pane), point_in_screen);
++      // A full split or a pinned active tab takes it as a tab of its own.
++      const tabs::TabInterface* target_active = model.GetActiveTab();
++      if (PaneCount(view, model) >= split_tabs::kMaxSplitPanes ||
++          !target_active || target_active->IsPinned()) {
++        edge.reset();
++      }
++      return Target{.pane = *pane,
++                    .edge = edge,
++                    .window = other->browser()->GetWeakPtr(),
++                    .cross_window = true};
 +    }
-+    std::optional<split_tabs::SplitEdge> edge =
-+        EdgeAt(PaneBounds(view, *pane), point_in_screen);
-+    // A full split takes it as a tab of its own.
-+    if (PaneCount(view, model) >= split_tabs::kMaxSplitPanes) {
-+      edge.reset();
-+    }
-+    return Target{.pane = *pane, .edge = edge, .window = other};
 +  }
 +  if (!multi_contents_view_->IsInSplitView()) {
 +    return std::nullopt;
@@ -345,91 +396,106 @@
  }
  
  void SplitPaneMover::OnDragStarted() {
-@@ -388,7 +521,17 @@ void SplitPaneMover::OnDragged(const gfx
+@@ -388,7 +521,24 @@ void SplitPaneMover::OnDragged(const gfx
      ShowIndicator(bounds);
      return;
    }
 -  gfx::Rect bounds = PaneBoundsInScreen(target_->pane);
 +  gfx::Rect bounds;
-+  if (target_->window) {
-+    MultiContentsView& view = *target_->window->multi_contents_view();
++  if (target_->cross_window) {
++    BrowserView* const target_view =
++        target_->window
++            ? BrowserView::GetBrowserViewForBrowser(target_->window.get())
++            : nullptr;
++    if (!target_view) {
++      HideIndicator();
++      return;
++    }
++    MultiContentsView& view = *target_view->multi_contents_view();
 +    // Without an edge, the tab joins the window's tabs.
 +    bounds = target_->edge
 +                 ? PaneBounds(view, target_->pane)
-+                 : AllPaneBounds(
-+                       view, *target_->window->browser()->GetTabStripModel());
++                 : AllPaneBounds(view, *target_->window->GetTabStripModel());
 +  } else {
 +    bounds = PaneBoundsInScreen(target_->pane);
 +  }
    if (target_->edge) {
      const bool rtl = base::i18n::IsRTL();
      switch (*target_->edge) {
-@@ -513,6 +656,10 @@ std::optional<SplitPaneMover::Rearrangem
+@@ -513,9 +656,13 @@ std::optional<SplitPaneMover::Rearrangem
  }
  
- void SplitPaneMover::Apply(size_t pane, const Target& target) {
-+  if (target.window) {
-+    MoveToWindow(pane, target);
+ void SplitPaneMover::Apply(tabs::TabHandle dragged_tab,
+                            std::optional<split_tabs::SplitTabId> dragged_split,
+                            size_t pane,
+                            const Target& target) {
++  if (target.cross_window) {
++    MoveToWindow(dragged_tab, dragged_split, target);
 +    return;
 +  }
-   std::optional<Rearrangement> result = Rearrange(pane, target);
-   if (!result) {
-     return;
-@@ -525,3 +672,41 @@ void SplitPaneMover::Apply(size_t pane,
-     tab_strip_model_->ActivateTabAt(tab_strip_model_->GetIndexOfTab(moved));
+   const tabs::TabInterface* active = tab_strip_model_->GetActiveTab();
+   if (!active || !active->GetSplit() || !dragged_split ||
+       *active->GetSplit() != *dragged_split) {
+@@ -525,4 +672,41 @@ void SplitPaneMover::Apply(size_t pane,
+       }
+     }
    }
  }
 +
-+void SplitPaneMover::MoveToWindow(size_t pane, const Target& target) {
++void SplitPaneMover::MoveToWindow(
++    tabs::TabHandle dragged_tab,
++    std::optional<split_tabs::SplitTabId> dragged_split,
++    const Target& target) {
 +  // The window may have closed since the drop.
-+  BrowserView* const other = target.window.get();
-+  const std::vector<BrowserWindowInterface*> windows =
-+      GetAllBrowserWindowInterfaces();
-+  if (std::ranges::none_of(windows, [other](BrowserWindowInterface* window) {
-+        return BrowserView::GetBrowserViewForBrowser(window) == other;
-+      })) {
++  if (!target.window || target.window->IsDeleteScheduled()) {
 +    return;
 +  }
-+  TabStripModel* const model = other->browser()->GetTabStripModel();
++  BrowserView* const other =
++      BrowserView::GetBrowserViewForBrowser(target.window.get());
++  if (!other || !other->GetWidget() || other->GetWidget()->IsClosed()) {
++    return;
++  }
++  TabStripModel* const model = target.window->GetTabStripModel();
 +  if (!model->GetActiveTab() ||
 +      target.pane >= PaneCount(*other->multi_contents_view(), *model)) {
 +    return;
 +  }
-+  tabs::TabInterface* tab = tab_strip_model_->GetActiveTab();
-+  if (!tab) {
++  tabs::TabInterface* const tab = dragged_tab.Get();
++  if (!tab || tab->IsPinned() || tab->GetSplit() != dragged_split ||
++      tab_strip_model_->GetIndexOfTab(tab) == TabStripModel::kNoTab) {
 +    return;
-+  }
-+  if (const std::optional<split_tabs::SplitTabId> split = tab->GetSplit()) {
-+    const std::vector<tabs::TabInterface*> panes =
-+        tab_strip_model_->GetSplitData(*split)->ListTabs();
-+    if (pane >= panes.size()) {
-+      return;
-+    }
-+    tab = panes[pane];
 +  }
 +  if (tab->IsSplit()) {
 +    tab_strip_model_->RemoveTabFromSplit(tab_strip_model_->GetIndexOfTab(tab));
 +  }
++  const int tab_index = tab_strip_model_->GetIndexOfTab(tab);
++  if (tab_index == TabStripModel::kNoTab) {
++    return;
++  }
 +  std::unique_ptr<tabs::TabModel> detached =
-+      tab_strip_model_->DetachTabAtForInsertion(
-+          tab_strip_model_->GetIndexOfTab(tab));
++      tab_strip_model_->DetachTabAtForInsertion(tab_index);
 +  // Moving the window's last tab closes it, along with this object.
 +  PlaceTab(std::move(detached), *model, target.pane, target.edge);
 +  other->GetWidget()->Activate();
 +}
 --- a/chrome/browser/ui/views/frame/split_pane_mover.h
 +++ b/chrome/browser/ui/views/frame/split_pane_mover.h
-@@ -11,11 +11,13 @@
+@@ -11,15 +11,18 @@
  
  #include "base/memory/raw_ptr.h"
  #include "base/memory/weak_ptr.h"
 +#include "base/timer/timer.h"
+ #include "base/scoped_observation.h"
  #include "components/split_tabs/split_layout_tree.h"
+ #include "components/split_tabs/split_tab_id.h"
+ #include "components/tabs/public/tab_interface.h"
  #include "ui/events/event_observer.h"
  #include "ui/gfx/geometry/point.h"
  #include "ui/gfx/geometry/rect.h"
+ #include "ui/views/widget/widget_observer.h"
  
 +class BrowserView;
++class BrowserWindowInterface;
  class MultiContentsView;
  class TabStripModel;
  
@@ -449,23 +515,29 @@
 +// two, and dropping it close to the border of the split moves it along that
 +// whole side. Dropped on another window, the tab moves there: beside the pane
 +// whose edge it is dropped on, or in the middle, as a tab of its own.
- class SplitPaneMover : public ui::EventObserver {
+ class SplitPaneMover : public ui::EventObserver, public views::WidgetObserver {
   public:
    SplitPaneMover(MultiContentsView* multi_contents_view,
-@@ -52,11 +56,13 @@ class SplitPaneMover : public ui::EventO
+@@ -52,11 +56,18 @@ class SplitPaneMover : public ui::EventO
  
    // Where a dragged pane goes: beside `pane`, or in its place if `edge` is
    // nullopt. With `split_edge`, it goes along `edge` of the whole split
 -  // instead, and `pane` is unused.
-+  // instead, and `pane` is unused. With `window`, it moves to that window,
++  // instead, and `pane` is unused. With `cross_window`, it moves to `window`,
 +  // beside its pane `pane`, or with no `edge` next to its tabs.
    struct Target {
      size_t pane = 0;
      std::optional<split_tabs::SplitEdge> edge;
      bool split_edge = false;
-+    raw_ptr<BrowserView> window = nullptr;
++    base::WeakPtr<BrowserWindowInterface> window;
++    bool cross_window = false;
  
-     friend bool operator==(const Target&, const Target&) = default;
+-    friend bool operator==(const Target&, const Target&) = default;
++    friend bool operator==(const Target& a, const Target& b) {
++      return a.pane == b.pane && a.edge == b.edge &&
++             a.split_edge == b.split_edge && a.cross_window == b.cross_window &&
++             a.window.get() == b.window.get();
++    }
    };
 @@ -76,6 +82,9 @@ class SplitPaneMover : public ui::EventO
    // The area the panes share.
@@ -477,15 +549,22 @@
  
    // Called by the handle.
    void OnDragStarted();
-@@ -90,12 +99,16 @@ class SplitPaneMover : public ui::EventO
+@@ -90,17 +99,23 @@ class SplitPaneMover : public ui::EventO
                                           const Target& target) const;
    // Moves or swaps the dragged pane.
-   void Apply(size_t pane, const Target& target);
-+  // Moves the tab of `pane` to `target.window`.
-+  void MoveToWindow(size_t pane, const Target& target);
+   void Apply(tabs::TabHandle dragged_tab,
+              std::optional<split_tabs::SplitTabId> dragged_split,
+              size_t pane,
+              const Target& target);
++  // Moves `dragged_tab` to `target.window`.
++  void MoveToWindow(tabs::TabHandle dragged_tab,
++                    std::optional<split_tabs::SplitTabId> dragged_split,
++                    const Target& target);
  
    const raw_ptr<MultiContentsView> multi_contents_view_;
    const raw_ptr<TabStripModel> tab_strip_model_;
+   base::ScopedObservation<views::Widget, views::WidgetObserver>
+       widget_observation_{this};
    std::unique_ptr<views::EventMonitor> event_monitor_;
    std::unique_ptr<views::Widget> handle_widget_;
    std::unique_ptr<views::Widget> indicator_widget_;
