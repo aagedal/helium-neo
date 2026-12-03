@@ -810,7 +810,7 @@
 +  Profile* profile = browser->GetProfile();
 +  base::FilePath directory =
 +      profile->GetPrefs()->GetFilePath(prefs::kHeliumArchiveDirectory);
-+  if (directory.empty()) {
++  if (directory.empty() || !directory.IsAbsolute() || directory.ReferencesParent()) {
 +    directory = DownloadPrefs::FromBrowserContext(profile)->DownloadPath();
 +  }
 +

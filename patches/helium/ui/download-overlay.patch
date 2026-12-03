@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/chrome/browser/ui/views/download/bubble/helium_download_overlay.h
-@@ -0,0 +1,70 @@
+@@ -0,0 +1,72 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -60,20 +60,22 @@
 +  void Close();
 +  void OnClosed(views::Widget::ClosedReason reason);
 +
-+  const raw_ptr<BrowserView> browser_view_;
++  raw_ptr<BrowserView> browser_view_;
 +  raw_ptr<download::DownloadItem> item_;
++  std::unique_ptr<views::Widget> widget_;
 +  raw_ptr<views::ImageView> icon_view_ = nullptr;
 +  gfx::Image file_icon_;
 +  base::OneShotTimer close_timer_;
 +  base::CancelableTaskTracker icon_tracker_;
-+  std::unique_ptr<views::Widget> widget_;
++  bool closing_ = false;
++  bool dragging_ = false;
 +  base::WeakPtrFactory<HeliumDownloadOverlay> weak_factory_{this};
 +};
 +
 +#endif  // CHROME_BROWSER_UI_VIEWS_DOWNLOAD_BUBBLE_HELIUM_DOWNLOAD_OVERLAY_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/download/bubble/helium_download_overlay.cc
-@@ -0,0 +1,325 @@
+@@ -0,0 +1,366 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -197,6 +199,9 @@
 +// static
 +void HeliumDownloadOverlay::Show(BrowserView* browser_view,
 +                                 download::DownloadItem* item) {
++  if (!browser_view || !browser_view->GetWidget() || !item) {
++    return;
++  }
 +  CHECK_EQ(item->GetState(), download::DownloadItem::COMPLETE);
 +  if (auto it = Overlays().find(browser_view); it != Overlays().end()) {
 +    it->second->Close();
@@ -302,9 +307,11 @@
 +  if (item_) {
 +    item_->RemoveObserver(this);
 +  }
-+  if (auto it = Overlays().find(browser_view_);
-+      it != Overlays().end() && it->second == this) {
-+    Overlays().erase(it);
++  if (browser_view_) {
++    if (auto it = Overlays().find(browser_view_);
++        it != Overlays().end() && it->second == this) {
++      Overlays().erase(it);
++    }
 +  }
 +}
 +
@@ -318,13 +325,23 @@
 +  const gfx::Rect anchor_bounds = anchor->GetBoundsInScreen();
 +  bounds.set_x(anchor_bounds.right() - bounds.width() - kWindowInset);
 +  bounds.set_y(anchor_bounds.bottom() - bounds.height() - kWindowInset);
++  if (views::Widget* anchor_widget = anchor->GetWidget()) {
++    const gfx::Rect work_area =
++        display::Screen::Get()
++            ->GetDisplayNearestView(anchor_widget->GetNativeView())
++            .work_area();
++    if (!work_area.IsEmpty()) {
++      bounds.AdjustToFit(work_area);
++    }
++  }
 +  return bounds;
 +}
 +
 +void HeliumDownloadOverlay::OnDownloadUpdated(download::DownloadItem* item) {
 +  // The file was removed, renamed or opened from elsewhere.
 +  if (item->GetState() != download::DownloadItem::COMPLETE ||
-+      item->GetFileExternallyRemoved()) {
++      item->GetFileExternallyRemoved() || item->IsDangerous() ||
++      item->IsInsecure()) {
 +    Close();
 +  }
 +}
@@ -336,13 +353,19 @@
 +}
 +
 +void HeliumDownloadOverlay::Open() {
-+  if (item_) {
++  if (closing_) {
++    return;
++  }
++  if (item_ && item_->CanOpenDownload()) {
 +    item_->OpenDownload();
 +  }
 +  Close();
 +}
 +
 +void HeliumDownloadOverlay::ShowInFolder() {
++  if (closing_) {
++    return;
++  }
 +  if (item_) {
 +    item_->ShowDownloadInShell();
 +  }
@@ -350,10 +373,11 @@
 +}
 +
 +void HeliumDownloadOverlay::StartDrag() {
-+  if (!item_ || !widget_ ||
++  if (closing_ || dragging_ || !item_ || !widget_ ||
 +      item_->GetState() != download::DownloadItem::COMPLETE) {
 +    return;
 +  }
++  dragging_ = true;
 +  if (file_icon_.IsEmpty()) {
 +    file_icon_ =
 +        gfx::Image(DefaultIcon().Rasterize(icon_view_->GetColorProvider()));
@@ -363,6 +387,7 @@
 +  // Returns when the drag ends.
 +  DragDownloadItem(item_, &file_icon_, widget_->GetNativeView());
 +  if (weak_this) {
++    weak_this->dragging_ = false;
 +    weak_this->Close();
 +  }
 +}
@@ -370,7 +395,7 @@
 +void HeliumDownloadOverlay::SetHovered(bool hovered) {
 +  if (hovered) {
 +    close_timer_.Stop();
-+  } else {
++  } else if (!closing_) {
 +    close_timer_.Start(FROM_HERE, kCloseDelay,
 +                       base::BindOnce(&HeliumDownloadOverlay::Close,
 +                                      weak_factory_.GetWeakPtr()));
@@ -378,6 +403,9 @@
 +}
 +
 +void HeliumDownloadOverlay::OnFileIconLoaded(gfx::Image icon) {
++  if (closing_ || !icon_view_) {
++    return;
++  }
 +  if (icon.IsEmpty()) {
 +    icon_view_->SetImage(DefaultIcon());
 +    return;
@@ -387,6 +415,7 @@
 +}
 +
 +void HeliumDownloadOverlay::Close() {
++  closing_ = true;
 +  close_timer_.Stop();
 +  if (widget_) {
 +    widget_->Close();
@@ -394,6 +423,20 @@
 +}
 +
 +void HeliumDownloadOverlay::OnClosed(views::Widget::ClosedReason reason) {
++  closing_ = true;
++  close_timer_.Stop();
++  icon_tracker_.TryCancelAll();
++  if (item_) {
++    item_->RemoveObserver(this);
++    item_ = nullptr;
++  }
++  if (browser_view_) {
++    if (auto it = Overlays().find(browser_view_);
++        it != Overlays().end() && it->second == this) {
++      Overlays().erase(it);
++    }
++    browser_view_ = nullptr;
++  }
 +  // The delegate must outlive the widget, so delete both after the close
 +  // finishes.
 +  base::SingleThreadTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE,
@@ -545,7 +588,7 @@
 +bool DownloadToolbarUIController::ShowHeliumOverlay() {
 +  std::vector<DownloadUIModel::DownloadUIModelPtr> models =
 +      bubble_controller_->PeekPartialView();
-+  if (models.empty()) {
++  if (models.size() != 1) {
 +    return false;
 +  }
 +  for (const DownloadUIModel::DownloadUIModelPtr& model : models) {

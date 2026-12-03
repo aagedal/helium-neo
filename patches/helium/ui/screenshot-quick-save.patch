@@ -30,7 +30,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_SHARING_HUB_SCREENSHOT_SCREENSHOT_QUICK_SAVE_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/sharing_hub/screenshot/screenshot_quick_save.cc
-@@ -0,0 +1,291 @@
+@@ -0,0 +1,294 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -137,8 +137,10 @@
 +  if (BrowserWindowInterface* browser =
 +          GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
 +              web_contents.get())) {
-+    SharingHubWindowController::From(browser)->ShowScreenshotCapturedBubble(
-+        web_contents.get(), capture, download_guid);
++    if (auto* controller = SharingHubWindowController::From(browser)) {
++      controller->ShowScreenshotCapturedBubble(web_contents.get(), capture,
++                                               download_guid);
++    }
 +  }
 +}
 +
@@ -297,7 +299,8 @@
 +      Profile::FromBrowserContext(web_contents->GetBrowserContext());
 +  PrefService* prefs = profile->GetPrefs();
 +  base::FilePath directory = prefs->GetFilePath(kScreenshotDirectoryPref);
-+  if (directory.empty()) {
++  if (directory.empty() || !directory.IsAbsolute() ||
++      directory.ReferencesParent()) {
 +    directory = DownloadPrefs::FromBrowserContext(profile)->DownloadPath();
 +  }
 +  base::ThreadPool::PostTaskAndReplyWithResult(
@@ -989,14 +992,6 @@
    void SetHovered(bool hovered);
    void OnFileIconLoaded(gfx::Image icon);
    void Close();
-@@ -64,6 +78,7 @@ class HeliumDownloadOverlay : public vie
-   base::OneShotTimer close_timer_;
-   base::CancelableTaskTracker icon_tracker_;
-   std::unique_ptr<views::Widget> widget_;
-+  bool closing_ = false;
-   base::WeakPtrFactory<HeliumDownloadOverlay> weak_factory_{this};
- };
- 
 --- a/chrome/browser/ui/views/download/bubble/helium_download_overlay.cc
 +++ b/chrome/browser/ui/views/download/bubble/helium_download_overlay.cc
 @@ -4,12 +4,15 @@
@@ -1049,8 +1044,7 @@
  
  ui::ImageModel DefaultIcon() {
    return ui::ImageModel::FromVectorIcon(vector_icons::kDraftIcon,
-@@ -123,6 +141,9 @@ void HeliumDownloadOverlay::Show(Browser
-                                  download::DownloadItem* item) {
+@@ -127,5 +145,8 @@ void HeliumDownloadOverlay::Show(Browser
    CHECK_EQ(item->GetState(), download::DownloadItem::COMPLETE);
    if (auto it = Overlays().find(browser_view); it != Overlays().end()) {
 +    if (it->second->item_ == item && !it->second->closing_) {
@@ -1099,11 +1093,14 @@
    SetContentsView(std::move(contents));
  
    IconManager* icon_manager = g_browser_process->icon_manager();
-@@ -291,6 +338,20 @@ void HeliumDownloadOverlay::StartDrag()
+@@ -312,6 +359,23 @@ void HeliumDownloadOverlay::StartDrag()
    }
  }
  
 +void HeliumDownloadOverlay::RunExtraAction() {
++  if (closing_) {
++    return;
++  }
 +  base::RepeatingClosure callback;
 +  if (item_) {
 +    if (const auto* action =
@@ -1120,14 +1117,6 @@
  void HeliumDownloadOverlay::SetHovered(bool hovered) {
    if (hovered) {
      close_timer_.Stop();
-@@ -311,6 +372,7 @@ void HeliumDownloadOverlay::OnFileIconLo
- }
- 
- void HeliumDownloadOverlay::Close() {
-+  closing_ = true;
-   close_timer_.Stop();
-   if (widget_) {
-     widget_->Close();
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
 @@ -14806,7 +14806,7 @@ Check your passwords anytime in <ph name

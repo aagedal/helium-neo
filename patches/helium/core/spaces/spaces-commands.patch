@@ -992,7 +992,7 @@
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
  #include "chrome/browser/ui/views/frame/browser_view.h"
  #include "chrome/browser/ui/views/helium/command_bar_commands.h"
-@@ -882,12 +887,19 @@ void CommandBarView::RebuildEntries() {
+@@ -882,12 +887,22 @@ void CommandBarView::RebuildEntries() {
        if (window == browser_.get() && tab == tab_strip->GetActiveTab()) {
          continue;
        }
@@ -1003,6 +1003,9 @@
                template_url_service, std::u16string(),
                /*keep_search_intent_params=*/true),
            tab->GetHandle());
++      if (!item.first.is_valid()) {
++        continue;
++      }
 +      // Prefer tabs in this window's active Space when matching open URLs.
 +      if (window == browser_.get() &&
 +          helium_spaces::IsTabInActiveSpace(tab_strip, tab)) {

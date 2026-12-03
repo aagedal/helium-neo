@@ -2897,7 +2897,7 @@
 +      Profile::FromBrowserContext(web_contents->GetBrowserContext());
 +  const PrefService* prefs = profile->GetPrefs();
 +  base::FilePath directory = prefs->GetFilePath(kSavedImageDirectoryPref);
-+  if (directory.empty()) {
++  if (directory.empty() || !directory.IsAbsolute() || directory.ReferencesParent()) {
 +    directory = DownloadPrefs::FromBrowserContext(profile)->DownloadPath();
 +  }
 +

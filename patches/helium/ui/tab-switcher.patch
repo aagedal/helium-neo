@@ -59,7 +59,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_HELIUM_TAB_SWITCHER_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/helium/tab_switcher.cc
-@@ -0,0 +1,332 @@
+@@ -0,0 +1,338 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -249,8 +249,12 @@
 +    }
 +    cards_->RemoveAllChildViews();
 +
++    views::View* anchor = GetAnchorView();
++    if (!anchor) {
++      return;
++    }
 +    const int fitting_tabs = std::max(
-+        1, (GetAnchorView()->width() - 2 * (kWindowMargin + kPadding)) /
++        1, (anchor->width() - 2 * (kWindowMargin + kPadding)) /
 +               (kCardWidth + kCardSpacing));
 +    const size_t visible = std::min(
 +        {order.size(), kMaxVisibleTabs, static_cast<size_t>(fitting_tabs)});
@@ -307,9 +311,9 @@
 +  }
 +
 +  base::RepeatingCallback<void(tabs::TabHandle)> activate_;
++  std::unique_ptr<views::Widget> widget_;
 +  raw_ptr<views::View> cards_ = nullptr;
 +  raw_ptr<views::Label> footer_ = nullptr;
-+  std::unique_ptr<views::Widget> widget_;
 +  base::WeakPtrFactory<Bubble> weak_factory_{this};
 +};
 +
@@ -359,7 +363,9 @@
 +
 +void TabSwitcher::Show() {
 +  TabStripModel* model = browser_view_->browser()->GetTabStripModel();
-+  if (model->count() < 2 || !browser_view_->GetWidget() ||
++  size_t position = 0;
++  if (model->GetTabCycleOrder(position).size() < 2 ||
++      !browser_view_->GetWidget() ||
 +      !browser_view_->GetWidget()->IsVisible()) {
 +    return;
 +  }
@@ -533,7 +539,7 @@
  
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
-@@ -4746,6 +4746,11 @@ void TabStripModel::SelectRelativeTabCyc
+@@ -4746,6 +4746,14 @@ void TabStripModel::SelectRelativeTabCyc
  
  void TabStripModel::SelectMRUTab(TabRelativeDirection direction,
                                   TabStripUserGestureDetails detail) {
@@ -543,6 +549,9 @@
 +  }
 +
    if (mru_cycle_list_.empty()) {
++    if (empty()) {
++      return;
++    }
      BrowserWindowInterface* browser =
          GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
 @@ -4770,19 +4775,51 @@ void TabStripModel::SelectMRUTab(TabRela
@@ -640,14 +649,34 @@
  #include "chrome/browser/ui/views/frame/top_controls_slide_controller.h"
  #include "chrome/browser/ui/views/frame/vertical_tab_strip_background_blur_backdrop.h"
  #include "chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h"
-@@ -961,10 +962,34 @@ class TabCyclingEventHandler : public ui
+@@ -953,18 +954,54 @@ class TabCyclingEventHandler : public ui
+     Start();
+   }
+ 
+-  ~TabCyclingEventHandler() override { Stop(); }
++  ~TabCyclingEventHandler() override {
++    if (monitor_) {
++      monitor_.reset();
++      if (auto* widget = browser_view_->GetWidget()) {
++        widget->RemoveObserver(this);
++      }
++    }
++  }
+ 
+   TabCyclingEventHandler(const TabCyclingEventHandler&) = delete;
+   TabCyclingEventHandler& operator=(const TabCyclingEventHandler&) = delete;
+ 
   private:
    // ui::EventObserver overrides:
    void OnEvent(const ui::Event& event) override {
 -    if (event.type() == ui::EventType::kKeyReleased &&
 -        event.AsKeyEvent()->key_code() == ui::VKEY_CONTROL) {
 -      // Ctrl key was released, stop the tab cycling.
--      Stop();
++    if (event.type() == ui::EventType::kKeyPressed &&
++        event.AsKeyEvent()->key_code() == ui::VKEY_ESCAPE) {
+       Stop();
++      return;
++    }
 +    if (event.type() == ui::EventType::kKeyReleased) {
 +      // Stop once no modifier that can hold the cycle shortcut is down, so a
 +      // remapped shortcut ends with its own modifier. The flags may still
@@ -679,7 +708,45 @@
        return;
      }
  
-@@ -1013,14 +1038,29 @@ class TabCyclingEventHandler : public ui
+@@ -983,43 +1019,63 @@ class TabCyclingEventHandler : public ui
+   // Handle browser widget closing while tab cycling is in-progress.
+   void OnWidgetClosing(views::Widget* widget) override { Stop(); }
+ 
++  void OnWidgetDestroying(views::Widget* widget) override { Stop(); }
++
+   void Start() {
+     // Add the event handler.
+     auto* widget = browser_view_->GetWidget();
+-    if (widget->GetNativeWindow()) {
++    if (widget && widget->GetNativeWindow()) {
+       monitor_ = views::EventMonitor::CreateWindowMonitor(
+           this, widget->GetNativeWindow(),
+-          {ui::EventType::kMousePressed, ui::EventType::kKeyReleased});
++          {ui::EventType::kMousePressed, ui::EventType::kKeyPressed,
++           ui::EventType::kKeyReleased});
++      widget->AddObserver(this);
+     }
+-    widget->AddObserver(this);
+   }
+ 
+   void Stop() {
+     if (!monitor_) {
+       // Already stopped.
+       return;
+     }
+ 
+     // Remove event handler.
+     auto* widget = browser_view_->GetWidget();
+     monitor_.reset();
+-    widget->RemoveObserver(this);
++    if (widget) {
++      widget->RemoveObserver(this);
++    }
+     browser_view_->StopTabCycling();
+   }
+ 
+   raw_ptr<BrowserView> browser_view_;
+   std::unique_ptr<views::EventMonitor> monitor_;
  };
  
  void BrowserView::StartTabCycling() {
