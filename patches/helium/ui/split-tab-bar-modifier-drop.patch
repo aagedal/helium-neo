@@ -479,7 +479,68 @@
    attached_context_tabs_closed_tracker_.reset();
  
    // Detaching may trigger the Widget bounds to change. Such bounds changes
-@@ -2214,6 +2389,7 @@
+@@ -2136,6 +2311,10 @@
+   // dragged from out of a tab group into a tab group.
+   NotifyEventIfTabAddedToGroup();
+ 
++  base::WeakPtr<BrowserWindowInterface> split_drop_browser;
++  base::WeakPtr<content::WebContents> split_drop_dragged;
++  base::WeakPtr<content::WebContents> split_drop_target;
++
+   if (type != EndDragType::kTabDestroyed) {
+     // We only finish up the drag if we were actually dragging. If start_drag_
+     // is false, the user just clicked and released and didn't move the mouse
+@@ -2177,6 +2356,19 @@
+             return;
+           }
+         }
++        if (split_drop_modifier_down_ && split_drop_target_contents_ &&
++            attached_context_ &&
++            !drag_data_.group_header_drag_data_.has_value() &&
++            drag_data_.tab_drag_data_.size() == 1 &&
++            drag_data_.tab_drag_data_[0].contents) {
++          if (BrowserView* browser_view =
++                  GetBrowserViewForContext(attached_context_)) {
++            split_drop_browser = browser_view->browser()->GetWeakPtr();
++            split_drop_dragged =
++                drag_data_.tab_drag_data_[0].contents->GetWeakPtr();
++            split_drop_target = split_drop_target_contents_;
++          }
++        }
+         CompleteDrag();
+       }
+     }
+@@ -2208,12 +2400,37 @@
+   owning_context->DestroyDragController();
+ 
+   CloseOrRestoreDeferredEmptyBrowsers(std::move(deferred_browsers));
++
++  // Apply the tab-bar Command+Shift split drop only after the drag controller
++  // has been completely torn down so view-tree observers (e.g.
++  // TabCollectionAnimatingLayoutManager::OnViewAdded) never query stale drag
++  // state while the dragged tab is reparented into a SplitTabView.
++  if (split_drop_browser && !split_drop_browser->IsDeleteScheduled() &&
++      split_drop_dragged && split_drop_target) {
++    if (BrowserView* browser_view =
++            BrowserView::GetBrowserViewForBrowser(split_drop_browser.get())) {
++      if (TabDragContext* drag_context =
++              browser_view->tab_strip_view()->GetDragContext()) {
++        if (TabDragPositioningDelegate* positioning_delegate =
++                drag_context->GetPositioningDelegate()) {
++          positioning_delegate->CompleteEndDragAnimations();
++        }
++      }
++    }
++    TabStripModel* const model = split_drop_browser->GetTabStripModel();
++    const int dragged_index =
++        model->GetIndexOfWebContents(split_drop_dragged.get());
++    const int target_index =
++        model->GetIndexOfWebContents(split_drop_target.get());
++    model->DropTabOntoTabForSplit(dragged_index, target_index);
++  }
+ }
+ 
+ void TabDragController::RevertDrag() {
    CHECK(attached_context_);
    CHECK(source_context_);
  
@@ -487,58 +548,25 @@
    dragging_tabs_session_ = nullptr;
    if (current_drag_target_) {
      current_drag_target_->OnTabDragEnded();
-@@ -2610,13 +2786,42 @@
+@@ -2610,8 +2827,17 @@
        absl::StrFormat("TabStrip.%s.TabDragPinnedness", GetTabStripMode()),
        pinnedness);
  
-+  base::WeakPtr<content::WebContents> pending_split_target =
-+      split_drop_modifier_down_ ? split_drop_target_contents_ : nullptr;
-+  base::WeakPtr<content::WebContents> pending_split_dragged;
-+  if (pending_split_target && !drag_data_.group_header_drag_data_.has_value() &&
++  const bool has_pending_split_drop =
++      split_drop_modifier_down_ && split_drop_target_contents_ &&
++      !drag_data_.group_header_drag_data_.has_value() &&
 +      drag_data_.tab_drag_data_.size() == 1 &&
-+      drag_data_.tab_drag_data_[0].contents) {
-+    pending_split_dragged = drag_data_.tab_drag_data_[0].contents->GetWeakPtr();
-+  }
++      drag_data_.tab_drag_data_[0].contents;
 +  ClearSplitDropTarget();
-+
-+  auto maybe_complete_split_drop = [&]() {
-+    if (!pending_split_target || !pending_split_dragged || !attached_context_) {
-+      return;
-+    }
-+    if (TabDragPositioningDelegate* positioning_delegate =
-+            attached_context_->GetPositioningDelegate()) {
-+      positioning_delegate->CompleteEndDragAnimations();
-+    }
-+    TabStripModel* const model = attached_context_->GetTabStripModel();
-+    const int dragged_index =
-+        model->GetIndexOfWebContents(pending_split_dragged.get());
-+    const int target_index =
-+        model->GetIndexOfWebContents(pending_split_target.get());
-+    model->DropTabOntoTabForSplit(dragged_index, target_index);
-+  };
 +
    if (current_drag_target_ && current_drag_target_->CanDropTab()) {
 -    current_drag_target_->HandleTabDrop(*this);
-+    if (!pending_split_target) {
++    if (!has_pending_split_drop) {
 +      current_drag_target_->HandleTabDrop(*this);
 +    }
      if (current_drag_target_) {
        current_drag_target_->OnTabDragEnded();
        ResetDragTarget();
-     }
-     OnContextStoppedDragging();
-+    maybe_complete_split_drop();
- 
-     // The delegate is expected to handle all tab dragging finalization, and
-     // therefore we return here.
-@@ -2649,6 +2854,7 @@
- #endif  // !BUILDFLAG(IS_WIN) && !BUILDFLAG(IS_LINUX) && !BUILDFLAG(IS_MAC)
-   }
-   OnContextStoppedDragging();
-+  maybe_complete_split_drop();
- 
-   // Tabbed PWAs with a home tab should have a home tab in every window.
-   // This means when dragging tabs out to create a new window, a home tab
 --- a/chrome/browser/ui/views/tabs/dragging/dragging_tabs_session.cc
 +++ b/chrome/browser/ui/views/tabs/dragging/dragging_tabs_session.cc
 @@ -12,6 +12,7 @@
@@ -972,7 +1000,7 @@
    // Dragging may start a blocking loop, which may allow this to be destroyed.
    auto ref = weak_factory_.GetWeakPtr();
    auto liveness = drag_controller_->Drag(screen_location);
-@@ -426,6 +486,10 @@
+@@ -426,8 +486,12 @@
           drag_controller_->active();
  }
  
@@ -981,8 +1009,11 @@
 +}
 +
  bool TabDragHandler::IsViewDragging(const views::View& view) const {
-   if (!drag_controller_) {
+-  if (!drag_controller_) {
++  if (!IsDragging()) {
      return false;
+   }
+   for (const TabDragData& tab_data :
 @@ -764,11 +828,13 @@
  }
  
