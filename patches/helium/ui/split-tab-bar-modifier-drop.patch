@@ -23,7 +23,7 @@
    bool SupportsTabGroups() const { return group_model_.get() != nullptr; }
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
-@@ -3915,6 +3915,111 @@
+@@ -3914,6 +3914,111 @@
    }
  }
  
