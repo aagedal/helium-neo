@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/chrome/browser/ui/views/download/bubble/helium_download_overlay.h
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,77 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -36,6 +36,11 @@
 +  // Shows the overlay for `item`, which must be complete, in place of the one
 +  // already shown in the window.
 +  static void Show(BrowserView* browser_view, download::DownloadItem* item);
++
++  // Suppresses showing the overlay for `item` until post-processing finishes.
++  static void SetOverlaySuppressed(download::DownloadItem* item,
++                                   bool suppressed);
++  static bool IsOverlaySuppressed(download::DownloadItem* item);
 +
 +  HeliumDownloadOverlay(const HeliumDownloadOverlay&) = delete;
 +  HeliumDownloadOverlay& operator=(const HeliumDownloadOverlay&) = delete;
@@ -75,7 +80,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_DOWNLOAD_BUBBLE_HELIUM_DOWNLOAD_OVERLAY_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/download/bubble/helium_download_overlay.cc
-@@ -0,0 +1,366 @@
+@@ -0,0 +1,390 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -88,6 +93,7 @@
 +#include "base/functional/bind.h"
 +#include "base/functional/callback.h"
 +#include "base/no_destructor.h"
++#include "base/supports_user_data.h"
 +#include "base/task/single_thread_task_runner.h"
 +#include "chrome/app/vector_icons/vector_icons.h"
 +#include "chrome/browser/browser_process.h"
@@ -119,6 +125,9 @@
 +constexpr int kButtonIconSize = 18;
 +constexpr int kMaxNameWidth = 220;
 +constexpr base::TimeDelta kCloseDelay = base::Seconds(6);
++constexpr char kSuppressedKey[] = "helium_download_overlay_suppressed";
++
++struct OverlaySuppressed : public base::SupportsUserData::Data {};
 +
 +ui::ImageModel DefaultIcon() {
 +  return ui::ImageModel::FromVectorIcon(vector_icons::kDraftIcon,
@@ -197,9 +206,29 @@
 +}  // namespace
 +
 +// static
++// static
++void HeliumDownloadOverlay::SetOverlaySuppressed(download::DownloadItem* item,
++                                                 bool suppressed) {
++  if (!item) {
++    return;
++  }
++  if (suppressed) {
++    item->SetUserData(kSuppressedKey, std::make_unique<OverlaySuppressed>());
++  } else {
++    item->RemoveUserData(kSuppressedKey);
++  }
++}
++
++// static
++bool HeliumDownloadOverlay::IsOverlaySuppressed(download::DownloadItem* item) {
++  return item && item->GetUserData(kSuppressedKey) != nullptr;
++}
++
++// static
 +void HeliumDownloadOverlay::Show(BrowserView* browser_view,
 +                                 download::DownloadItem* item) {
-+  if (!browser_view || !browser_view->GetWidget() || !item) {
++  if (!browser_view || !browser_view->GetWidget() || !item ||
++      IsOverlaySuppressed(item)) {
 +    return;
 +  }
 +  CHECK_EQ(item->GetState(), download::DownloadItem::COMPLETE);
@@ -581,7 +610,7 @@
    base::TimeDelta delay = GetAutoCloseDelay();
    if (use_auto_close_bubble_timer_ && !delay.is_max()) {
      auto_close_bubble_timer_.Start(
-@@ -298,6 +302,25 @@ void DownloadToolbarUIController::ShowDe
+@@ -298,6 +302,29 @@ void DownloadToolbarUIController::ShowDe
    ShowBubble(DownloadBubbleMode::kPartial);
  }
  
@@ -598,9 +627,13 @@
 +      return false;
 +    }
 +  }
++  download::DownloadItem* const item = models.front()->GetDownloadItem();
++  if (HeliumDownloadOverlay::IsOverlaySuppressed(item)) {
++    return true;
++  }
 +  // Count the overlay as the partial view, so it follows the same limits.
 +  bubble_controller_->GetPartialView();
-+  HeliumDownloadOverlay::Show(browser_view_, models.front()->GetDownloadItem());
++  HeliumDownloadOverlay::Show(browser_view_, item);
 +  return true;
 +}
 +
