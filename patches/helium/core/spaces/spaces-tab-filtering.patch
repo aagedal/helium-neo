@@ -248,7 +248,7 @@
      StopMRUCycling();
    }
  
-@@ -4993,12 +5104,23 @@
+@@ -4996,15 +5107,26 @@
        return;
      }
  
@@ -278,6 +278,9 @@
 +                       return GetWebContentsAt(a)->GetLastActiveTimeTicks() >
 +                              GetWebContentsAt(b)->GetLastActiveTimeTicks();
 +                     });
+ 
+     if (BrowserView* browser_view =
+             BrowserView::GetBrowserViewForBrowser(browser)) {
 @@ -5028,6 +5143,8 @@
  void TabStripModel::StopMRUCycling() {
    mru_cycle_list_.clear();

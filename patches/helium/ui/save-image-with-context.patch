@@ -2972,7 +2972,7 @@
 +  ~SavedImageWatcher() override = default;
 +
 +  void Stop() {
-+    helium::ClearDownloadTargetDirectory(image_->download_guid);
++    helium::ClearDownloadTargetPath(image_->download_guid);
 +    item_->RemoveObserver(this);
 +    delete this;
 +  }
@@ -2987,7 +2987,7 @@
 +                     download::DownloadItem* item,
 +                     download::DownloadInterruptReason reason) {
 +  if (!item || reason != download::DOWNLOAD_INTERRUPT_REASON_NONE) {
-+    helium::ClearDownloadTargetDirectory(image->download_guid);
++    helium::ClearDownloadTargetPath(image->download_guid);
 +    return;
 +  }
 +  // Hold the overlay until async metadata embedding finishes so the user

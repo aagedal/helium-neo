@@ -359,7 +359,7 @@
 +        continue;
 +      for (int c = 0; c < 3; ++c) {
 +        const float v = pixels[4 * x + c];
-+        if (!std::isfinite(v) || v < -0.001f || v > 10000.f / 203.f)
++        if (!std::isfinite(v))
 +          return {};
 +        peak = std::max(peak, v);
 +      }

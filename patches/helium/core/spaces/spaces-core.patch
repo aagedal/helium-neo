@@ -629,7 +629,7 @@
 +}  // namespace helium_spaces
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/helium_spaces_tab_controller.h
-@@ -0,0 +1,93 @@
+@@ -0,0 +1,90 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -644,15 +644,12 @@
 +
 +#include "base/callback_list.h"
 +#include "base/memory/raw_ref.h"
++#include "components/tabs/public/tab_interface.h"
 +#include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 +
 +namespace content {
 +class WebContents;
 +}  // namespace content
-+
-+namespace tabs {
-+class TabInterface;
-+}  // namespace tabs
 +
 +namespace helium_spaces {
 +
