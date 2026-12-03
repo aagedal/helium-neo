@@ -2238,7 +2238,7 @@
  #include "chrome/browser/ui/views/frame/top_controls_slide_controller.h"
  #include "chrome/browser/ui/views/frame/vertical_tab_strip_background_blur_backdrop.h"
  #include "chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h"
-@@ -3033,6 +3034,13 @@ void BrowserView::SetFocusToLocationBar(
+@@ -3108,6 +3109,13 @@ void BrowserView::SetFocusToLocationBar(
      return;
    }
  
@@ -2265,7 +2265,7 @@
    (*s_allowlist)[::prefs::kHeliumZenMode] = settings_api::PrefType::kBoolean;
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -378,6 +378,12 @@
+@@ -387,6 +387,12 @@
      <message name="IDS_SETTINGS_MINIMAL_LOCATION_BAR" desc="Label for the toggle that enables the minimal URL in the address bar, showing only the site origin.">
        Minimal URL in the address bar
      </message>
@@ -2340,7 +2340,7 @@
        <message name="IDS_HELIUM_AUTO_REFRESH_SECONDS" desc="Refresh interval in seconds.">Every <ph name="SECONDS">$1<ex>15</ex></ph> seconds</message>
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -658,6 +658,8 @@ void AddAppearanceStrings(content::WebUI
+@@ -661,6 +661,8 @@ void AddAppearanceStrings(content::WebUI
         IDS_SETTINGS_OPEN_EXTERNAL_LINKS_IN_PROFILE_DESCRIPTION},
  #endif
        {"minimalLocationBar", IDS_SETTINGS_MINIMAL_LOCATION_BAR},
@@ -2351,7 +2351,7 @@
         IDS_SETTINGS_SHIFT_RIGHT_CLICK_CONTEXT_MENU},
 --- a/chrome/browser/resources/settings/appearance_page/appearance_layout_page.html.ts
 +++ b/chrome/browser/resources/settings/appearance_page/appearance_layout_page.html.ts
-@@ -47,6 +47,11 @@ export function getHtml(this: SettingsAp
+@@ -61,6 +61,11 @@ export function getHtml(this: SettingsAp
        label="$i18n{minimalLocationBar}">
    </settings-toggle-button>
    <settings-toggle-button class="hr"
@@ -2409,7 +2409,7 @@
    height: 32px;
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -4277,6 +4277,7 @@ source_set("browser") {
+@@ -4282,6 +4282,7 @@ source_set("browser") {
    if (toolkit_views) {
      deps += [
        ":resources",

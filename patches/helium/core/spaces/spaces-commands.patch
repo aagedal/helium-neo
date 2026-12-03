@@ -1,6 +1,6 @@
 --- a/chrome/app/chrome_command_ids.h
 +++ b/chrome/app/chrome_command_ids.h
-@@ -306,6 +306,19 @@
+@@ -307,6 +307,19 @@
  #define IDC_HELIUM_FOCUS_SPLIT_PANE_RIGHT 40754
  #define IDC_HELIUM_FOCUS_SPLIT_PANE_UP 40755
  #define IDC_HELIUM_FOCUS_SPLIT_PANE_DOWN 40756
@@ -22,7 +22,7 @@
  #define IDC_WRITING_DIRECTION_LTR        41122
 --- a/chrome/browser/ui/browser_commands.h
 +++ b/chrome/browser/ui/browser_commands.h
-@@ -212,6 +212,13 @@
+@@ -212,6 +212,13 @@ void NewSplitTab(BrowserWindowInterface*
  void FocusSplitPane(BrowserWindowInterface* browser,
                      split_tabs::SplitEdge edge);
  
@@ -49,7 +49,7 @@
  #include "chrome/browser/ui/tabs/new_tab_grouping_user_data.h"
  #include "chrome/browser/ui/tabs/organizer/organizer_panel_controller.h"
  #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
-@@ -1973,6 +1976,42 @@
+@@ -1973,6 +1976,42 @@ void FocusSplitPane(BrowserWindowInterfa
    }
  }
  
@@ -103,7 +103,7 @@
  #include "chrome/browser/ui/tabs/split_tab_metrics.h"
  #include "chrome/browser/ui/tabs/tab_model.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
-@@ -419,6 +421,10 @@
+@@ -419,6 +421,10 @@ BrowserCommandController::BrowserCommand
            &BrowserCommandController::UpdateCommandForCopyInspect,
            base::Unretained(this)));
    profile_pref_registrar_.Add(
@@ -114,7 +114,7 @@
        policy::policy_prefs::kDownloadRestrictions,
        base::BindRepeating(&BrowserCommandController::UpdateSaveAsState,
                            base::Unretained(this)));
-@@ -935,6 +941,29 @@
+@@ -935,6 +941,29 @@ void BrowserCommandController::HandleCom
      case IDC_HELIUM_FOCUS_SPLIT_PANE_DOWN:
        FocusSplitPane(browser_, split_tabs::SplitEdge::kBottom);
        break;
@@ -144,7 +144,7 @@
      case IDC_NAME_WINDOW:
        PromptToNameWindow(browser_);
        break;
-@@ -3042,12 +3071,40 @@
+@@ -3050,12 +3079,40 @@ void BrowserCommandController::UpdateCom
          command,
          browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL);
    }
@@ -187,7 +187,7 @@
      return;
 --- a/chrome/browser/ui/browser_shortcuts/browser_shortcut_metadata.cc
 +++ b/chrome/browser/ui/browser_shortcuts/browser_shortcut_metadata.cc
-@@ -112,6 +112,32 @@
+@@ -112,6 +112,32 @@ std::optional<BrowserShortcutCommandLabe
        return Label(IDS_HELIUM_FOCUS_SPLIT_PANE_UP);
      case IDC_HELIUM_FOCUS_SPLIT_PANE_DOWN:
        return Label(IDS_HELIUM_FOCUS_SPLIT_PANE_DOWN);
@@ -220,9 +220,9 @@
      case IDC_DUPLICATE_TAB:
        return Label(IDS_SHORTCUT_COMMAND_DUPLICATE_TAB);
      case IDC_EXIT:
-@@ -355,6 +381,8 @@
-   commands.push_back(IDC_BROWSER_LAYOUT_COMPACT);
+@@ -361,6 +387,8 @@ std::vector<int> GetBrowserShortcutComma
    commands.push_back(IDC_BROWSER_LAYOUT_VERTICAL);
+   commands.push_back(IDC_TOGGLE_ZEN_MODE);
    commands.push_back(IDC_OPTIONS);
 +  commands.push_back(IDC_HELIUM_NEW_SPACE);
 +  commands.push_back(IDC_HELIUM_DELETE_SPACE);
@@ -231,7 +231,7 @@
  
 --- a/chrome/browser/global_keyboard_shortcuts_mac.mm
 +++ b/chrome/browser/global_keyboard_shortcuts_mac.mm
-@@ -158,6 +158,26 @@
+@@ -158,6 +158,26 @@ const std::vector<KeyboardShortcutData>&
        {true,  false, true,  false, kVK_RightArrow,        IDC_HELIUM_FOCUS_SPLIT_PANE_RIGHT},
        {true,  false, true,  false, kVK_UpArrow,           IDC_HELIUM_FOCUS_SPLIT_PANE_UP},
        {true,  false, true,  false, kVK_DownArrow,         IDC_HELIUM_FOCUS_SPLIT_PANE_DOWN},
@@ -260,7 +260,7 @@
      });
 --- a/chrome/browser/ui/cocoa/accelerators_cocoa.mm
 +++ b/chrome/browser/ui/cocoa/accelerators_cocoa.mm
-@@ -121,6 +121,28 @@
+@@ -121,6 +121,28 @@ const struct AcceleratorMapping {
       ui::VKEY_I},
  #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
      {IDC_TAB_SEARCH, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN, ui::VKEY_A},
@@ -291,7 +291,7 @@
  ui::Accelerator AcceleratorForCloseWindow() {
 --- a/chrome/browser/ui/accelerator_table.cc
 +++ b/chrome/browser/ui/accelerator_table.cc
-@@ -264,6 +264,28 @@
+@@ -264,6 +264,28 @@ constexpr AcceleratorMapping kLinuxAndWi
       IDC_HELIUM_FOCUS_SPLIT_PANE_UP},
      {ui::VKEY_DOWN, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN,
       IDC_HELIUM_FOCUS_SPLIT_PANE_DOWN},
@@ -322,7 +322,7 @@
      {ui::VKEY_N, ui::EF_CONTROL_DOWN | ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN,
 --- a/chrome/app/chrome_dll.rc
 +++ b/chrome/app/chrome_dll.rc
-@@ -90,6 +90,17 @@
+@@ -90,6 +90,17 @@ BEGIN
      VK_NUMPAD9,     IDC_SELECT_LAST_TAB,        VIRTKEY, CONTROL
      VK_NEXT,        IDC_MOVE_TAB_NEXT,          VIRTKEY, CONTROL, SHIFT
      VK_PRIOR,       IDC_MOVE_TAB_PREVIOUS,      VIRTKEY, CONTROL, SHIFT
@@ -342,10 +342,10 @@
      VK_PRIOR,       IDC_SELECT_PREVIOUS_TAB,    VIRTKEY, CONTROL
 --- a/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
 +++ b/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
-@@ -470,6 +470,19 @@
-     case IDC_RELOAD:
+@@ -471,6 +471,19 @@ void BrowserNativeWidgetMac::ValidateUse
      case IDC_CTRL_S_SHORTCUT:
      case IDC_TOGGLE_ZEN_MODE_TOP_CHROME_PIN:
+     case IDC_TOGGLE_ZEN_MODE:
 +    case IDC_HELIUM_NEXT_SPACE:
 +    case IDC_HELIUM_PREV_SPACE:
 +    case IDC_HELIUM_NEW_SPACE:
@@ -364,7 +364,7 @@
      case IDC_SELECT_PREVIOUS_TAB:
 --- a/components/tabs/public/tab_context_menu_command.h
 +++ b/components/tabs/public/tab_context_menu_command.h
-@@ -50,6 +50,9 @@
+@@ -50,6 +50,9 @@ enum TabContextMenuCommand {
    CommandCreateFourPaneSplit,
    CommandAddToActiveSplit,
    CommandRemoveFromSplit,
@@ -387,7 +387,7 @@
  #include "chrome/browser/ui/tabs/split_tab_metrics.h"
  #include "chrome/browser/ui/tabs/tab_change_type.h"
  #include "chrome/browser/ui/tabs/tab_close_types_data.h"
-@@ -3064,6 +3067,34 @@
+@@ -3064,6 +3067,34 @@ bool TabStripModel::IsContextMenuCommand
        return helium_pins::CanUseCurrentUrlAsPinnedUrl(
            GetTabAtIndex(context_index));
  
@@ -422,7 +422,7 @@
      case CommandGoBack:
        CHECK(delegate()->IsForWebApp(), base::NotFatalUntil::M162);
        return delegate()->CanGoBack(GetWebContentsAt(context_index));
-@@ -3313,6 +3344,21 @@
+@@ -3313,6 +3344,21 @@ void TabStripModel::ExecuteContextMenuCo
        helium_pins::UseCurrentUrlAsPinnedUrl(GetTabAtIndex(context_index));
        break;
  
@@ -444,7 +444,7 @@
      case CommandToggleTabMuted: {
        const bool mute = WillContextMenuMuteTabs(context_index);
        for (int index : GetIndicesForCommand(context_index)) {
-@@ -3764,7 +3810,16 @@
+@@ -3764,7 +3810,16 @@ bool TabStripModel::SetSplitPanes(split_
      }
    }
  
@@ -461,7 +461,7 @@
      RemoveSplit(split_id);
    }
    {
-@@ -3773,7 +3828,7 @@
+@@ -3773,7 +3828,7 @@ bool TabStripModel::SetSplitPanes(split_
      for (tabs::TabInterface* tab : tabs) {
        indices.push_back(GetIndexOfTab(tab));
      }
@@ -472,7 +472,7 @@
                     split_tabs::SplitTabVisualData(std::move(tree)),
 --- a/chrome/browser/ui/tabs/tab_menu_model.h
 +++ b/chrome/browser/ui/tabs/tab_menu_model.h
-@@ -108,6 +108,8 @@
+@@ -108,6 +108,8 @@ class TabMenuModel : public ui::SimpleMe
    std::unique_ptr<ui::SimpleMenuModel> glic_tab_sub_menu_model_;
    std::unique_ptr<ui::SimpleMenuModel> contextual_tasks_tab_sub_menu_model_;
    std::unique_ptr<ui::SimpleMenuModel> send_tab_to_self_submenu_;
@@ -714,7 +714,7 @@
  constexpr int kTabMenuIconSize = 16;
  #if BUILDFLAG(IS_MAC)
  // Separate from pane settings (2000-2099) and Chromium's context commands.
-@@ -744,6 +953,14 @@
+@@ -744,6 +953,14 @@ void TabMenuModel::Build(int index) {
      }
    }
  
@@ -729,7 +729,7 @@
    AddSeparator(ui::NORMAL_SEPARATOR);
    AddItemWithStringId(TabStripModel::CommandCopyURL,
                        num_tabs == 1 ? IDS_TAB_CXMENU_COPY_URL
-@@ -766,14 +983,45 @@
+@@ -766,14 +983,45 @@ void TabMenuModel::Build(int index) {
              ui::kColorMenuIcon, ui::SimpleMenuModel::kDefaultIconSize));
    }
  
@@ -781,7 +781,7 @@
      AddItemWithStringId(TabStripModel::CommandUseCurrentUrlAsPinnedUrl,
 --- a/chrome/browser/ui/views/helium/command_bar_commands.cc
 +++ b/chrome/browser/ui/views/helium/command_bar_commands.cc
-@@ -72,6 +72,24 @@
+@@ -72,6 +72,24 @@ constexpr CommandBarCommand kCommands[]
       .label_id = IDS_HELIUM_COMMAND_BAR_CMD_SPLIT_VIEW,
       .keywords = "side by side pane",
       .icon = &kSplitSceneIcon},
@@ -808,7 +808,7 @@
       .keywords = "split view column",
 --- a/chrome/browser/ui/views/helium/command_bar_view.h
 +++ b/chrome/browser/ui/views/helium/command_bar_view.h
-@@ -97,6 +97,8 @@
+@@ -97,6 +97,8 @@ class CommandBarView : public views::Vie
      tabs::TabHandle tab;
      // Set when the entry restores an archived tab.
      std::optional<int32_t> archived_tab_id;
@@ -831,7 +831,7 @@
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
  #include "chrome/browser/ui/views/frame/browser_view.h"
  #include "chrome/browser/ui/views/helium/command_bar_commands.h"
-@@ -882,12 +887,19 @@
+@@ -882,12 +887,19 @@ void CommandBarView::RebuildEntries() {
        if (window == browser_.get() && tab == tab_strip->GetActiveTab()) {
          continue;
        }
@@ -852,7 +852,7 @@
      }
    }
  
-@@ -1246,6 +1258,14 @@
+@@ -1246,6 +1258,14 @@ void CommandBarView::OpenEntry(size_t in
      Dismiss();
      return;
    }
@@ -867,7 +867,7 @@
    if (entry.archived_tab_id) {
      if (ArchivedTabsService* archived_service =
              ArchivedTabsServiceFactory::GetForProfile(browser_->GetProfile())) {
-@@ -1494,6 +1514,25 @@
+@@ -1494,6 +1514,25 @@ CommandBarView::Entry CommandBarView::Cr
      entry.title = FormatUrlForDisplay(url);
    }
    entry.detail = FormatUrlForDisplay(url);
@@ -893,7 +893,7 @@
  
    gfx::Image favicon;
    if (auto* driver =
-@@ -1620,6 +1659,38 @@
+@@ -1620,6 +1659,38 @@ std::vector<CommandBarView::Entry> Comma
      }
      scored.emplace_back(score, std::move(entry));
    }
@@ -932,7 +932,7 @@
    std::ranges::stable_sort(scored, std::ranges::greater(),
                             &std::pair<int, Entry>::first);
  
-@@ -1708,6 +1779,9 @@
+@@ -1708,6 +1779,9 @@ std::string CommandBarView::GetEntryKey(
    if (entry.tab.Get()) {
      return base::StrCat({"tab:", base::NumberToString(entry.tab.raw_value())});
    }
@@ -944,7 +944,7 @@
          {"archived:", base::NumberToString(*entry.archived_tab_id)});
 --- a/chrome/browser/ui/browser_command_controller.h
 +++ b/chrome/browser/ui/browser_command_controller.h
-@@ -278,6 +278,9 @@
+@@ -278,6 +278,9 @@ class BrowserCommandController : public
    // Updates commands that depend on the state of the tab strip model.
    void UpdateCommandsForTabStripStateChanged();
  

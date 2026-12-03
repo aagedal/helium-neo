@@ -1,6 +1,6 @@
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -333,6 +333,26 @@ source_set("chrome_content_browser_clien
+@@ -336,6 +336,26 @@ source_set("chrome_content_browser_clien
    ]
  }
  
@@ -27,7 +27,7 @@
  source_set("helium_noise_settings_headers") {
    public = [ "helium_noise/helium_noise_settings.h" ]
  }
-@@ -1539,8 +1559,6 @@ source_set("core") {
+@@ -1822,8 +1842,6 @@ source_set("core") {
        "file_select_helper_mac.mm",
        "fullscreen_mac.mm",
        "global_keyboard_shortcuts_mac.mm",
@@ -36,7 +36,7 @@
        "icon_loader_mac.mm",
        "memory_details_mac.cc",
        "platform_util_mac.mm",
-@@ -1590,6 +1608,7 @@ source_set("core") {
+@@ -1873,6 +1891,7 @@ source_set("core") {
        "//sandbox/policy",
        "//services/video_capture/public/mojom:constants",
        "//third_party/crashpad/crashpad/client",
@@ -44,7 +44,7 @@
      ]
  
      frameworks = [
-@@ -1609,7 +1628,6 @@ source_set("core") {
+@@ -1892,7 +1911,6 @@ source_set("core") {
        "UserNotifications.framework",
        "UniformTypeIdentifiers.framework",
        "VideoToolbox.framework",
@@ -54,7 +54,7 @@
  
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -5680,7 +5680,11 @@ void ChromeContentBrowserClient::CreateT
+@@ -5810,7 +5810,11 @@ void ChromeContentBrowserClient::CreateT
      content::NavigationThrottleRegistry& registry) {
    CreateAndAddChromeThrottlesForNavigation(registry);
  #if BUILDFLAG(IS_MAC)
@@ -69,7 +69,7 @@
  
 --- a/chrome/browser/helium_flag_entries.h
 +++ b/chrome/browser/helium_flag_entries.h
-@@ -91,4 +91,11 @@
+@@ -115,4 +115,11 @@
       "not apply Chromium extensions or content blocking. Disabled in "
       "private/guest windows. Helium flag.",
       kOsMac, SINGLE_VALUE_TYPE("helium-webkit-streaming")},
@@ -464,7 +464,7 @@
    }
 --- a/chrome/browser/ui/views/frame/BUILD.gn
 +++ b/chrome/browser/ui/views/frame/BUILD.gn
-@@ -1033,6 +1033,9 @@ source_set("contents_web_view") {
+@@ -1415,6 +1415,9 @@ source_set("contents_web_view") {
      "//ui/compositor",
      "//ui/views",
    ]
@@ -476,7 +476,7 @@
        "//ui/aura",
 --- a/chrome/browser/ui/views/frame/contents_web_view.cc
 +++ b/chrome/browser/ui/views/frame/contents_web_view.cc
-@@ -23,6 +23,12 @@
+@@ -24,6 +24,12 @@
  #include "ui/views/view_class_properties.h"
  #include "ui/views/widget/widget.h"
  
@@ -489,7 +489,7 @@
  #if defined(USE_AURA)
  #include "ui/aura/window.h"
  #include "ui/wm/core/window_util.h"
-@@ -41,7 +47,13 @@ ContentsWebView::ContentsWebView(content
+@@ -50,7 +56,13 @@ ContentsWebView::ContentsWebView(content
    web_contents_close_handler_ = std::make_unique<WebContentsCloseHandler>(this);
  }
  
@@ -504,7 +504,7 @@
  
  StatusBubbleViews* ContentsWebView::GetStatusBubble() const {
    if (status_bubble_) {
-@@ -146,7 +158,27 @@ void ContentsWebView::OnLetterboxingChan
+@@ -157,7 +169,27 @@ void ContentsWebView::OnLetterboxingChan
  }
  
  void ContentsWebView::SetWebContents(content::WebContents* web_contents) {
@@ -532,7 +532,7 @@
    if (web_contents == nullptr) {
      status_bubble_.reset();
      holder()->SetProperty(views::kIsBlockedByModalKey, false);
-@@ -170,6 +202,56 @@ void ContentsWebView::SetWebContents(con
+@@ -181,6 +213,56 @@ void ContentsWebView::SetWebContents(con
        .Then(&web_modal::WebContentsModalDialogManager::UpdateDialogHost);
  }
  
@@ -610,7 +610,7 @@
  class StatusBubbleViews;
  class WebContentsCloseHandler;
  
-@@ -63,6 +68,12 @@ class ContentsWebView : public views::We
+@@ -58,6 +63,12 @@ class ContentsWebView : public views::We
    void OnLetterboxingChanged() override;
    void SetWebContents(content::WebContents* web_contents) override;
  
@@ -623,7 +623,7 @@
    // content::WebContentsObserver overrides:
    // Overridden to track physical interactions (mouse/touch) on the WebContents.
    // This allows the browser to force focus synchronization in split view even
-@@ -81,6 +92,11 @@ class ContentsWebView : public views::We
+@@ -76,6 +87,11 @@ class ContentsWebView : public views::We
  
   private:
    void UpdateBackgroundColor();

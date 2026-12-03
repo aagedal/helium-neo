@@ -1,6 +1,6 @@
 --- a/chrome/browser/helium_flag_entries.h
 +++ b/chrome/browser/helium_flag_entries.h
-@@ -93,9 +93,9 @@
+@@ -117,9 +117,9 @@
       kOsMac, SINGLE_VALUE_TYPE("helium-webkit-streaming")},
      {"helium-webkit-streaming-tabs", "WebKit streaming tabs (prototype)",
       "Hosts streaming services in Helium tabs on macOS 14+. Use the tab menu to "
@@ -311,7 +311,7 @@
    return tab ? tab->view() : gfx::NativeView();
 --- a/chrome/browser/ui/BUILD.gn
 +++ b/chrome/browser/ui/BUILD.gn
-@@ -990,6 +990,10 @@ if (!is_android) {
+@@ -998,6 +998,10 @@ if (!is_android) {
      if (is_win || is_mac || is_linux) {
        deps += [ "//chrome/browser/ui/views/scheduled_restart" ]
      }
@@ -335,7 +335,7 @@
  #include "chrome/app/chrome_command_ids.h"
  #include "chrome/browser/autocomplete/autocomplete_classifier_factory.h"
  #include "chrome/browser/bookmarks/bookmark_model_factory.h"
-@@ -797,6 +801,14 @@ void ReloadInternal(BrowserWindowInterfa
+@@ -798,6 +802,14 @@ void ReloadInternal(BrowserWindowInterfa
        new_tab->Focus();
      }
  
@@ -350,7 +350,7 @@
      DevToolsWindow* const devtools =
          DevToolsWindow::GetInstanceForInspectedWebContents(new_tab);
      constexpr content::ReloadType kBypassingType =
-@@ -1037,6 +1049,11 @@ bool CanGoBack(const BrowserWindowInterf
+@@ -1038,6 +1050,11 @@ bool CanGoBack(const BrowserWindowInterf
  }
  
  bool CanGoBack(content::WebContents* web_contents) {
@@ -362,7 +362,7 @@
    return web_contents &&
           (web_contents->GetController().CanGoBack() ||
            back_to_opener::BackToOpenerController::CanGoBackToOpener(
-@@ -1050,6 +1067,11 @@ bool ShouldEnableBackButton(const Browse
+@@ -1051,6 +1068,11 @@ bool ShouldEnableBackButton(const Browse
      return false;
    }
  
@@ -374,7 +374,7 @@
    // Check for regular back navigation first.
    if (web_contents->GetController().ShouldEnableBackButton()) {
      return true;
-@@ -1119,6 +1141,12 @@ void GoBack(content::WebContents* web_co
+@@ -1120,6 +1142,12 @@ void GoBack(content::WebContents* web_co
      return;
    }
  
@@ -387,7 +387,7 @@
    // Try regular back navigation first.
    if (web_contents->GetController().CanGoBack()) {
      web_contents->GetController().GoBack();
-@@ -1136,17 +1164,25 @@ void GoBack(content::WebContents* web_co
+@@ -1137,17 +1165,25 @@ void GoBack(content::WebContents* web_co
  }
  
  bool CanGoForward(const BrowserWindowInterface* browser) {
@@ -417,7 +417,7 @@
    return browser->GetTabStripModel()
        ->GetActiveWebContents()
        ->GetController()
-@@ -1159,11 +1195,17 @@ void GoForward(BrowserWindowInterface* b
+@@ -1160,11 +1196,17 @@ void GoForward(BrowserWindowInterface* b
    if (CanGoForward(browser)) {
      tabs::TabInterface* tab = GetTabAndRevertIfNecessary(browser, disposition);
      CHECK(tab);
@@ -436,7 +436,7 @@
    base::RecordAction(UserMetricsAction("Forward"));
    if (CanGoForward(web_contents)) {
      web_contents->GetController().GoForward();
-@@ -1318,6 +1360,13 @@ base::WeakPtr<content::NavigationHandle>
+@@ -1325,6 +1367,13 @@ base::WeakPtr<content::NavigationHandle>
  
  void Stop(BrowserWindowInterface* browser) {
    base::RecordAction(UserMetricsAction("Stop"));

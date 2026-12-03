@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/omnibox/omnibox_edit_model.cc
 +++ b/chrome/browser/ui/omnibox/omnibox_edit_model.cc
-@@ -2663,7 +2663,29 @@
+@@ -2663,7 +2663,29 @@ void OmniboxEditModel::OpenMatch(
    // is needed earlier for metrics.
    bool is_tab_switch_action =
        action && action->ActionId() == OmniboxActionId::TAB_SWITCH;
@@ -33,7 +33,7 @@
  
 --- a/chrome/browser/ui/omnibox/omnibox_edit_model_unittest.cc
 +++ b/chrome/browser/ui/omnibox/omnibox_edit_model_unittest.cc
-@@ -1488,6 +1488,87 @@
+@@ -1488,6 +1488,87 @@ TEST_F(OmniboxEditModelPopupTest, OpenAc
              WindowOpenDisposition::kSwitchToTab);
    histogram_tester.ExpectUniqueSample("Omnibox.EventCount", 1, 1);
  }
@@ -123,7 +123,7 @@
  // Ctrl+Enter on a popup line, as the WebUI omnibox sends it, opens the
 --- a/chrome/browser/ui/navigator/browser_navigator_params_utils.cc
 +++ b/chrome/browser/ui/navigator/browser_navigator_params_utils.cc
-@@ -164,6 +164,14 @@
+@@ -164,6 +164,14 @@ int GetIndexOfExistingTabMatchingURL(Bro
        continue;
      }
  

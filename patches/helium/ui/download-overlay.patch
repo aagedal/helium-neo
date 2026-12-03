@@ -420,7 +420,7 @@
 +CIRCLE, 15, 18, 2
 --- a/chrome/app/vector_icons/BUILD.gn
 +++ b/chrome/app/vector_icons/BUILD.gn
-@@ -161,6 +161,7 @@
+@@ -162,6 +162,7 @@ aggregate_vector_icons("chrome_vector_ic
      "hardware_computer_old.icon",
      "hardware_computer_small_custom.icon",
      "hardware_smartphone_old.icon",
@@ -430,7 +430,7 @@
      "history.icon",
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -3580,6 +3580,12 @@
+@@ -3588,6 +3588,12 @@ are declared in tools/grit/grit_args.gni
                desc="Accessibility label for action to open a download.">
          Open <ph name="FILE_NAME">$1<ex>bla.exe</ex></ph>
        </message>
@@ -445,7 +445,7 @@
                    desc="Mac: Tooltip label for showing the file in the Finder">
 --- a/chrome/browser/download/bubble/download_bubble_ui_controller.h
 +++ b/chrome/browser/download/bubble/download_bubble_ui_controller.h
-@@ -79,6 +79,10 @@
+@@ -79,6 +79,10 @@ class DownloadBubbleUIController {
    // Virtual for testing.
    virtual std::vector<DownloadUIModel::DownloadUIModelPtr> GetPartialView();
  
@@ -458,7 +458,7 @@
    // Process button press on the bubble.
 --- a/chrome/browser/download/bubble/download_bubble_ui_controller.cc
 +++ b/chrome/browser/download/bubble/download_bubble_ui_controller.cc
-@@ -242,21 +242,24 @@
+@@ -242,21 +242,24 @@ void DownloadBubbleUIController::SetLast
  }
  
  std::vector<DownloadUIModelPtr> DownloadBubbleUIController::GetPartialView() {
@@ -494,7 +494,7 @@
  void DownloadBubbleUIController::ProcessDownloadButtonPress(
 --- a/chrome/browser/ui/views/download/BUILD.gn
 +++ b/chrome/browser/ui/views/download/BUILD.gn
-@@ -66,6 +66,8 @@
+@@ -66,6 +66,8 @@ source_set("download") {
        "bubble/download_dialog_view.h",
        "bubble/download_toolbar_ui_controller.cc",
        "bubble/download_toolbar_ui_controller.h",
@@ -505,7 +505,7 @@
        "download_ui_context_menu_view.cc",
 --- a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.h
 +++ b/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.h
-@@ -139,6 +139,12 @@
+@@ -139,6 +139,12 @@ class DownloadToolbarUIController
    views::ImageView* GetImageBadgeForTesting();
  
   private:
@@ -520,7 +520,7 @@
    //
 --- a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc
 +++ b/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc
-@@ -35,6 +35,7 @@
+@@ -35,6 +35,7 @@ DEFINE_USER_DATA(DownloadToolbarUIContro
  #include "chrome/browser/ui/views/chrome_layout_provider.h"
  #include "chrome/browser/ui/views/download/bubble/download_bubble_contents_view.h"
  #include "chrome/browser/ui/views/download/bubble/download_bubble_started_animation_views.h"
@@ -528,7 +528,7 @@
  #include "chrome/browser/ui/views/frame/browser_view.h"
  #include "chrome/browser/ui/views/toolbar/download_button.h"
  #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions.h"
-@@ -288,6 +289,9 @@
+@@ -288,6 +289,9 @@ void DownloadToolbarUIController::ShowDe
    if (bubble_delegate_ || pending_bubble_) {
      return;
    }
@@ -538,7 +538,7 @@
    base::TimeDelta delay = GetAutoCloseDelay();
    if (use_auto_close_bubble_timer_ && !delay.is_max()) {
      auto_close_bubble_timer_.Start(
-@@ -298,6 +302,25 @@
+@@ -298,6 +302,25 @@ void DownloadToolbarUIController::ShowDe
    ShowBubble(DownloadBubbleMode::kPartial);
  }
  

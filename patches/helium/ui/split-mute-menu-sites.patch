@@ -1,6 +1,6 @@
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -283,6 +283,8 @@
+@@ -292,6 +292,8 @@ are declared in tools/grit/grit_args.gni
        <message name="IDS_HELIUM_FOCUS_SPLIT_PANE_DOWN" desc="Keyboard shortcut command activating the split view pane below the active one.">Go to Pane Below</message>
        <message name="IDS_HELIUM_NEW_SPLIT_PANE_ON_RIGHT" desc="Command adding a new tab as a pane along the whole right side of the split view, or starting a split view with it.">Add Pane on the Right</message>
        <message name="IDS_HELIUM_EQUALIZE_SPLIT_PANES" desc="Split view menu item giving the panes even sizes: panes in the same row get the same width and panes in the same column the same height.">Make All Panes the Same Size</message>
@@ -11,7 +11,7 @@
        <message name="IDS_HELIUM_REMOVE_SPLIT_LAYOUT" desc="Split Layout submenu listing saved layouts to delete.">Remove Saved Layout</message>
 --- a/chrome/browser/ui/tabs/BUILD.gn
 +++ b/chrome/browser/ui/tabs/BUILD.gn
-@@ -411,6 +411,7 @@ if (!is_android) {
+@@ -416,6 +416,7 @@ if (!is_android) {
        "//components/saved_tab_groups/public",
        "//components/tab_groups",
        "//components/tabs:impl",
@@ -53,7 +53,7 @@
  ui::ImageModel GetMuteIcon(bool will_mute) {
    const bool rounded = features::IsRoundedIconsEnabled();
    const gfx::VectorIcon& icon =
-@@ -49,15 +56,44 @@ SplitTabMuteMenuModel::SplitTabMuteMenuModel(TabStripModel* tab_strip_model,
+@@ -49,15 +56,44 @@ SplitTabMuteMenuModel::SplitTabMuteMenuM
      : ui::SimpleMenuModel(this),
        tab_strip_model_(tab_strip_model),
        tab_index_(tab_index),
@@ -101,7 +101,7 @@
  bool SplitTabMuteMenuModel::IsItemForCommandIdDynamic(int command_id) const {
    // Every item's label and icon depend on the current mute state.
    return true;
-@@ -68,6 +104,15 @@ std::u16string SplitTabMuteMenuModel::GetLabelForCommandId(
+@@ -68,6 +104,15 @@ std::u16string SplitTabMuteMenuModel::Ge
    const CommandId id = static_cast<CommandId>(command_id);
    const bool will_mute = WillMute(id);
  
@@ -117,7 +117,7 @@
    switch (id) {
      case CommandId::kToggleAllSitesMuted:
        return l10n_util::GetPluralStringFUTF16(
-@@ -102,6 +147,8 @@ std::u16string SplitTabMuteMenuModel::GetLabelForCommandId(
+@@ -102,6 +147,8 @@ std::u16string SplitTabMuteMenuModel::Ge
        return l10n_util::GetStringUTF16(will_mute
                                             ? IDS_SPLIT_TAB_MUTE_BOTTOM_SITE
                                             : IDS_SPLIT_TAB_UNMUTE_BOTTOM_SITE);
@@ -126,7 +126,7 @@
    }
    NOTREACHED();
  }
-@@ -117,6 +164,9 @@ bool SplitTabMuteMenuModel::IsCommandIdEnabled(int command_id) const {
+@@ -117,6 +164,9 @@ bool SplitTabMuteMenuModel::IsCommandIdE
      return tab_strip_model_->IsContextMenuCommandEnabled(
          tab_index_, TabStripModel::CommandToggleSiteMuted);
    }
@@ -136,7 +136,7 @@
  
    // A site can only be muted once its tab has committed a navigation.
    const std::optional<int> index = GetTabIndexForCommand(id);
-@@ -138,8 +188,13 @@ void SplitTabMuteMenuModel::ExecuteCommand(int command_id, int event_flags) {
+@@ -138,8 +188,13 @@ void SplitTabMuteMenuModel::ExecuteComma
    }
  
    // The split may have been removed while the menu was open.
@@ -152,7 +152,7 @@
      return;
    }
  
-@@ -150,7 +205,24 @@ void SplitTabMuteMenuModel::ExecuteCommand(int command_id, int event_flags) {
+@@ -150,7 +205,24 @@ void SplitTabMuteMenuModel::ExecuteComma
  
    // This changes the sound content setting for the view's site, so it also
    // affects the other view when both views show the same site.
@@ -178,7 +178,7 @@
  }
  
  std::optional<int> SplitTabMuteMenuModel::GetTabIndexForCommand(
-@@ -182,6 +254,11 @@ bool SplitTabMuteMenuModel::WillMute(CommandId id) const {
+@@ -182,6 +254,11 @@ bool SplitTabMuteMenuModel::WillMute(Com
      return !tab_strip_model_->ContainsIndex(tab_index_) ||
             tab_strip_model_->WillContextMenuMuteSites(tab_index_);
    }
@@ -216,7 +216,7 @@
  class SplitTabMuteMenuModel : public ui::SimpleMenuModel,
                                public ui::SimpleMenuModel::Delegate {
   public:
-@@ -31,6 +34,8 @@ class SplitTabMuteMenuModel : public ui::SimpleMenuModel,
+@@ -31,6 +34,8 @@ class SplitTabMuteMenuModel : public ui:
          ExistingBaseSubMenuModel::kMinSplitTabMuteMenuModelCommandId,
      kToggleStartSiteMuted,
      kToggleEndSiteMuted,
@@ -225,7 +225,7 @@
    };
  
    // `tab_index` is the index of the tab the context menu was opened on, which
-@@ -42,6 +47,9 @@ class SplitTabMuteMenuModel : public ui::SimpleMenuModel,
+@@ -42,6 +47,9 @@ class SplitTabMuteMenuModel : public ui:
    SplitTabMuteMenuModel& operator=(const SplitTabMuteMenuModel&) = delete;
    ~SplitTabMuteMenuModel() override;
  
@@ -235,7 +235,7 @@
    // ui::SimpleMenuModel::Delegate:
    bool IsItemForCommandIdDynamic(int command_id) const override;
    std::u16string GetLabelForCommandId(int command_id) const override;
-@@ -54,6 +62,9 @@ class SplitTabMuteMenuModel : public ui::SimpleMenuModel,
+@@ -54,6 +62,9 @@ class SplitTabMuteMenuModel : public ui:
    // target a single view or the split no longer exists.
    std::optional<int> GetTabIndexForCommand(CommandId id) const;
  
@@ -245,7 +245,7 @@
    // Returns true if the split is laid out side by side rather than stacked.
    bool IsSideBySide() const;
  
-@@ -63,6 +74,11 @@ class SplitTabMuteMenuModel : public ui::SimpleMenuModel,
+@@ -63,6 +74,11 @@ class SplitTabMuteMenuModel : public ui:
    const raw_ptr<TabStripModel> tab_strip_model_;
    const int tab_index_;
    const split_tabs::SplitTabId split_id_;
@@ -259,7 +259,7 @@
  #endif  // CHROME_BROWSER_UI_TABS_SPLIT_TAB_MUTE_MENU_MODEL_H_
 --- a/chrome/browser/ui/tabs/tab_menu_model.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model.cc
-@@ -761,8 +761,8 @@ void TabMenuModel::Build(int index) {
+@@ -795,8 +795,8 @@ void TabMenuModel::Build(int index) {
                num_tabs));
  
    // When the menu targets a single split, "Mute sites" opens a submenu that can
@@ -270,7 +270,7 @@
    const std::optional<split_tabs::SplitTabId> split =
        tab_strip_->GetSplitForTab(index);
    const bool is_single_split =
-@@ -779,9 +779,14 @@ void TabMenuModel::Build(int index) {
+@@ -813,9 +813,14 @@ void TabMenuModel::Build(int index) {
        will_mute ? IDS_TAB_CXMENU_SOUND_MUTE_SITE
                  : IDS_TAB_CXMENU_SOUND_UNMUTE_SITE,
        num_mute_tabs);

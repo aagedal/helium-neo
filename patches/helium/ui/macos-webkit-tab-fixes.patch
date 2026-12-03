@@ -31,7 +31,7 @@
  #include "url/gurl.h"
  
  namespace {
-@@ -61,19 +68,58 @@
+@@ -61,19 +68,58 @@ bool IsWebKitPageURL(const GURL& url) {
           !url.has_username() && !url.has_password();
  }
  
@@ -100,7 +100,7 @@
    return nullptr;
  }
  
-@@ -91,6 +137,28 @@
+@@ -91,6 +137,28 @@ NSString* StreamingServiceName(const cha
      return @"HBO Max";
    if (id == "disneyplus")
      return @"Disney+";
@@ -129,7 +129,7 @@
    return @"this service";
  }
  
-@@ -144,8 +212,12 @@
+@@ -144,8 +212,12 @@ void SetAlwaysOpenInWebKit(content::Brow
  bool IsServiceSessionURL(const GURL& url) {
    if (IsStreamingURL(url))
      return true;
@@ -144,7 +144,7 @@
  }
  
  GURL ToGURL(NSURL* url) {
-@@ -242,6 +314,8 @@
+@@ -242,6 +314,8 @@ void WithStoreIdentifier(const base::Fil
  // silently continuing media behind another tab. Returning never auto-resumes it.
  @interface HeliumStreamingRootView : NSView
  @property(nonatomic, weak) WKWebView* webView;
@@ -153,7 +153,7 @@
  - (void)setActivateCallback:(base::RepeatingClosure)callback;
  @end
  
-@@ -271,6 +345,8 @@
+@@ -271,6 +345,8 @@ void WithStoreIdentifier(const base::Fil
    if (hidden == self.hidden)
      return;
    [super setHidden:hidden];
@@ -162,7 +162,7 @@
    if (hidden) {
      [self.webView setAllMediaPlaybackSuspended:YES completionHandler:nil];
    } else {
-@@ -825,16 +901,76 @@
+@@ -825,16 +901,76 @@ class StreamingTab : public base::Suppor
        NSString* title = controller_.webView.title;
        web_contents()->UpdateTitleForEntry(
            entry, title.length ? base::SysNSStringToUTF16(title) : u"WebKit");
@@ -240,7 +240,7 @@
    bool ShouldRoute(const GURL& url, WebKitRequest request) const {
      if (request == WebKitRequest::kOpen)
        return IsStreamingURL(url);
-@@ -918,6 +1054,8 @@
+@@ -918,6 +1054,8 @@ class StreamingTab : public base::Suppor
    bool manual_webkit_ = false;
    bool prefer_chromium_ = false;
    GURL last_requested_url_;
@@ -298,7 +298,7 @@
  }
  
  std::u16string FormatUrlForDisplay(const GURL& url) {
-@@ -520,7 +536,7 @@ CommandBarView::CommandBarView(BrowserWindowInterface* browser, Mode mode)
+@@ -520,7 +536,7 @@ CommandBarView::CommandBarView(BrowserWi
    if (mode_ == Mode::kCurrentTab) {
      content::WebContents* contents =
          browser_->GetTabStripModel()->GetActiveWebContents();
@@ -307,7 +307,7 @@
      base::expected<gfx::ImageSkia, qr_code_generator::Error> qr_code =
          base::unexpected(qr_code_generator::Error::kUnknownError);
      if (url.SchemeIsHTTPOrHTTPS()) {
-@@ -615,7 +631,7 @@ CommandBarView::CommandBarView(BrowserWindowInterface* browser, Mode mode)
+@@ -615,7 +631,7 @@ CommandBarView::CommandBarView(BrowserWi
    if (mode_ == Mode::kCurrentTab) {
      if (content::WebContents* contents =
              browser_->GetTabStripModel()->GetActiveWebContents()) {
@@ -334,7 +334,7 @@
                template_url_service, std::u16string(),
                /*keep_search_intent_params=*/true),
            tab->GetHandle());
-@@ -1299,7 +1315,7 @@ std::vector<CommandBarView::ScoredTab> CommandBarView::GetTabs(
+@@ -1299,7 +1315,7 @@ std::vector<CommandBarView::ScoredTab> C
          continue;
        }
        content::WebContents* contents = tab->GetContents();
@@ -343,7 +343,7 @@
        int score = 1;
        if (!terms.empty()) {
          score = ScoreTab(terms, contents->GetTitle(), url);
-@@ -1325,7 +1341,7 @@ CommandBarView::Entry CommandBarView::CreateTabEntry(
+@@ -1325,7 +1341,7 @@ CommandBarView::Entry CommandBarView::Cr
    Entry entry;
    entry.tab = tab->GetHandle();
    content::WebContents* contents = tab->GetContents();
@@ -352,7 +352,7 @@
    entry.title = contents->GetTitle();
    if (entry.title.empty()) {
      entry.title = FormatUrlForDisplay(url);
-@@ -1411,7 +1427,7 @@ CommandBarView::Entry CommandBarView::CreateReopenTabEntry(
+@@ -1411,7 +1427,7 @@ CommandBarView::Entry CommandBarView::Cr
    content::WebContents* contents = tab->GetContents();
    AutocompleteMatch match(nullptr, 0, false,
                            omnibox::AutocompleteMatchType::kHistoryUrl);

@@ -239,7 +239,7 @@
  #include "chrome/browser/ui/tabs/tab_utils.h"
  #include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
  #include "chrome/browser/ui/ui_features.h"
-@@ -1182,7 +1183,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelSendT
+@@ -1180,7 +1181,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelSendT
  IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest, FourPaneSplitAccessibleLabels) {
    auto* model = browser()->tab_strip_model();
    for (int i = 0; i < 3; ++i) {
@@ -248,7 +248,7 @@
    }
    for (auto layout : {split_tabs::SplitTabLayout::kSideBySide,
                        split_tabs::SplitTabLayout::kStacked}) {
-@@ -1277,3 +1278,61 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
+@@ -1275,3 +1276,61 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
              data->visual_data()->split_layout());
    EXPECT_FALSE(layouts->IsEnabledAt(*layouts->GetIndexOfCommandId(2050)));
  }

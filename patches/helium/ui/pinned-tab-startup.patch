@@ -82,9 +82,9 @@
  
 +#include "base/supports_user_data.h"
  #include "base/values.h"
- #include "chrome/browser/profiles/profile.h"
- #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-@@ -31,6 +32,9 @@ namespace {
+ #include "brave/browser/containers/container_specifier_utils.h"
+ #include "brave/components/containers/core/browser/container_specifier.h"
+@@ -37,6 +38,9 @@ namespace {
  // Key used in dictionaries for the url.
  const char kURL[] = "url";
  
@@ -94,7 +94,7 @@
  // Returns a base::DictValue representing the supplied StartupTab.
  base::DictValue EncodeTab(const StartupTab& tab) {
    base::DictValue dict;
-@@ -174,6 +178,17 @@ void PinnedTabCodec::WritePinnedTabs(Pro
+@@ -194,6 +198,17 @@ void PinnedTabCodec::WritePinnedTabs(Pro
  }
  
  // static
@@ -278,7 +278,7 @@
      tabs::PaneSettings::RestoreFromExtraData(contents, tab.pane_extra_data);
      if (!tab.pinned_split_id.empty() && tab.pinned_split_visual_data) {
        pinned_splits[tab.pinned_split_id].push_back(contents);
-@@ -698,12 +712,17 @@ StartupBrowserCreatorImpl::DetermineStar
+@@ -701,12 +715,17 @@ StartupBrowserCreatorImpl::DetermineStar
    // A similar policy exists for crash recovery launches, to prevent getting the
    // user stuck in a crash loop.
    if (is_incognito_or_guest || is_post_crash_launch) {
@@ -301,7 +301,7 @@
    }
  
    // A trigger on a profile may indicate that we should show a tab which
-@@ -769,8 +788,12 @@ StartupBrowserCreatorImpl::DetermineStar
+@@ -772,8 +791,12 @@ StartupBrowserCreatorImpl::DetermineStar
  
      // Potentially add the New Tab Page.
      // Note that URLs from preferences are explicitly meant to override showing
@@ -326,7 +326,7 @@
  #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
  #include "chrome/browser/ui/tabs/tab_enums.h"
  #include "chrome/browser/ui/tabs/tab_group_model.h"
-@@ -1670,6 +1671,18 @@ void SessionRestore::RestoreSessionAfter
+@@ -1671,6 +1672,18 @@ void SessionRestore::RestoreSessionAfter
    browser = nullptr;
  #endif
  
@@ -379,7 +379,7 @@
  
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -1199,6 +1199,9 @@
+@@ -1208,6 +1208,9 @@
      <message name="IDS_SETTINGS_ON_STARTUP_OPEN_NEW_TAB" desc="Radio button option to open the new tab page.">
        Open the new tab page
      </message>
@@ -391,7 +391,7 @@
      </message>
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -1606,6 +1606,7 @@ void AddOnStartupStrings(content::WebUID
+@@ -1610,6 +1610,7 @@ void AddOnStartupStrings(content::WebUID
    static constexpr webui::LocalizedString kLocalizedStrings[] = {
        {"onStartup", IDS_SETTINGS_ON_STARTUP},
        {"onStartupOpenNewTab", IDS_SETTINGS_ON_STARTUP_OPEN_NEW_TAB},

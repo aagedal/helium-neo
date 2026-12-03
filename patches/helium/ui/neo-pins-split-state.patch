@@ -245,7 +245,7 @@
  class PinList {
 --- a/chrome/browser/ui/tabs/helium_pins_service.cc
 +++ b/chrome/browser/ui/tabs/helium_pins_service.cc
-@@ -26,14 +26,17 @@
+@@ -26,6 +26,7 @@
  #include "chrome/browser/ui/tabs/helium_pins_list.h"
  #include "chrome/browser/ui/tabs/helium_pins_tab_controller.h"
  #include "chrome/browser/ui/tabs/helium_pins_util.h"
@@ -253,7 +253,7 @@
  #include "chrome/browser/ui/tabs/pinned_tab_service.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
  #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
- #include "chrome/common/pref_names.h"
+@@ -33,7 +34,9 @@
  #include "components/history/core/browser/history_service.h"
  #include "components/history/core/browser/history_types.h"
  #include "components/prefs/pref_service.h"
@@ -263,7 +263,7 @@
  #include "components/tabs/public/split_tab_data.h"
  #include "components/tabs/public/tab_interface.h"
  #include "content/public/browser/invalidate_type.h"
-@@ -211,6 +214,10 @@ HeliumPinsService::HeliumPinsService(Pro
+@@ -213,6 +216,10 @@ HeliumPinsService::HeliumPinsService(Pro
        base::BindRepeating(&HeliumPinsService::OnPersistentPinsChanged,
                            base::Unretained(this)));
    UpdatePinnedTabService();
@@ -282,7 +282,7 @@
    TabStripModelObserver::StopObservingAll(this);
    pref_change_registrar_.RemoveAll();
    pinned_tab_service_.reset();
-@@ -508,7 +516,10 @@ void HeliumPinsService::AdoptPins(Browse
+@@ -509,7 +517,10 @@ void HeliumPinsService::AdoptPins(Browse
      }
  
      if (pins_.Find(id) == pins_.end()) {
@@ -294,7 +294,7 @@
      }
      present.insert(id);
    }
-@@ -727,7 +735,9 @@ std::string HeliumPinsService::InsertNew
+@@ -817,7 +828,9 @@ std::string HeliumPinsService::InsertNew
      BrowserWindowInterface* browser,
      HeliumPinsTabController* controller) {
    tabs::TabInterface* const tab = &controller->tab();
@@ -305,7 +305,7 @@
    pins_.insert(pins_.begin() + GetNewPinPosition(browser, tab), pin);
    controller->SetPin(pin.id, pin.url);
  
-@@ -929,8 +939,18 @@ void HeliumPinsService::Reconcile(Browse
+@@ -1019,8 +1032,18 @@ void HeliumPinsService::Reconcile(Browse
        }
  
        // The tabs inside the split are in the order of their pins, too.
@@ -325,7 +325,7 @@
        }
  
        next_index += split_tabs.size();
-@@ -945,6 +965,7 @@ void HeliumPinsService::Reconcile(Browse
+@@ -1035,6 +1058,7 @@ void HeliumPinsService::Reconcile(Browse
    }
  
    ReconcileSplits(browser);
@@ -333,7 +333,7 @@
  
    if (pins_changed) {
      SavePins();
-@@ -979,13 +1000,11 @@ void HeliumPinsService::RemoveStaleSplit
+@@ -1069,13 +1093,11 @@ void HeliumPinsService::RemoveStaleSplit
        continue;
      }
  
@@ -352,7 +352,7 @@
      }
    }
  }
-@@ -1027,31 +1046,86 @@ void HeliumPinsService::ReconcileSplits(
+@@ -1117,31 +1139,86 @@ void HeliumPinsService::ReconcileSplits(
      pin_tabs[controller->pin_id()] = &controller->tab();
    }
  
@@ -453,7 +453,7 @@
      const std::vector<HeliumPinsTabController*>& restored) {
 --- a/chrome/browser/ui/tabs/helium_pins_service.h
 +++ b/chrome/browser/ui/tabs/helium_pins_service.h
-@@ -10,6 +10,7 @@
+@@ -11,6 +11,7 @@
  #include <string>
  #include <vector>
  
@@ -461,7 +461,7 @@
  #include "base/memory/raw_ptr.h"
  #include "base/memory/weak_ptr.h"
  #include "base/scoped_observation.h"
-@@ -29,6 +30,10 @@ class Profile;
+@@ -32,6 +33,10 @@ class Profile;
  class ProfileBrowserCollection;
  class TabStripModel;
  
@@ -472,7 +472,7 @@
  namespace history {
  class HistoryService;
  }  // namespace history
-@@ -153,6 +158,12 @@ class HeliumPinsService : public KeyedSe
+@@ -164,6 +169,12 @@ class HeliumPinsService : public KeyedSe
        BrowserWindowInterface* browser,
        const std::vector<HeliumPinsTabController*>& restored);
  
@@ -485,7 +485,7 @@
    // Adds a hibernated copy of pin at index of browser.
    void InsertHibernatedPin(BrowserWindowInterface* browser,
                             int index,
-@@ -214,6 +225,8 @@ class HeliumPinsService : public KeyedSe
+@@ -215,6 +226,8 @@ class HeliumPinsService : public KeyedSe
    PrefChangeRegistrar pref_change_registrar_;
    std::unique_ptr<PinnedTabService> pinned_tab_service_;
  
@@ -550,7 +550,7 @@
  #include <cmath>
  #include <set>
  #include <string>
-@@ -16,6 +17,7 @@
+@@ -18,6 +19,7 @@
  #include "chrome/browser/profiles/profile.h"
  #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
  #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
@@ -558,7 +558,7 @@
  #include "chrome/browser/ui/tabs/helium_pins_tab_controller.h"
  #include "chrome/browser/ui/tabs/helium_pins_util.h"
  #include "chrome/browser/ui/tabs/pane_settings.h"
-@@ -105,40 +107,10 @@ std::optional<StartupTab> DecodeTab(cons
+@@ -123,40 +125,10 @@ std::optional<StartupTab> DecodeTab(cons
        }
      }
    }
@@ -603,7 +603,7 @@
    }
    return tab;
  }
-@@ -206,7 +178,26 @@ StartupTabs PinnedTabCodec::ReadPinnedTa
+@@ -226,7 +198,26 @@ StartupTabs PinnedTabCodec::ReadPinnedTa
  
    StartupTabs results;
  

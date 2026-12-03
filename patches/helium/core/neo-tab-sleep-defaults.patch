@@ -29,7 +29,7 @@
        static_cast<int>(BatterySaverModeState::kEnabledBelowThreshold));
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -1182,10 +1182,10 @@
+@@ -1259,10 +1259,10 @@
        Choose time range
      </message>
      <message name="IDS_SETTINGS_PERFORMANCE_MEMORY_SAVER_MODE_CONSERVATIVE_LABEL" desc="Label for the conservative memory saver aggressiveness option">

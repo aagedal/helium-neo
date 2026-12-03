@@ -1,6 +1,6 @@
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -21318,6 +21318,60 @@ Please help our engineers fix this probl
+@@ -21338,6 +21338,60 @@ Please help our engineers fix this probl
      <message name="IDS_OSCRYPTASYNC_AVAILABILITY_INFOBAR_BUTTON" desc="The text of the button to proceed with relaunching the entire browser to resolve keychain permission issues.">
        Relaunch
      </message>
@@ -2154,7 +2154,7 @@
 +#endif  // CHROME_COMMON_IMAGE_MATCH_THUMBNAIL_H_
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -2969,7 +2969,10 @@ source_set("browser") {
+@@ -2971,7 +2971,10 @@ source_set("browser") {
        "//url",
      ]
    } else {

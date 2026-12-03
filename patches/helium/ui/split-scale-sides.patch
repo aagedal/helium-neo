@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/views/frame/multi_contents_resize_area.cc
 +++ b/chrome/browser/ui/views/frame/multi_contents_resize_area.cc
-@@ -109,12 +109,19 @@ MultiContentsResizeArea::~MultiContentsResizeArea() {
+@@ -109,12 +109,19 @@ MultiContentsResizeArea::~MultiContentsR
  }
  
  void MultiContentsResizeArea::OnResize(int resize_amount, bool done_resizing) {
@@ -26,7 +26,7 @@
  }
  
  void MultiContentsResizeArea::OnTabStripModelChanged(
-@@ -150,6 +157,7 @@ void MultiContentsResizeArea::OnGestureEvent(ui::GestureEvent* event) {
+@@ -150,6 +157,7 @@ void MultiContentsResizeArea::OnGestureE
  }
  
  void MultiContentsResizeArea::OnMouseReleased(const ui::MouseEvent& event) {
@@ -34,7 +34,7 @@
    // If the mouse event was a left double click and was not part of a resizing
    // event, swap the contents views.
    if (!is_resizing() && event.IsOnlyLeftMouseButton() &&
-@@ -160,6 +168,7 @@ void MultiContentsResizeArea::OnMouseReleased(const ui::MouseEvent& event) {
+@@ -160,6 +168,7 @@ void MultiContentsResizeArea::OnMouseRel
  }
  
  bool MultiContentsResizeArea::OnKeyPressed(const ui::KeyEvent& event) {
@@ -44,7 +44,7 @@
      resize_amount = -kResizeIncrement;
 --- a/chrome/browser/ui/views/frame/multi_contents_resize_area.h
 +++ b/chrome/browser/ui/views/frame/multi_contents_resize_area.h
-@@ -86,6 +86,8 @@ class MultiContentsResizeArea : public views::ResizeArea,
+@@ -86,6 +86,8 @@ class MultiContentsResizeArea : public v
  
    // views::ResizeArea:
    void OnGestureEvent(ui::GestureEvent* event) override;
@@ -53,7 +53,7 @@
    void OnMouseReleased(const ui::MouseEvent& event) override;
    bool OnKeyPressed(const ui::KeyEvent& event) override;
    void OnMouseMoved(const ui::MouseEvent& event) override;
-@@ -113,6 +115,9 @@ class MultiContentsResizeArea : public views::ResizeArea,
+@@ -113,6 +115,9 @@ class MultiContentsResizeArea : public v
    const std::optional<size_t> pane_boundary_;
    raw_ptr<MultiContentsView> multi_contents_view_;
    raw_ptr<MultiContentsResizeHandle> resize_handle_;
@@ -65,7 +65,7 @@
  
 --- a/chrome/browser/ui/views/frame/multi_contents_view.cc
 +++ b/chrome/browser/ui/views/frame/multi_contents_view.cc
-@@ -526,17 +526,28 @@ double MultiContentsView::GetPaneResizeRatio(size_t divider) const {
+@@ -526,17 +526,28 @@ double MultiContentsView::GetPaneResizeR
  void MultiContentsView::OnPaneResize(size_t boundary,
                                      int resize_amount,
                                      bool done_resizing) {
@@ -97,7 +97,7 @@
    if (!IsInSplitView()) {
      return;
    }
-@@ -554,11 +565,19 @@ void MultiContentsView::ResizeDivider(size_t divider,
+@@ -554,11 +565,19 @@ void MultiContentsView::ResizeDivider(si
          start.index,
          start.first_size,
          start.first_size + start.second_size,
@@ -156,7 +156,7 @@
    // the user drags a link to the edge of the contents view.
 --- a/components/split_tabs/split_layout_tree.cc
 +++ b/components/split_tabs/split_layout_tree.cc
-@@ -182,6 +182,10 @@ void LayoutNode(const SplitLayoutNode& node,
+@@ -182,6 +182,10 @@ void LayoutNode(const SplitLayoutNode& n
      SplitDivider divider{.node = id,
                           .index = static_cast<size_t>(i),
                           .axis = node.axis};
@@ -167,7 +167,7 @@
      if (row) {
        divider.bounds = {a.x + a.width, rect.y, b.x - a.x - a.width,
                          rect.height};
-@@ -534,6 +538,48 @@ void SplitLayoutTree::ResizeDivider(size_t node,
+@@ -534,6 +538,48 @@ void SplitLayoutTree::ResizeDivider(size
    second.weight = pair * (1 - ratio);
  }
  
