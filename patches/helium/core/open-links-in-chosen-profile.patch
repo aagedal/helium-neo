@@ -46,19 +46,27 @@
        "global_keyboard_shortcuts_mac.mm",
 --- a/chrome/browser/app_controller_mac.mm
 +++ b/chrome/browser/app_controller_mac.mm
-@@ -50,6 +50,7 @@
+@@ -50,6 +50,8 @@
  #include "chrome/browser/download/download_core_service_factory.h"
  #include "chrome/browser/enterprise/isolated_mode/isolated_mode_settings_service_factory.h"
  #include "chrome/browser/extensions/extension_service.h"
 +#include "chrome/browser/external_links_profile_mac.h"
  #include "chrome/browser/first_run/first_run.h"
++#include "chrome/browser/global_features.h"
  #include "chrome/browser/global_keyboard_shortcuts_mac.h"
  #include "chrome/browser/lifetime/application_lifetime.h"
-@@ -435,6 +436,111 @@ base::FilePath GetStartupProfilePathMac(
+@@ -435,6 +436,119 @@ base::FilePath GetStartupProfilePathMac(
  
  void OpenStartupTabsInBrowserWithProfile(const StartupTabs& tabs,
                                           Profile* profile);
 +void OpenStartupTabsInChosenProfile(const StartupTabs& tabs, Profile* profile);
++
++GlobalBrowserCollection* GetGlobalBrowserCollectionForLog() {
++  if (!g_browser_process || !g_browser_process->GetFeatures()) {
++    return nullptr;
++  }
++  return g_browser_process->GetFeatures()->global_browser_collection();
++}
 +
 +// Describes `window` for the link routing log.
 +std::string DescribeWindowForLog(NSWindow* window) {
@@ -66,9 +74,10 @@
 +    return "(none)";
 +  }
 +  std::string description;
++  GlobalBrowserCollection* browsers = GetGlobalBrowserCollectionForLog();
 +  BrowserWindowInterface* browser =
-+      GlobalBrowserCollection::GetInstance()->FindBrowserWithWindow(
-+          gfx::NativeWindow(window));
++      browsers ? browsers->FindBrowserWithWindow(gfx::NativeWindow(window))
++               : nullptr;
 +  if (!browser) {
 +    description = base::SysNSStringToUTF8(NSStringFromClass(window.class));
 +  } else if (browser->GetType() == BrowserWindowInterface::TYPE_NORMAL) {
@@ -249,7 +258,7 @@
      for (auto& tab : tabs) {
        _startupTabs.push_back(std::move(tab));
      }
-@@ -2058,6 +2212,26 @@ class AppControllerProfileObserver : pub
+@@ -2058,6 +2212,27 @@ class AppControllerProfileObserver : pub
  }
  
  - (void)application:(NSApplication*)sender openURLs:(NSArray<NSURL*>*)urls {
@@ -260,8 +269,9 @@
 +      hosts += (hosts.empty() ? "" : ", ") +
 +               (host ? base::SysNSStringToUTF8(host) : std::string("?"));
 +    }
++    GlobalBrowserCollection* browsers = GetGlobalBrowserCollectionForLog();
 +    BrowserWindowInterface* lastActive =
-+        GlobalBrowserCollection::GetInstance()->GetLastActiveBrowser();
++        browsers ? browsers->GetLastActiveBrowser() : nullptr;
 +    external_links::Log(
 +        "Received " + base::NumberToString(urls.count) + " link(s) (" + hosts +
 +        ") from " + SenderOfCurrentAppleEventForLog() +
@@ -290,13 +300,17 @@
    // If _lastProfile becomes null, remember the last state of Cmd+Shift+T so the
    // command can continue working (or stay disabled). This is primarily meant
    // for the zero-profile state.
-@@ -2634,6 +2815,18 @@ class AppControllerProfileObserver : pub
+@@ -2634,6 +2815,22 @@ class AppControllerProfileObserver : pub
  
  namespace {
  
 +void OpenStartupTabsInChosenProfile(const StartupTabs& tabs, Profile* profile) {
 +  if (profile) {
 +    OpenStartupTabsInBrowserWithProfile(tabs, profile);
++    return;
++  }
++  if (browser_shutdown::IsTryingToQuit() ||
++      browser_shutdown::HasShutdownStarted()) {
 +    return;
 +  }
 +  external_links::Log(
@@ -583,7 +597,7 @@
  namespace settings {
  
  AppearanceHandler::AppearanceHandler(content::WebUI* webui)
-@@ -31,8 +36,21 @@ AppearanceHandler::AppearanceHandler(con
+@@ -31,8 +36,23 @@ AppearanceHandler::AppearanceHandler(con
  
  AppearanceHandler::~AppearanceHandler() = default;
  
@@ -591,11 +605,13 @@
 -void AppearanceHandler::OnJavascriptDisallowed() {}
 +void AppearanceHandler::OnJavascriptAllowed() {
 +#if BUILDFLAG(IS_MAC)
-+  local_state_registrar_.Init(g_browser_process->local_state());
-+  local_state_registrar_.Add(
-+      external_links::kProfilePref,
-+      base::BindRepeating(&AppearanceHandler::OnExternalLinksProfileChanged,
-+                          base::Unretained(this)));
++  if (g_browser_process && g_browser_process->local_state()) {
++    local_state_registrar_.Init(g_browser_process->local_state());
++    local_state_registrar_.Add(
++        external_links::kProfilePref,
++        base::BindRepeating(&AppearanceHandler::OnExternalLinksProfileChanged,
++                            base::Unretained(this)));
++  }
 +#endif
 +}
 +
@@ -624,7 +640,7 @@
  }
  
  void AppearanceHandler::HandleUseTheme(ui::SystemTheme system_theme,
-@@ -122,4 +150,30 @@ void AppearanceHandler::HandleRecordVert
+@@ -122,4 +150,37 @@ void AppearanceHandler::HandleRecordVert
        is_vertical, tabs::VerticalTabStripEntryPoint::kSettings);
  }
  
@@ -638,9 +654,16 @@
 +
 +void AppearanceHandler::HandleSetOpensExternalLinks(
 +    const base::ListValue& args) {
-+  CHECK_EQ(1U, args.size());
++  if (args.size() != 1U || !args[0].is_bool()) {
++    return;
++  }
++  const bool requested = args[0].GetBool();
 +  external_links::SetTargetProfile(profile_->GetOriginalProfile()->GetPath(),
-+                                   args[0].GetBool());
++                                   requested);
++  // Resync the toggle if the profile cannot be chosen (for example Guest mode).
++  if (IsJavascriptAllowed() && OpensExternalLinks() != requested) {
++    OnExternalLinksProfileChanged();
++  }
 +}
 +
 +void AppearanceHandler::OnExternalLinksProfileChanged() {
@@ -739,21 +762,25 @@
    Profile* profile = Profile::FromWebUI(web_ui());
    content::URLDataSource::Add(profile, std::make_unique<ThemeSource>(profile));
  }
-@@ -375,9 +391,17 @@ void ProfilePickerHandler::OnJavascriptA
+@@ -375,10 +391,21 @@ void ProfilePickerHandler::OnJavascriptA
    ProfileManager* profile_manager = g_browser_process->profile_manager();
    profile_attributes_storage_observation_.Observe(
        &profile_manager->GetProfileAttributesStorage());
 +#if BUILDFLAG(IS_MAC)
-+  local_state_registrar_.Init(g_browser_process->local_state());
-+  local_state_registrar_.Add(
-+      external_links::kProfilePref,
-+      base::BindRepeating(&ProfilePickerHandler::PushProfilesList,
-+                          base::Unretained(this)));
++  if (g_browser_process && g_browser_process->local_state()) {
++    local_state_registrar_.Init(g_browser_process->local_state());
++    local_state_registrar_.Add(
++        external_links::kProfilePref,
++        base::BindRepeating(&ProfilePickerHandler::PushProfilesList,
++                            base::Unretained(this)));
++  }
 +#endif
  }
  void ProfilePickerHandler::OnJavascriptDisallowed() {
    profile_attributes_storage_observation_.Reset();
-+  local_state_registrar_.Reset();
++#if BUILDFLAG(IS_MAC)
+   local_state_registrar_.Reset();
++#endif
    weak_factory_.InvalidateWeakPtrs();
  }
  
@@ -825,7 +852,7 @@
        {"removeWarningSignedInProfileTitle",
 --- /dev/null
 +++ b/chrome/browser/external_links_profile_mac.cc
-@@ -0,0 +1,130 @@
+@@ -0,0 +1,144 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -851,6 +878,9 @@
 +namespace {
 +
 +ProfileAttributesEntry* GetEntry(const base::FilePath& profile_path) {
++  if (!g_browser_process) {
++    return nullptr;
++  }
 +  ProfileManager* profile_manager = g_browser_process->profile_manager();
 +  if (!profile_manager || profile_path.empty()) {
 +    return nullptr;
@@ -866,6 +896,9 @@
 +}
 +
 +base::FilePath GetTargetProfilePath() {
++  if (!g_browser_process) {
++    return base::FilePath();
++  }
 +  PrefService* local_state = g_browser_process->local_state();
 +  ProfileManager* profile_manager = g_browser_process->profile_manager();
 +  if (!local_state || !profile_manager) {
@@ -875,8 +908,13 @@
 +  if (name.empty()) {
 +    return base::FilePath();
 +  }
-+  const base::FilePath path = profile_manager->user_data_dir().Append(
-+      base::FilePath::FromUTF8Unsafe(name));
++  const base::FilePath relative = base::FilePath::FromUTF8Unsafe(name);
++  if (relative.empty() || relative.IsAbsolute() ||
++      relative.ReferencesParent() || relative.BaseName() != relative) {
++    Log("Ignoring invalid chosen profile name \"" + name + "\"");
++    return base::FilePath();
++  }
++  const base::FilePath path = profile_manager->user_data_dir().Append(relative);
 +  if (!GetEntry(path)) {
 +    Log("Chosen profile \"" + name + "\" no longer exists");
 +    return base::FilePath();
@@ -889,6 +927,9 @@
 +}
 +
 +void SetTargetProfile(const base::FilePath& profile_path, bool enabled) {
++  if (!g_browser_process) {
++    return;
++  }
 +  PrefService* local_state = g_browser_process->local_state();
 +  if (!local_state || !GetEntry(profile_path)) {
 +    return;

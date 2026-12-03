@@ -94,18 +94,21 @@
  // Returns a base::DictValue representing the supplied StartupTab.
  base::DictValue EncodeTab(const StartupTab& tab) {
    base::DictValue dict;
-@@ -194,6 +198,17 @@ void PinnedTabCodec::WritePinnedTabs(Pro
+@@ -194,6 +198,20 @@ void PinnedTabCodec::WritePinnedTabs(Pro
  }
  
  // static
 +void PinnedTabCodec::MarkOpenedAtStartup(content::WebContents* contents) {
++  if (!contents) {
++    return;
++  }
 +  contents->SetUserData(kOpenedAtStartupKey,
 +                        std::make_unique<base::SupportsUserData::Data>());
 +}
 +
 +// static
 +bool PinnedTabCodec::WasOpenedAtStartup(content::WebContents* contents) {
-+  return contents->GetUserData(kOpenedAtStartupKey);
++  return contents && contents->GetUserData(kOpenedAtStartupKey);
 +}
 +
 +// static
@@ -206,12 +209,12 @@
  }
  
  void PinnedTabService::WillCloseAllTabs(TabStripModel* tab_strip_model) {
-@@ -100,6 +126,22 @@ void PinnedTabService::WillCloseAllTabs(
+@@ -100,6 +126,24 @@ void PinnedTabService::WillCloseAllTabs(
    }
  }
  
 +void PinnedTabService::ScheduleWrite() {
-+  if (closing_all_) {
++  if (closing_all_ || !need_to_write_pinned_tabs_) {
 +    return;
 +  }
 +  write_timer_.Start(FROM_HERE, kWriteDelay, this,
@@ -220,13 +223,15 @@
 +
 +void PinnedTabService::WriteScheduled() {
 +  // Without windows, the last one to close already saved the pinned tabs.
-+  if (closing_all_ || !TabStripModelObserver::IsObservingAny(this)) {
++  if (closing_all_ || !need_to_write_pinned_tabs_ ||
++      !TabStripModelObserver::IsObservingAny(this)) {
 +    return;
 +  }
 +  PinnedTabCodec::WritePinnedTabs(profile_);
 +}
 +
  void PinnedTabService::WritePinnedTabsIfNecessary() {
++  write_timer_.Stop();
    if (need_to_write_pinned_tabs_) {
      PinnedTabCodec::WritePinnedTabs(profile_);
 --- a/chrome/browser/ui/startup/startup_browser_creator.cc
@@ -326,17 +331,22 @@
  #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
  #include "chrome/browser/ui/tabs/tab_enums.h"
  #include "chrome/browser/ui/tabs/tab_group_model.h"
-@@ -1671,6 +1672,18 @@ void SessionRestore::RestoreSessionAfter
+@@ -1671,6 +1672,23 @@ void SessionRestore::RestoreSessionAfter
    browser = nullptr;
  #endif
  
 +  // The launch after the crash opened the saved pinned tabs. The crashed
-+  // session has them too, with their history, so restore those instead.
++  // session has them too, with their history, so restore those instead. Keep
++  // at least one tab so closing startup pins never destroys `browser`, and
++  // leave any startup pin the user has already navigated.
 +  if (browser) {
 +    TabStripModel* tab_strip = browser->GetTabStripModel();
-+    for (int i = tab_strip->count() - 1; i >= 0; --i) {
++    for (int i = tab_strip->count() - 1; i >= 0 && tab_strip->count() > 1;
++         --i) {
++      content::WebContents* contents = tab_strip->GetWebContentsAt(i);
 +      if (tab_strip->IsTabPinned(i) &&
-+          PinnedTabCodec::WasOpenedAtStartup(tab_strip->GetWebContentsAt(i))) {
++          PinnedTabCodec::WasOpenedAtStartup(contents) &&
++          contents->GetController().GetEntryCount() <= 1) {
 +        tab_strip->CloseWebContentsAt(i, TabCloseTypes::CLOSE_NONE);
 +      }
 +    }
