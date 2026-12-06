@@ -935,7 +935,7 @@
 +}  // namespace helium
 --- a/chrome/app/chrome_command_ids.h
 +++ b/chrome/app/chrome_command_ids.h
-@@ -300,6 +300,9 @@
+@@ -308,6 +308,9 @@
  #define IDC_SPELLCHECK_MULTI_LINGUAL    41111
  #define IDC_SPELLCHECK_REMOVE_FROM_DICTIONARY 41112
  
@@ -947,7 +947,7 @@
  #define IDC_WRITING_DIRECTION_RTL        41123
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -331,6 +331,8 @@ are declared in tools/grit/grit_args.gni
+@@ -331,6 +331,8 @@
        <message name="IDS_HELIUM_COMMAND_BAR_CMD_QR_CODE" desc="Search overlay command that creates a QR code for the current page.">Create QR code</message>
        <message name="IDS_HELIUM_COMMAND_BAR_CMD_PRINT" desc="Search overlay command that prints the current page.">Print page</message>
        <message name="IDS_HELIUM_COMMAND_BAR_CMD_SAVE_PAGE" desc="Search overlay command that saves the current page to a file.">Save page as</message>
@@ -973,7 +973,7 @@
      </message>
 --- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
 +++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
-@@ -412,6 +412,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
+@@ -412,6 +412,8 @@
        settings_api::PrefType::kList;
  
    // Downloads settings.
@@ -984,7 +984,7 @@
    (*s_allowlist)[::prefs::kPromptForDownload] =
 --- a/chrome/browser/resources/settings/downloads_page/downloads_browser_proxy.ts
 +++ b/chrome/browser/resources/settings/downloads_page/downloads_browser_proxy.ts
-@@ -12,6 +12,8 @@ export interface DownloadsBrowserProxy {
+@@ -12,6 +12,8 @@
  
    selectDownloadLocation(): void;
  
@@ -993,7 +993,7 @@
    resetAutoOpenFileTypes(): void;
  
    // <if expr="is_chromeos">
-@@ -32,6 +34,10 @@ export class DownloadsBrowserProxyImpl i
+@@ -32,6 +34,10 @@
      chrome.send('selectDownloadLocation');
    }
  
@@ -1006,7 +1006,7 @@
    }
 --- a/chrome/browser/resources/settings/downloads_page/downloads_page.html.ts
 +++ b/chrome/browser/resources/settings/downloads_page/downloads_page.html.ts
-@@ -33,6 +33,25 @@ export function getHtml(this: SettingsDo
+@@ -33,6 +33,25 @@
          end-justified>
      </controlled-button>
    </div>
@@ -1034,7 +1034,7 @@
        pref-key="download.prompt_for_download"
 --- a/chrome/browser/resources/settings/downloads_page/downloads_page.ts
 +++ b/chrome/browser/resources/settings/downloads_page/downloads_page.ts
-@@ -48,6 +48,8 @@ export class SettingsDownloadsPageElemen
+@@ -48,6 +48,8 @@
  
        downloadDefaultDirectoryPref_: {type: Object},
  
@@ -1043,7 +1043,7 @@
        // <if expr="is_chromeos">
        /**
         * The download location string that is suitable to display in the UI.
-@@ -66,6 +68,8 @@ export class SettingsDownloadsPageElemen
+@@ -66,6 +68,8 @@
    protected accessor autoOpenDownloads_: boolean = false;
    protected accessor downloadDefaultDirectoryPref_:
        chrome.settingsPrivate.PrefObject<string>|undefined = undefined;
@@ -1052,7 +1052,7 @@
  
    // <if expr="is_chromeos">
    protected accessor downloadLocation_: string = '';
-@@ -82,6 +86,7 @@ export class SettingsDownloadsPageElemen
+@@ -82,6 +86,7 @@
  
      this.mirrorPref(
          'download.default_directory', 'downloadDefaultDirectoryPref_');
@@ -1060,7 +1060,7 @@
  
      // <if expr="is_chromeos">
      this.addPrefObserver<string>('download.default_directory', pref => {
-@@ -105,6 +110,10 @@ export class SettingsDownloadsPageElemen
+@@ -105,6 +110,10 @@
      this.browserProxy_.selectDownloadLocation();
    }
  
@@ -1073,7 +1073,7 @@
    }
 --- a/chrome/browser/ui/accelerator_table.cc
 +++ b/chrome/browser/ui/accelerator_table.cc
-@@ -77,6 +77,8 @@ constexpr AcceleratorMapping kAccelerato
+@@ -77,6 +77,8 @@
      {ui::VKEY_S, ui::EF_PLATFORM_ACCELERATOR, IDC_CTRL_S_SHORTCUT},
      {ui::VKEY_S, ui::EF_SHIFT_DOWN | ui::EF_PLATFORM_ACCELERATOR,
       IDC_SHARING_HUB_SCREENSHOT},
@@ -1092,7 +1092,7 @@
  #include "chrome/browser/ui/views/side_panel/tabs_from_other_devices/tabs_from_other_devices_side_panel_coordinator.h"
  #include "chrome/browser/ui/web_applications/app_browser_controller.h"
  #include "chrome/browser/ui/web_applications/web_app_dialog_utils.h"
-@@ -998,6 +999,9 @@ void BrowserCommandController::HandleCom
+@@ -998,6 +999,9 @@
      case IDC_SAVE_PAGE:
        SavePage(browser_);
        break;
@@ -1102,7 +1102,7 @@
      case IDC_BOOKMARK_THIS_TAB:
        BookmarkCurrentTab(browser_);
        break;
-@@ -2862,6 +2866,8 @@ void BrowserCommandController::UpdateSav
+@@ -2866,6 +2870,8 @@
  
    const bool can_save_page = CanSavePage(browser_);
    command_updater_->UpdateCommandEnabled(IDC_SAVE_PAGE, can_save_page);
@@ -1111,17 +1111,6 @@
    command_updater_->UpdateCommandEnabled(
        IDC_CTRL_S_SHORTCUT,
        can_save_page || ShouldToggleVerticalCollapse(profile()->GetPrefs()));
---- a/chrome/browser/ui/browser_shortcuts/browser_shortcut_metadata.cc
-+++ b/chrome/browser/ui/browser_shortcuts/browser_shortcut_metadata.cc
-@@ -202,6 +202,8 @@ std::optional<BrowserShortcutCommandLabe
-       return Label(IDS_OPEN_FILE_DIALOG_TITLE);
-     case IDC_SAVE_PAGE:
-       return Label(IDS_SAVE_PAGE);
-+    case IDC_HELIUM_ARCHIVE_PAGE:
-+      return Label(IDS_HELIUM_ARCHIVE_PAGE);
-     case IDC_CTRL_S_SHORTCUT:
-       return Label(ShouldUseVerticalCollapseLabel(prefs)
-                        ? IDS_SHORTCUT_COMMAND_TOGGLE_VERTICAL_TABS
 --- a/chrome/browser/ui/browser_ui_prefs.cc
 +++ b/chrome/browser/ui/browser_ui_prefs.cc
 @@ -8,7 +8,9 @@
@@ -1142,7 +1131,7 @@
  #include "chrome/common/pref_names.h"
  #include "components/helium_services/pref_names.h"
  #include "components/policy/core/common/policy_pref_names.h"
-@@ -148,6 +151,13 @@ void RegisterBrowserUserPrefs(user_prefs
+@@ -148,6 +151,13 @@
  
    registry->RegisterBooleanPref(prefs::kHeliumCommandBar, false);
  
@@ -1158,7 +1147,7 @@
    registry->RegisterBooleanPref(prefs::kHomePageIsNewTabPage, true,
 --- a/chrome/browser/ui/cocoa/accelerators_cocoa.mm
 +++ b/chrome/browser/ui/cocoa/accelerators_cocoa.mm
-@@ -51,6 +51,8 @@ const struct AcceleratorMapping {
+@@ -51,6 +51,8 @@
      {IDC_CTRL_S_SHORTCUT, ui::EF_COMMAND_DOWN, ui::VKEY_S},
      {IDC_SHARING_HUB_SCREENSHOT, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN,
       ui::VKEY_S},
@@ -1169,7 +1158,7 @@
      {IDC_SHOW_BOOKMARK_BAR, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN,
 --- a/chrome/browser/ui/cocoa/main_menu_builder.mm
 +++ b/chrome/browser/ui/cocoa/main_menu_builder.mm
-@@ -154,6 +154,8 @@ NSMenuItem* BuildFileMenu(NSApplication*
+@@ -154,6 +154,8 @@
                    .remove_if(is_pwa),
                Item(IDS_SAVE_PAGE_MAC)
                    .command_id(IDC_SAVE_PAGE),
@@ -1180,7 +1169,7 @@
                Item().is_separator()
 --- a/chrome/browser/ui/toolbar/app_menu_model.cc
 +++ b/chrome/browser/ui/toolbar/app_menu_model.cc
-@@ -704,6 +704,9 @@ SaveAndShareSubMenuModel::SaveAndShareSu
+@@ -704,6 +704,9 @@
                                     features::IsRoundedIconsEnabled()
                                         ? kFileSaveIcon
                                         : kFileSaveChromeRefreshOldIcon);
@@ -1192,7 +1181,7 @@
        !install_item.empty()) {
 --- a/chrome/browser/ui/views/helium/command_bar_commands.cc
 +++ b/chrome/browser/ui/views/helium/command_bar_commands.cc
-@@ -111,6 +111,10 @@ constexpr CommandBarCommand kCommands[]
+@@ -111,6 +111,10 @@
       .label_id = IDS_HELIUM_COMMAND_BAR_CMD_SAVE_PAGE,
       .keywords = "download html",
       .icon = &kFileSaveIcon},
@@ -1205,7 +1194,7 @@
       .keywords = "larger bigger",
 --- a/chrome/browser/ui/webui/settings/downloads_handler.cc
 +++ b/chrome/browser/ui/webui/settings/downloads_handler.cc
-@@ -51,6 +51,10 @@ void DownloadsHandler::RegisterMessages(
+@@ -51,6 +51,10 @@
        "selectDownloadLocation",
        base::BindRepeating(&DownloadsHandler::HandleSelectDownloadLocation,
                            base::Unretained(this)));
@@ -1216,7 +1205,7 @@
  #if BUILDFLAG(IS_CHROMEOS)
    web_ui()->RegisterMessageCallback(
        "getDownloadLocationText",
-@@ -98,7 +102,26 @@ void DownloadsHandler::HandleSelectDownl
+@@ -98,7 +102,26 @@
      return;
    }
  
@@ -1244,7 +1233,7 @@
    select_folder_dialog_ = ui::SelectFileDialog::Create(
        this,
        std::make_unique<ChromeSelectFilePolicy>(web_ui()->GetWebContents()));
-@@ -106,8 +129,7 @@ void DownloadsHandler::HandleSelectDownl
+@@ -106,8 +129,7 @@
    info.allowed_paths = ui::SelectFileDialog::FileTypeInfo::NATIVE_PATH;
    select_folder_dialog_->SelectFile(
        ui::SelectFileDialog::SELECT_FOLDER,
@@ -1254,7 +1243,7 @@
        base::FilePath::StringType(),
        web_ui()->GetWebContents()->GetTopLevelNativeWindow(), nullptr);
  }
-@@ -116,8 +138,13 @@ void DownloadsHandler::FileSelected(cons
+@@ -116,8 +138,13 @@
                                      int index) {
    select_folder_dialog_ = nullptr;
  
@@ -1271,7 +1260,7 @@
  }
 --- a/chrome/browser/ui/webui/settings/downloads_handler.h
 +++ b/chrome/browser/ui/webui/settings/downloads_handler.h
-@@ -48,6 +48,12 @@ class DownloadsHandler : public Settings
+@@ -48,6 +48,12 @@
    // user for a destination folder using platform-specific APIs.
    void HandleSelectDownloadLocation(const base::ListValue& args);
  
@@ -1284,7 +1273,7 @@
    // SelectFileDialog::Listener implementation.
    void FileSelected(const ui::SelectedFileInfo& file, int index) override;
    void FileSelectionCanceled() override;
-@@ -64,6 +70,10 @@ class DownloadsHandler : public Settings
+@@ -64,6 +70,10 @@
    PrefChangeRegistrar pref_registrar_;
  
    scoped_refptr<ui::SelectFileDialog> select_folder_dialog_;
@@ -1297,7 +1286,7 @@
  }  // namespace settings
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -918,6 +918,8 @@ void AddDownloadsStrings(content::WebUID
+@@ -934,6 +934,8 @@
        {"downloadsPageTitle", IDS_SETTINGS_DOWNLOADS},
        {"downloadLocation", IDS_SETTINGS_DOWNLOAD_LOCATION},
        {"changeDownloadLocation", IDS_SETTINGS_CHANGE_DOWNLOAD_LOCATION},
@@ -1308,7 +1297,7 @@
         IDS_SETTINGS_OPEN_FILE_TYPES_AUTOMATICALLY},
 --- a/chrome/common/pref_names.h
 +++ b/chrome/common/pref_names.h
-@@ -658,6 +658,10 @@ inline constexpr char kHeliumMinimalLoca
+@@ -658,6 +658,10 @@
  // open the search overlay instead of the integrated address bar.
  inline constexpr char kHeliumCommandBar[] = "helium.browser.command_bar";
  
@@ -1319,20 +1308,9 @@
  // A boolean pref set to true if loading progress should be shown in the
  // location bar.
  inline constexpr char kHeliumShowProgressBar[] =
---- a/chrome/browser/ui/views/helium/BUILD.gn
-+++ b/chrome/browser/ui/views/helium/BUILD.gn
-@@ -10,6 +10,8 @@ source_set("command_bar") {
-     "command_bar_commands.h",
-     "command_bar_view.cc",
-     "command_bar_view.h",
-+    "page_archive.cc",
-+    "page_archive.h",
-   ]
- 
-   public_deps = [ "//chrome/browser:browser_public_dependencies" ]
 --- a/chrome/browser/download/download_target_determiner.h
 +++ b/chrome/browser/download/download_target_determiner.h
-@@ -33,6 +33,19 @@ namespace supervised_user {
+@@ -33,6 +33,19 @@
  struct WebFilteringResult;
  }  // namespace supervised_user
  
@@ -1367,7 +1345,7 @@
  #include "base/rand_util.h"
  #include "base/strings/string_util.h"
  #include "base/strings/stringprintf.h"
-@@ -104,6 +106,22 @@ namespace {
+@@ -104,6 +106,22 @@
  const base::FilePath::CharType kCrdownloadSuffix[] =
      FILE_PATH_LITERAL(".crdownload");
  
@@ -1390,7 +1368,7 @@
  // Condenses the results from HistoryService::GetVisibleVisitCountToHost() to a
  // single bool. A host is considered visited before if prior visible visits were
  // found in history and the first such visit was earlier than the most recent
-@@ -178,6 +196,22 @@ std::wstring SanitizeDownloadFileName(st
+@@ -178,6 +196,22 @@
  
  }  // namespace
  
@@ -1413,7 +1391,7 @@
  DownloadTargetDeterminerDelegate::~DownloadTargetDeterminerDelegate() = default;
  
  DownloadTargetDeterminer::DownloadTargetDeterminer(
-@@ -379,6 +413,15 @@ DownloadTargetDeterminer::Result
+@@ -379,6 +413,15 @@
      RecordDownloadPathGeneration(
          DownloadPathGenerationEvent::USE_EXISTING_VIRTUAL_PATH, false);
      containment_directory_ = virtual_path_.DirName();

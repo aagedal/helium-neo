@@ -1,19 +1,3 @@
---- a/chrome/browser/helium_flag_entries.h
-+++ b/chrome/browser/helium_flag_entries.h
-@@ -117,9 +117,9 @@
-      kOsMac, SINGLE_VALUE_TYPE("helium-webkit-streaming")},
-     {"helium-webkit-streaming-tabs", "WebKit streaming tabs (prototype)",
-      "Hosts streaming services in Helium tabs on macOS 14+. Use the tab menu to "
--     "switch other HTTP(S) pages manually. WebKit has its own toolbar; the shell shows "
--     "about:blank. Separate logins; no extensions or session restore. Hidden "
--     "media is paused. Excludes private/guest windows. Overrides streaming "
--     "window mode. Helium flag.",
-+     "switch other HTTP(S) pages manually. Uses Helium’s address bar and "
-+     "navigation controls. Separate logins; no extensions or session restore. "
-+     "Hidden media is paused. Excludes private/guest windows. Overrides "
-+     "streaming window mode. Helium flag.",
-      kOsMac, SINGLE_VALUE_TYPE("helium-webkit-streaming-tabs")},
- #endif  // CHROME_BROWSER_HELIUM_FLAG_ENTRIES_H_
 --- a/chrome/browser/helium_webkit_streaming_mac.h
 +++ b/chrome/browser/helium_webkit_streaming_mac.h
 @@ -10,6 +10,8 @@
@@ -25,7 +9,7 @@
  namespace content {
  class WebContents;
  class NavigationThrottleRegistry;
-@@ -18,6 +20,24 @@ class NavigationThrottleRegistry;
+@@ -18,6 +20,24 @@
  namespace helium {
  // The WebContents remains a blank Chromium shell. Its user data owns the
  // optional WebKit session; no Chromium security state represents the WK page.
@@ -52,7 +36,7 @@
  COMPONENT_EXPORT(HELIUM_WEBKIT_STREAMING)
 --- a/chrome/browser/helium_webkit_streaming_mac.mm
 +++ b/chrome/browser/helium_webkit_streaming_mac.mm
-@@ -117,6 +117,8 @@ bool IsStreamingURL(const GURL& url) {
+@@ -117,6 +117,8 @@
  - (void)loadURL:(NSURL*)url;
  - (NSView*)streamingView;
  - (NSURL*)pageURL;
@@ -61,7 +45,8 @@
  - (void)shutdown;
  - (void)pauseMedia;
  @end
-@@ -127,6 +129,8 @@ bool IsStreamingURL(const GURL& url) {
+@@ -126,7 +128,9 @@
+   HeliumStreamingRootView* _root;
    NSTextField* _address;
    NSTextField* _status;
 +  NSURL* _committedURL;
@@ -70,7 +55,7 @@
  }
  
  - (instancetype)initWithURL:(NSURL*)url
-@@ -169,11 +172,9 @@ bool IsStreamingURL(const GURL& url) {
+@@ -169,11 +173,9 @@
    NSStackView* toolbar = [[NSStackView alloc] init];
    toolbar.orientation = NSUserInterfaceLayoutOrientationHorizontal;
    toolbar.spacing = 8;
@@ -84,7 +69,7 @@
    for (NSUInteger i = 0; i < titles.count; ++i) {
      [toolbar addArrangedSubview:[NSButton buttonWithTitle:titles[i]
                                                     target:self
-@@ -198,34 +199,86 @@ bool IsStreamingURL(const GURL& url) {
+@@ -198,36 +200,88 @@
    if (window)
      window.contentView = _root;
    NSView* root = _root;
@@ -193,7 +178,9 @@
 -  return _webView.URL;
 +  return _committedURL;
  }
-@@ -236,6 +277,7 @@ bool IsStreamingURL(const GURL& url) {
+ - (NSView*)streamingView {
+   return _root;
+@@ -236,6 +290,7 @@
    [_webView pauseAllMediaPlaybackWithCompletionHandler:nil];
  }
  - (void)shutdown {
@@ -201,7 +188,7 @@
    [_root setActivateCallback:base::RepeatingClosure()];
    [self pauseMedia];
    [_webView stopLoading];
-@@ -256,12 +298,6 @@ bool IsStreamingURL(const GURL& url) {
+@@ -256,12 +311,6 @@
  - (void)reload:(id)sender {
    [_webView reload];
  }
@@ -214,7 +201,7 @@
  - (void)navigate:(id)sender {
    NSString* value = [_address.stringValue
        stringByTrimmingCharactersInSet:NSCharacterSet
-@@ -357,8 +393,11 @@ class StreamingTab : public base::Suppor
+@@ -357,8 +406,11 @@
        [(HeliumStreamingRootView*)[controller_ streamingView]
            setActivateCallback:base::BindRepeating(&StreamingTab::Activate,
                                                    activation_factory_.GetWeakPtr())];
@@ -228,7 +215,7 @@
        preparing_shell_ = true;
        content::NavigationController::LoadURLParams params(GURL("about:blank"));
        web_contents()->GetController().LoadURLWithParams(params);
-@@ -370,6 +409,47 @@ class StreamingTab : public base::Suppor
+@@ -370,6 +422,47 @@
      }
    }
  
@@ -276,7 +263,7 @@
    gfx::NativeView view() const {
      return gfx::NativeView([controller_ streamingView]);
    }
-@@ -429,9 +509,11 @@ class StreamingTab : public base::Suppor
+@@ -429,9 +522,11 @@
      if (!controller_ || !handle->HasCommitted() ||
          !handle->IsInPrimaryMainFrame())
        return;
@@ -290,7 +277,7 @@
    void WebContentsDestroyed() override { Deactivate(); }
    base::WeakPtr<StreamingTab> GetWeakPtr() { return weak_factory_.GetWeakPtr(); }
  
-@@ -445,6 +527,9 @@ class StreamingTab : public base::Suppor
+@@ -445,6 +540,9 @@
      changed_.Notify();
      [old shutdown];
      preparing_shell_ = false;
@@ -300,7 +287,7 @@
    }
    HeliumStreamingWindow* __strong controller_ = nil;
    bool preparing_shell_ = false;
-@@ -535,6 +618,24 @@ class WebKitStreamingThrottle : public c
+@@ -535,6 +633,24 @@
  };
  }  // namespace
  
@@ -327,7 +314,7 @@
    return tab ? tab->view() : gfx::NativeView();
 --- a/chrome/browser/ui/BUILD.gn
 +++ b/chrome/browser/ui/BUILD.gn
-@@ -998,6 +998,10 @@ if (!is_android) {
+@@ -998,6 +998,10 @@
      if (is_win || is_mac || is_linux) {
        deps += [ "//chrome/browser/ui/views/scheduled_restart" ]
      }
@@ -351,7 +338,7 @@
  #include "chrome/app/chrome_command_ids.h"
  #include "chrome/browser/autocomplete/autocomplete_classifier_factory.h"
  #include "chrome/browser/bookmarks/bookmark_model_factory.h"
-@@ -798,6 +802,14 @@ void ReloadInternal(BrowserWindowInterfa
+@@ -798,6 +802,14 @@
        new_tab->Focus();
      }
  
@@ -366,7 +353,7 @@
      DevToolsWindow* const devtools =
          DevToolsWindow::GetInstanceForInspectedWebContents(new_tab);
      constexpr content::ReloadType kBypassingType =
-@@ -1038,6 +1050,11 @@ bool CanGoBack(const BrowserWindowInterf
+@@ -1038,6 +1050,11 @@
  }
  
  bool CanGoBack(content::WebContents* web_contents) {
@@ -378,7 +365,7 @@
    return web_contents &&
           (web_contents->GetController().CanGoBack() ||
            back_to_opener::BackToOpenerController::CanGoBackToOpener(
-@@ -1051,6 +1068,11 @@ bool ShouldEnableBackButton(const Browse
+@@ -1051,6 +1068,11 @@
      return false;
    }
  
@@ -390,7 +377,7 @@
    // Check for regular back navigation first.
    if (web_contents->GetController().ShouldEnableBackButton()) {
      return true;
-@@ -1120,6 +1142,12 @@ void GoBack(content::WebContents* web_co
+@@ -1120,6 +1142,12 @@
      return;
    }
  
@@ -403,7 +390,7 @@
    // Try regular back navigation first.
    if (web_contents->GetController().CanGoBack()) {
      web_contents->GetController().GoBack();
-@@ -1137,17 +1165,25 @@ void GoBack(content::WebContents* web_co
+@@ -1137,17 +1165,25 @@
  }
  
  bool CanGoForward(const BrowserWindowInterface* browser) {
@@ -433,7 +420,7 @@
    return browser->GetTabStripModel()
        ->GetActiveWebContents()
        ->GetController()
-@@ -1160,11 +1196,17 @@ void GoForward(BrowserWindowInterface* b
+@@ -1160,11 +1196,17 @@
    if (CanGoForward(browser)) {
      tabs::TabInterface* tab = GetTabAndRevertIfNecessary(browser, disposition);
      CHECK(tab);
@@ -452,7 +439,7 @@
    base::RecordAction(UserMetricsAction("Forward"));
    if (CanGoForward(web_contents)) {
      web_contents->GetController().GoForward();
-@@ -1325,6 +1367,13 @@ base::WeakPtr<content::NavigationHandle>
+@@ -1325,6 +1367,13 @@
  
  void Stop(BrowserWindowInterface* browser) {
    base::RecordAction(UserMetricsAction("Stop"));
@@ -468,7 +455,7 @@
  
 --- a/chrome/browser/ui/toolbar/BUILD.gn
 +++ b/chrome/browser/ui/toolbar/BUILD.gn
-@@ -40,6 +40,10 @@ source_set("toolbar") {
+@@ -40,6 +40,10 @@
      "//content/public/common",
    ]
  
@@ -492,7 +479,7 @@
  #include "chrome/browser/autocomplete/autocomplete_classifier_factory.h"
  #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
  #include "chrome/browser/contextual_tasks/contextual_tasks_ui_interface.h"
-@@ -71,6 +75,13 @@ ChromeLocationBarModelDelegate::Formatte
+@@ -71,6 +75,13 @@
  
  bool ChromeLocationBarModelDelegate::GetURL(GURL* url) const {
    CHECK(url, base::NotFatalUntil::M162);
@@ -506,7 +493,7 @@
    content::NavigationEntry* entry = GetNavigationEntry();
    if (!entry || entry->IsInitialEntry()) {
      return false;
-@@ -90,6 +101,10 @@ bool ChromeLocationBarModelDelegate::Sho
+@@ -90,6 +101,10 @@
  }
  
  bool ChromeLocationBarModelDelegate::ShouldDisplayURL() const {
@@ -517,7 +504,7 @@
    // Note: The order here is important.
    // - The WebUI test must come before the extension scheme test because there
    //   can be WebUIs that have extension schemes (e.g. the bookmark manager). In
-@@ -145,6 +160,11 @@ bool ChromeLocationBarModelDelegate::Sho
+@@ -145,6 +160,11 @@
  security_state::SecurityLevel ChromeLocationBarModelDelegate::GetSecurityLevel()
      const {
    content::WebContents* web_contents = GetActiveWebContents();
@@ -529,7 +516,7 @@
    // If there is no active WebContents (which can happen during toolbar
    // initialization), assume no security style.
    if (!web_contents) {
-@@ -155,6 +175,11 @@ security_state::SecurityLevel ChromeLoca
+@@ -155,6 +175,11 @@
  
  net::CertStatus ChromeLocationBarModelDelegate::GetCertStatus() const {
    content::WebContents* web_contents = GetActiveWebContents();
@@ -541,7 +528,7 @@
    // If there is no active WebContents (which can happen during toolbar
    // initialization), assume no cert status.
    if (!web_contents) {
-@@ -167,6 +192,11 @@ net::CertStatus ChromeLocationBarModelDe
+@@ -167,6 +192,11 @@
  std::unique_ptr<security_state::VisibleSecurityState>
  ChromeLocationBarModelDelegate::GetVisibleSecurityState() const {
    content::WebContents* web_contents = GetActiveWebContents();
@@ -553,7 +540,7 @@
    // If there is no active WebContents (which can happen during toolbar
    // initialization), assume no security info.
    if (!web_contents) {
-@@ -177,6 +207,10 @@ ChromeLocationBarModelDelegate::GetVisib
+@@ -177,6 +207,10 @@
  
  scoped_refptr<net::X509Certificate>
  ChromeLocationBarModelDelegate::GetCertificate() const {

@@ -1,6 +1,6 @@
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -346,7 +346,10 @@ if (is_mac) {
+@@ -362,7 +362,10 @@
        "//ui/gfx",
      ]
      deps = [
@@ -11,18 +11,6 @@
        "//ui/base",
        "//url",
      ]
---- a/chrome/browser/helium_flag_entries.h
-+++ b/chrome/browser/helium_flag_entries.h
-@@ -123,7 +123,8 @@
-      kOsMac, SINGLE_VALUE_TYPE("helium-webkit-streaming")},
- #if BUILDFLAG(IS_MAC)
-     {"helium-webkit-streaming-tabs", "WebKit streaming tabs",
--     "Hosts streaming services in Helium tabs on macOS 14+. Use the tab menu to "
-+     "Hosts streaming services in Helium tabs on macOS 14+ when chosen from "
-+     "the address bar, or always once the user agrees. Use the tab menu to "
-      "switch other HTTP(S) pages manually. Uses Helium’s address bar and "
-      "navigation controls. Separate logins; no extensions or session restore. "
-      "Hidden media is paused. Excludes private/guest windows. Overrides "
 --- a/chrome/browser/helium_webkit_streaming_mac.h
 +++ b/chrome/browser/helium_webkit_streaming_mac.h
 @@ -12,6 +12,7 @@
@@ -33,7 +21,7 @@
  
  namespace content {
  class WebContents;
-@@ -20,10 +21,20 @@ class NavigationThrottleRegistry;
+@@ -20,10 +21,20 @@
  
  namespace helium {
  // Hosts streaming services in Helium tabs on macOS 14+. Enabled by default;
@@ -57,7 +45,7 @@
  // URL is for display only; it does not fabricate Chromium navigation/security.
 --- a/chrome/browser/helium_webkit_streaming_mac.mm
 +++ b/chrome/browser/helium_webkit_streaming_mac.mm
-@@ -9,8 +9,10 @@
+@@ -9,7 +9,9 @@
  
  #include <map>
  #include <memory>
@@ -67,8 +55,7 @@
  #include <vector>
  
  #include "base/command_line.h"
- #include "base/containers/span.h"
-@@ -26,6 +28,11 @@
+@@ -27,6 +29,11 @@
  #include "base/strings/string_util.h"
  #include "base/strings/sys_string_conversions.h"
  #include "base/uuid.h"
@@ -80,7 +67,7 @@
  #include "content/public/browser/browser_context.h"
  #include "content/public/browser/navigation_controller.h"
  #include "content/public/browser/navigation_entry.h"
-@@ -37,6 +44,7 @@
+@@ -38,6 +45,7 @@
  #include "content/public/browser/web_contents_delegate.h"
  #include "content/public/browser/web_contents_observer.h"
  #include "content/public/common/referrer.h"
@@ -88,7 +75,7 @@
  #include "ui/base/page_transition_types.h"
  #include "ui/base/window_open_disposition.h"
  #include "url/gurl.h"
-@@ -73,6 +81,62 @@ bool IsStreamingURL(const GURL& url) {
+@@ -74,6 +82,62 @@
    return StreamingService(url) != nullptr;
  }
  
@@ -151,7 +138,7 @@
  // Main-frame pages an automatic session may stay on: the routed services plus
  // their sign-in hosts. Everything else goes back to Chromium, where Safe
  // Browsing, extensions and the usual security UI apply. Add a service's
-@@ -234,6 +298,10 @@ void WithStoreIdentifier(const base::Fil
+@@ -248,6 +312,10 @@
  // whether they were requested as a new window.
  - (void)setHandOffCallback:
      (base::RepeatingCallback<void(const GURL&, bool)>)callback;
@@ -162,7 +149,7 @@
  - (NSView*)streamingView;
  - (NSURL*)pageURL;
  - (WKWebView*)webView;
-@@ -251,6 +319,8 @@ void WithStoreIdentifier(const base::Fil
+@@ -266,6 +334,8 @@
    base::RepeatingClosure _navigationChanged;
    base::RepeatingCallback<void(const GURL&, bool)> _handOff;
    BOOL _restrictToServices;
@@ -171,7 +158,7 @@
  }
  
  - (instancetype)initWithURL:(NSURL*)url
-@@ -388,6 +458,69 @@ void WithStoreIdentifier(const base::Fil
+@@ -403,6 +473,69 @@
      (base::RepeatingCallback<void(const GURL&, bool)>)callback {
    _handOff = std::move(callback);
  }
@@ -241,7 +228,7 @@
  - (void)observeValueForKeyPath:(NSString*)keyPath
                        ofObject:(id)object
                          change:(NSDictionary<NSKeyValueChangeKey, id>*)change
-@@ -412,6 +545,7 @@ void WithStoreIdentifier(const base::Fil
+@@ -439,6 +572,7 @@
    [_webView pauseAllMediaPlaybackWithCompletionHandler:nil];
  }
  - (void)shutdown {
@@ -249,7 +236,7 @@
    _navigationChanged.Reset();
    _handOff.Reset();
    [_root setActivateCallback:base::RepeatingClosure()];
-@@ -550,23 +684,27 @@ class StreamingTab : public base::Suppor
+@@ -577,23 +711,27 @@
        : content::WebContentsObserver(contents) {}
    ~StreamingTab() override { Deactivate(); }
  
@@ -281,7 +268,7 @@
        return;
      }
      {
-@@ -598,9 +736,30 @@ class StreamingTab : public base::Suppor
+@@ -625,9 +763,30 @@
        web_contents()->GetController().LoadURLWithParams(params);
        changed_.Notify();
        VLOG(1) << "WebKit streaming tab opened";
@@ -312,7 +299,7 @@
    // Called from WebKit delegate callbacks; navigate Chromium afterwards.
    void HandOff(const GURL& url, bool new_window) {
      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-@@ -676,9 +835,12 @@ class StreamingTab : public base::Suppor
+@@ -703,9 +862,12 @@
      return changed_.Add(std::move(callback));
    }
    void Pause() { [controller_ pauseMedia]; }
@@ -327,7 +314,7 @@
    }
    void Toggle() {
      weak_factory_.InvalidateWeakPtrs();
-@@ -690,7 +852,10 @@ class StreamingTab : public base::Suppor
+@@ -717,7 +879,10 @@
          url = last_requested_url_;
        // An explicit Chromium choice wins over the automatic service list for
        // the lifetime of this tab, including subsequent streaming navigations.
@@ -338,7 +325,7 @@
        manual_webkit_ = false;
        Deactivate();
        content::NavigationController::LoadURLParams params(url);
-@@ -719,7 +884,7 @@ class StreamingTab : public base::Suppor
+@@ -746,7 +911,7 @@
      // Cross-domain links inside WK keep its service/authentication session.
      if (handle->IsPost() ||
          (handle->IsRendererInitiated() && !handle->HasUserGesture()) ||
@@ -347,7 +334,7 @@
        manual_webkit_ = false;
        Deactivate();
      }
-@@ -763,7 +928,9 @@ StreamingTab* GetStreamingTab(content::W
+@@ -792,7 +957,9 @@
                    : nullptr;
  }
  
@@ -358,7 +345,7 @@
    auto* tab = GetStreamingTab(contents);
    if (!tab) {
      auto owned = std::make_unique<StreamingTab>(contents);
-@@ -772,7 +939,8 @@ bool OpenStreamingTab(content::WebConten
+@@ -801,7 +968,8 @@
    }
    // Never start another navigation inside a NavigationThrottle callback.
    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
@@ -368,7 +355,7 @@
    return true;
  }
  
-@@ -824,6 +992,10 @@ class WebKitStreamingThrottle : public c
+@@ -853,6 +1021,10 @@
   private:
    ThrottleCheckResult MaybeOpen() {
      auto* handle = navigation_handle();
@@ -379,7 +366,7 @@
      if (!handle->IsInPrimaryMainFrame() || handle->IsPost() ||
          (handle->IsRendererInitiated() && !handle->HasUserGesture())) {
        return PROCEED;
-@@ -831,14 +1003,28 @@ class WebKitStreamingThrottle : public c
+@@ -860,14 +1032,28 @@
      auto* profile = handle->GetWebContents()->GetBrowserContext();
      if (profile->IsOffTheRecord())
        return PROCEED;
@@ -414,7 +401,7 @@
    }
  };
  }  // namespace
-@@ -917,6 +1103,11 @@ void ToggleWebKitStreamingTab(content::W
+@@ -946,6 +1132,11 @@
    tab->Toggle();
  }
  
@@ -428,7 +415,7 @@
    if (!profile_allowed)
 --- a/chrome/browser/ui/BUILD.gn
 +++ b/chrome/browser/ui/BUILD.gn
-@@ -1082,6 +1082,9 @@ source_set("browser_ui_prefs") {
+@@ -1082,6 +1082,9 @@
    if (is_win && is_chrome_branded) {
      deps += [ "//chrome/browser/win/installer_downloader:prefs" ]
    }
@@ -451,7 +438,7 @@
  void RegisterBrowserPrefs(PrefRegistrySimple* registry) {
    registry->RegisterBooleanPref(prefs::kAllowFileSelectionDialogs, true);
  
-@@ -244,6 +248,7 @@ void RegisterBrowserUserPrefs(user_prefs
+@@ -244,6 +248,7 @@
    registry->RegisterBooleanPref(
        prefs::kAllowJavascriptAppleEvents, false,
        user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
@@ -461,7 +448,7 @@
  #endif
 --- a/chrome/browser/ui/views/helium/command_bar_view.cc
 +++ b/chrome/browser/ui/views/helium/command_bar_view.cc
-@@ -889,7 +889,9 @@ void CommandBarView::RebuildEntries() {
+@@ -917,7 +917,9 @@
        continue;
      }
      Entry entry;
@@ -472,7 +459,7 @@
        const GURL stripped =
            match.stripped_destination_url.is_valid()
                ? match.stripped_destination_url
-@@ -1361,6 +1363,11 @@ CommandBarView::Entry CommandBarView::Cr
+@@ -1400,6 +1402,11 @@
          engine != template_url_service->GetDefaultSearchProvider()) {
        entry.favicon_url = GURL(engine->url()).GetWithEmptyPath();
      }
@@ -486,7 +473,7 @@
                                              : match.description;
 --- a/components/omnibox/browser/autocomplete_match.h
 +++ b/components/omnibox/browser/autocomplete_match.h
-@@ -69,6 +69,9 @@ const char kACMatchPropertyContentsStart
+@@ -69,6 +69,9 @@
  // scoring non-default match.
  const char kACMatchPropertyScoreBoostedFrom[] = "score_boosted_from";
  inline constexpr char kXGeoHeader[] = "x-geo";
@@ -496,7 +483,7 @@
  
  // Util structs/enums ----------------------------------------------------------
  
-@@ -178,6 +181,9 @@ enum class AutocompleteMatchDedupeType {
+@@ -178,6 +181,9 @@
    // Search matches created as a duplicate of an existing match which
    // additionally send location data when selected.
    kInlineLocationSignaling,
@@ -508,7 +495,7 @@
  // GENERATED_JAVA_ENUM_PACKAGE: org.chromium.components.omnibox
 --- a/components/omnibox/browser/autocomplete_result.cc
 +++ b/components/omnibox/browser/autocomplete_result.cc
-@@ -1842,7 +1842,9 @@ void AutocompleteResult::MergeMatchesByP
+@@ -1842,7 +1842,9 @@
  AutocompleteResult::MatchDedupComparator
  AutocompleteResult::GetMatchComparisonFields(const AutocompleteMatch& match) {
    AutocompleteMatchDedupeType type;
@@ -541,7 +528,7 @@
  #include "components/url_formatter/url_fixer.h"
  #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
  #include "third_party/metrics_proto/omnibox_input_type.pb.h"
-@@ -22,6 +27,87 @@
+@@ -22,6 +26,87 @@
  
  const int BuiltinProvider::kRelevance = 860;
  
@@ -629,7 +616,7 @@
  BuiltinProvider::BuiltinProvider(AutocompleteProviderClient* client)
      : AutocompleteProvider(AutocompleteProvider::Type::kBuiltin),
        client_(client) {
-@@ -41,6 +114,93 @@ void BuiltinProvider::Start(const Autoco
+@@ -41,6 +126,93 @@
      DoBuiltinAutocompletion(input.text());
      UpdateRelevanceScores(input);
    }
@@ -725,7 +712,7 @@
  BuiltinProvider::~BuiltinProvider() = default;
 --- a/components/omnibox/browser/builtin_provider.h
 +++ b/components/omnibox/browser/builtin_provider.h
-@@ -37,6 +37,10 @@ class BuiltinProvider : public Autocompl
+@@ -37,6 +37,10 @@
    // chrome://version.
    void DoBuiltinAutocompletion(const std::u16string& text);
  
@@ -738,7 +725,7 @@
    void UpdateRelevanceScores(const AutocompleteInput& input);
 --- a/components/omnibox/browser/shortcuts_backend.cc
 +++ b/components/omnibox/browser/shortcuts_backend.cc
-@@ -342,6 +342,12 @@ void ShortcutsBackend::AddOrUpdateShortc
+@@ -342,6 +342,12 @@
      return;
    }
  

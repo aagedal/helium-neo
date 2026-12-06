@@ -23,7 +23,7 @@
    bool SupportsTabGroups() const { return group_model_.get() != nullptr; }
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
-@@ -3914,6 +3914,140 @@
+@@ -3941,6 +3941,140 @@
    }
  }
  
@@ -794,7 +794,7 @@
               !(event.IsShiftDown() || shift_pressed_on_mouse_down_) &&
               !IsSelectionModifierDown(event)) {
      controller->SelectTab(GetTabInterface(), GetGestureDetail(event));
-@@ -714,6 +738,11 @@
+@@ -714,6 +740,11 @@
    shift_pressed_on_mouse_down_ = false;
  }
  
@@ -806,7 +806,7 @@
  void TabView::OnMouseMoved(const ui::MouseEvent& event) {
    // Hover state is handled by the parent if it is split.
    if (split_) {
-@@ -767,5 +797,11 @@
+@@ -766,7 +797,13 @@
  
    auto* controller = collection_node_->GetController();
    CHECK(controller);
@@ -819,7 +819,9 @@
 +  }
 +  return handled;
  }
-@@ -861,6 +890,33 @@
+ 
+ void TabView::OnGestureEvent(ui::GestureEvent* event) {
+@@ -861,6 +898,33 @@
    // pane receiving browser commands remains visible in both sidebar modes.
    tab_styling()->PaintTab(canvas);
  
@@ -1204,7 +1206,9 @@
      } else if (event.IsShiftDown()) {
        controller_->ExtendSelectionTo(this);
        base::RecordAction(UserMetricsAction("TabMultiSelect_ExtendSelectionTo"));
-@@ -793,11 +800,19 @@
+@@ -790,13 +797,21 @@
+ }
+ 
  bool Tab::OnMouseDragged(const ui::MouseEvent& event) {
 -  // TODO: ensure ignoring return value is ok.
 -  std::ignore = controller_->ContinueDrag(this, event);
@@ -1226,7 +1230,7 @@
    controller_->OnMouseEventInTab(this, event);
  
    // Notify the drag helper that we're done with any potential drag operations.
-@@ -828,6 +837,11 @@
+@@ -828,6 +843,11 @@
        }
      }
    } else if (event.IsOnlyLeftMouseButton() &&
@@ -1238,7 +1242,7 @@
               !(event.IsShiftDown() || shift_pressed_on_mouse_down_) &&
               !IsSelectionModifierDown(event)) {
      // If the tab was already selected mouse pressed doesn't change the
-@@ -844,6 +858,8 @@
+@@ -844,6 +864,8 @@
  }
  
  void Tab::OnMouseCaptureLost() {
@@ -1247,7 +1251,7 @@
    controller_->EndDrag(EndDragReason::kCaptureLost);
  }
  
-@@ -942,6 +958,43 @@
+@@ -942,6 +964,43 @@
  
  void Tab::OnPaint(gfx::Canvas* canvas) {
    tab_style_views()->PaintTab(canvas);
@@ -1406,7 +1410,7 @@
    views::View* GetTabForContents(content::WebContents* contents) override {
      const int model_index = GetTabStripModel()->GetIndexOfWebContents(contents);
      if (model_index == TabStripModel::kNoTab) {
-@@ -721,12 +779,14 @@
+@@ -721,12 +783,14 @@
    }
  
    void DraggedTabsDetached() override {
@@ -1421,7 +1425,7 @@
      // Let the controller know that the user stopped dragging tabs.
      tab_strip_->controller_->OnStoppedDragging();
      UpdateDragEventSourceCrashKey({});
-@@ -1152,6 +1212,10 @@
+@@ -1152,6 +1216,10 @@
      return header_width;
    }
  
@@ -1432,7 +1436,7 @@
    const TabStripModel* GetTabStripModel() const {
      return tab_strip_->GetBrowserWindowInterface()->GetTabStripModel();
    }
-@@ -1168,6 +1232,8 @@
+@@ -1168,6 +1236,8 @@
    // Only used in tests.
    base::OnceCallback<void(TabDragController*)> drag_controller_set_callback_;
  

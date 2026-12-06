@@ -1,6 +1,6 @@
 --- a/chrome/app/chrome_command_ids.h
 +++ b/chrome/app/chrome_command_ids.h
-@@ -337,6 +337,7 @@
+@@ -345,6 +345,7 @@
  #define IDC_CONTENT_CONTEXT_OPENLINK_ISOLATED 50113
  // Image items.
  #define IDC_CONTENT_CONTEXT_SAVEIMAGEAS 50120
@@ -10,7 +10,7 @@
  #define IDC_CONTENT_CONTEXT_OPENIMAGENEWTAB 50123
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -294,6 +294,37 @@ are declared in tools/grit/grit_args.gni
+@@ -294,6 +294,37 @@
        <message name="IDS_HELIUM_EQUALIZE_SPLIT_PANES" desc="Split view menu item giving the panes even sizes: panes in the same row get the same width and panes in the same column the same height.">Make All Panes the Same Size</message>
        <message name="IDS_HELIUM_SPLIT_TAB_MUTE_SITE" desc="Item in the Mute Sites submenu of a split view with three or more panes, muting one of the sites shown in it.">Mute <ph name="SITE">$1<ex>example.com</ex></ph></message>
        <message name="IDS_HELIUM_SPLIT_TAB_UNMUTE_SITE" desc="Item in the Mute Sites submenu of a split view with three or more panes, unmuting one of the sites shown in it.">Unmute <ph name="SITE">$1<ex>example.com</ex></ph></message>
@@ -50,7 +50,7 @@
        <message name="IDS_HELIUM_REMOVE_SPLIT_LAYOUT" desc="Split Layout submenu listing saved layouts to delete.">Remove Saved Layout</message>
 --- a/chrome/browser/download/download_target_determiner.cc
 +++ b/chrome/browser/download/download_target_determiner.cc
-@@ -122,6 +122,24 @@ std::optional<base::FilePath> TakeHelium
+@@ -122,6 +122,24 @@
    return path;
  }
  
@@ -75,7 +75,7 @@
  // Condenses the results from HistoryService::GetVisibleVisitCountToHost() to a
  // single bool. A host is considered visited before if prior visible visits were
  // found in history and the first such visit was earlier than the most recent
-@@ -205,9 +223,17 @@ void SetDownloadTargetPath(const std::st
+@@ -205,9 +223,17 @@
    HeliumTargetPaths()[guid] = path;
  }
  
@@ -93,7 +93,7 @@
  }
  
  }  // namespace helium
-@@ -422,6 +448,17 @@ DownloadTargetDeterminer::Result
+@@ -422,6 +448,17 @@
      containment_directory_ = virtual_path_.DirName();
      RecordDownloadPathGeneration(DownloadPathGenerationEvent::USE_FORCE_PATH,
                                   false);
@@ -113,7 +113,7 @@
      // download. Forced paths are only specified for programmatic downloads
 --- a/chrome/browser/download/download_target_determiner.h
 +++ b/chrome/browser/download/download_target_determiner.h
-@@ -41,7 +41,13 @@ namespace helium {
+@@ -41,7 +41,13 @@
  // `path` should not exist yet. Call before starting the download.
  void SetDownloadTargetPath(const std::string& guid, const base::FilePath& path);
  
@@ -130,7 +130,7 @@
  }  // namespace helium
 --- a/chrome/browser/image_editor/BUILD.gn
 +++ b/chrome/browser/image_editor/BUILD.gn
-@@ -81,6 +81,29 @@ test("screenshot_source_tests") {
+@@ -82,6 +82,29 @@
    ]
  }
  
@@ -162,7 +162,7 @@
      "screenshot_color.cc",
 --- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
 +++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
-@@ -1679,8 +1679,9 @@ std::u16string RenderViewContextMenu::Ge
+@@ -1681,8 +1681,9 @@
  }
  
  void RenderViewContextMenu::RecordUsedItem(int id) {
@@ -174,7 +174,7 @@
      return;
    }
    // Log general ID.
-@@ -1799,7 +1800,8 @@ void RenderViewContextMenu::RecordUsedIt
+@@ -1801,7 +1802,8 @@
  }
  
  void RenderViewContextMenu::RecordShownItem(int id, bool is_submenu) {
@@ -184,7 +184,7 @@
      return;
    }
    // The "RenderViewContextMenu.Shown" histogram is not recorded for submenus.
-@@ -2349,6 +2351,8 @@ void RenderViewContextMenu::AppendImageI
+@@ -2351,6 +2353,8 @@
    }
    menu_model_.AddItemWithStringId(IDC_CONTENT_CONTEXT_SAVEIMAGEAS,
                                    IDS_CONTENT_CONTEXT_SAVEIMAGEAS);
@@ -193,7 +193,7 @@
    menu_model_.AddItemWithStringId(IDC_CONTENT_CONTEXT_COPYIMAGE,
                                    IDS_CONTENT_CONTEXT_COPYIMAGE);
    menu_model_.AddItemWithStringId(IDC_CONTENT_CONTEXT_COPYIMAGELOCATION,
-@@ -3586,6 +3590,18 @@ bool RenderViewContextMenu::IsCommandIdE
+@@ -3588,6 +3592,18 @@
      case IDC_CONTENT_CONTEXT_SAVEIMAGEAS:
        return IsSaveImageAsEnabled();
  
@@ -212,7 +212,7 @@
      // The images shown in the most visited thumbnails can't be opened or
      // searched for conventionally.
      case IDC_CONTENT_CONTEXT_OPEN_ORIGINAL_IMAGE_NEW_TAB:
-@@ -3972,6 +3984,12 @@ void RenderViewContextMenu::ExecuteComma
+@@ -3974,6 +3990,12 @@
        ExecSaveAs();
        break;
  
@@ -225,7 +225,7 @@
      case IDC_CONTENT_CONTEXT_COPYLINKLOCATION:
        WriteURLToClipboard(params_.unfiltered_link_url, id);
        break;
-@@ -5262,6 +5280,64 @@ void RenderViewContextMenu::ExecSaveAs()
+@@ -5264,6 +5286,64 @@
                                               target_frame_host, is_subresource);
  }
  
@@ -292,7 +292,7 @@
    // if the originating document is no longer the active primary page to avoid
 --- a/chrome/browser/renderer_context_menu/render_view_context_menu.h
 +++ b/chrome/browser/renderer_context_menu/render_view_context_menu.h
-@@ -441,6 +441,7 @@ class RenderViewContextMenu
+@@ -441,6 +441,7 @@
    void ExecInspectBackgroundPage();
    void ExecSaveLinkAs();
    void ExecSaveAs();
@@ -302,7 +302,7 @@
    void ExecExitFullscreen();
 --- a/chrome/browser/sharing_hub/sharing_hub_features.cc
 +++ b/chrome/browser/sharing_hub/sharing_hub_features.cc
-@@ -81,6 +81,9 @@ void RegisterProfilePrefs(PrefRegistrySi
+@@ -81,6 +81,9 @@
    registry->RegisterFilePathPref(kScreenshotDirectoryPref, base::FilePath());
    registry->RegisterBooleanPref(kScreenshotPreserveHDRPref, true);
    registry->RegisterIntegerPref(kScreenshotCopyrightLanguagePref, 0);
@@ -314,7 +314,7 @@
  void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
 --- a/chrome/browser/sharing_hub/sharing_hub_features.h
 +++ b/chrome/browser/sharing_hub/sharing_hub_features.h
-@@ -50,6 +50,17 @@ inline constexpr char kScreenshotDirecto
+@@ -50,6 +50,17 @@
  inline constexpr char kScreenshotPreserveHDRPref[] =
      "helium.screenshot_preserve_hdr";
  
@@ -334,7 +334,7 @@
      "helium.screenshot_copyright_language";
 --- a/chrome/browser/ui/sharing_hub/BUILD.gn
 +++ b/chrome/browser/ui/sharing_hub/BUILD.gn
-@@ -54,6 +54,7 @@ source_set("impl") {
+@@ -54,6 +54,7 @@
      "//chrome/browser/ui/views/frame:toolbar_button_provider",
      "//chrome/browser/ui/views/sharing_hub",
      "//chrome/browser/ui/views/toolbar",
@@ -353,7 +353,7 @@
  #include "chrome/browser/ui/views/sharing_hub/screenshot/screenshot_quick_save.h"
  #include "chrome/grit/generated_resources.h"
  #include "content/public/browser/web_contents.h"
-@@ -34,6 +36,14 @@ void ScreenshotCapturedBubbleController:
+@@ -34,6 +36,14 @@
    QuickSaveScreenshot(&GetWebContents(), image);
  }
  
@@ -370,7 +370,7 @@
  }
 --- a/chrome/browser/ui/sharing_hub/screenshot/screenshot_captured_bubble_controller.h
 +++ b/chrome/browser/ui/sharing_hub/screenshot/screenshot_captured_bubble_controller.h
-@@ -5,12 +5,19 @@
+@@ -5,11 +5,18 @@
  #ifndef CHROME_BROWSER_UI_SHARING_HUB_SCREENSHOT_SCREENSHOT_CAPTURED_BUBBLE_CONTROLLER_H_
  #define CHROME_BROWSER_UI_SHARING_HUB_SCREENSHOT_SCREENSHOT_CAPTURED_BUBBLE_CONTROLLER_H_
  
@@ -382,15 +382,14 @@
  
  class BrowserWindowInterface;
 +class GURL;
- 
++
 +namespace download {
 +class DownloadUrlParameters;
 +}  // namespace download
-+
+ 
  namespace content {
  class WebContents;
- }
-@@ -41,6 +46,13 @@ class ScreenshotCapturedBubbleController
+@@ -41,6 +48,13 @@
    // Start the capture flow.
    void Capture(BrowserWindowInterface* browser);
  
@@ -406,7 +405,7 @@
  
 --- a/chrome/browser/ui/views/sharing_hub/BUILD.gn
 +++ b/chrome/browser/ui/views/sharing_hub/BUILD.gn
-@@ -10,13 +10,17 @@ assert(toolkit_views)
+@@ -10,13 +10,17 @@
  source_set("sharing_hub") {
    public = [
      "preview_view.h",
@@ -424,7 +423,7 @@
      "//chrome/browser/share",
      "//chrome/browser/sharing_hub",
      "//chrome/browser/ui/views/location_bar",
-@@ -37,6 +41,8 @@ source_set("sharing_hub") {
+@@ -37,6 +41,8 @@
  source_set("impl") {
    sources = [
      "preview_view.cc",
@@ -433,7 +432,7 @@
      "screenshot/screenshot_captured_bubble.cc",
      "screenshot/screenshot_quick_save.cc",
      "sharing_hub_bubble_util.cc",
-@@ -48,16 +54,21 @@ source_set("impl") {
+@@ -48,16 +54,21 @@
      "//chrome/browser/download",
      "//chrome/browser/ui/views/download",
      "//chrome/browser/image_editor",

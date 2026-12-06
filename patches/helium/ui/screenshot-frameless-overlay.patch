@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/views/sharing_hub/screenshot/screenshot_captured_bubble.h
 +++ b/chrome/browser/ui/views/sharing_hub/screenshot/screenshot_captured_bubble.h
-@@ -53,7 +53,13 @@ class ScreenshotCapturedBubble : public
+@@ -53,7 +53,13 @@
                             Profile* profile);
    ~ScreenshotCapturedBubble() override;
  
@@ -14,7 +14,7 @@
    views::View* GetInitiallyFocusedView() override;
    bool ShouldShowCloseButton() const override;
    void Init() override;
-@@ -86,6 +92,7 @@ class ScreenshotCapturedBubble : public
+@@ -87,6 +93,7 @@
    const image_editor::ScreenshotCaptureResult capture_;
    const image_editor::ScreenshotColorInfo color_info_;
    int column_width_ = 400;
@@ -24,7 +24,7 @@
    std::string selected_suggestion_;
 --- a/chrome/browser/ui/views/sharing_hub/screenshot/screenshot_captured_bubble.cc
 +++ b/chrome/browser/ui/views/sharing_hub/screenshot/screenshot_captured_bubble.cc
-@@ -36,6 +36,7 @@
+@@ -38,6 +38,7 @@
  #include "ui/base/models/simple_combobox_model.h"
  #include "ui/base/mojom/dialog_button.mojom.h"
  #include "ui/color/color_id.h"
@@ -32,7 +32,7 @@
  #include "ui/gfx/image/image_skia.h"
  #include "ui/views/accessibility/view_accessibility.h"
  #include "ui/views/controls/button/checkbox.h"
-@@ -120,6 +121,24 @@ bool ScreenshotCapturedBubble::ShouldSho
+@@ -122,6 +123,24 @@
    return true;
  }
  
@@ -67,7 +67,7 @@
  #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
  #include "chrome/browser/ui/views/sharing_hub/screenshot/screenshot_captured_bubble.h"
  #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions.h"
-@@ -62,12 +63,21 @@ ScreenshotCapturedBubble*
+@@ -62,12 +63,21 @@
  SharingHubWindowController::ShowScreenshotCapturedBubble(
      content::WebContents* contents,
      const image_editor::ScreenshotCaptureResult& capture) {

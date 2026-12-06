@@ -2218,7 +2218,7 @@
 +END_METADATA
 --- a/chrome/common/pref_names.h
 +++ b/chrome/common/pref_names.h
-@@ -654,6 +654,10 @@ inline constexpr char kHeliumCenteredLoc
+@@ -654,6 +654,10 @@
  inline constexpr char kHeliumMinimalLocationBar[] =
      "helium.browser.minimal_location_bar";
  
@@ -2231,7 +2231,7 @@
  inline constexpr char kHeliumShowProgressBar[] =
 --- a/chrome/browser/ui/browser_ui_prefs.cc
 +++ b/chrome/browser/ui/browser_ui_prefs.cc
-@@ -146,6 +146,8 @@ void RegisterBrowserUserPrefs(user_prefs
+@@ -146,6 +146,8 @@
  
    registry->RegisterBooleanPref(prefs::kHeliumMinimalLocationBar, false);
  
@@ -2250,7 +2250,7 @@
  #include "chrome/browser/ui/views/side_panel/tabs_from_other_devices/tabs_from_other_devices_side_panel_coordinator.h"
  #include "chrome/browser/ui/web_applications/app_browser_controller.h"
  #include "chrome/browser/ui/web_applications/web_app_dialog_utils.h"
-@@ -799,6 +800,9 @@ void BrowserCommandController::HandleCom
+@@ -799,6 +800,9 @@
        CloseWindow(browser_);
        break;
      case IDC_NEW_TAB: {
@@ -2260,7 +2260,7 @@
        NewTab(browser_, NewTabTypes::kNewTabCommand);
        break;
      }
-@@ -1182,6 +1186,10 @@ void BrowserCommandController::HandleCom
+@@ -1182,6 +1186,10 @@
        FocusToolbar(browser_);
        break;
      case IDC_FOCUS_LOCATION:
@@ -2281,7 +2281,7 @@
  #include "chrome/browser/ui/views/frame/top_controls_slide_controller.h"
  #include "chrome/browser/ui/views/frame/vertical_tab_strip_background_blur_backdrop.h"
  #include "chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h"
-@@ -3108,6 +3109,13 @@ void BrowserView::SetFocusToLocationBar(
+@@ -3124,6 +3125,13 @@
      return;
    }
  
@@ -2297,7 +2297,7 @@
    // has non-zero height before FocusLocation runs.
 --- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
 +++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
-@@ -230,6 +230,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
+@@ -230,6 +230,8 @@
        settings_api::PrefType::kBoolean;
    (*s_allowlist)[::prefs::kHeliumMinimalLocationBar] =
        settings_api::PrefType::kBoolean;
@@ -2323,7 +2323,7 @@
      </message>
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -301,6 +301,57 @@ are declared in tools/grit/grit_args.gni
+@@ -301,6 +301,57 @@
        <message name="IDS_HELIUM_MOBILE_PREVIEW" desc="Toggle clean mobile device emulation for this tab.">Mobile preview (402 × 874)</message>
        <message name="IDS_HELIUM_CREATE_PREVIEW_WORKSPACE" desc="Create a pinned tab group containing desktop and mobile copies of this page.">Create desktop/mobile workspace</message>
        <message name="IDS_HELIUM_PREVIEW_WORKSPACE_TITLE" desc="Default name for a desktop and mobile preview tab group.">Desktop + mobile</message>
@@ -2383,7 +2383,7 @@
        <message name="IDS_HELIUM_AUTO_REFRESH_SECONDS" desc="Refresh interval in seconds.">Every <ph name="SECONDS">$1<ex>15</ex></ph> seconds</message>
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -661,6 +661,8 @@ void AddAppearanceStrings(content::WebUI
+@@ -662,6 +662,8 @@
         IDS_SETTINGS_OPEN_EXTERNAL_LINKS_IN_PROFILE_DESCRIPTION},
  #endif
        {"minimalLocationBar", IDS_SETTINGS_MINIMAL_LOCATION_BAR},
@@ -2392,23 +2392,9 @@
        {"showProgressBar", IDS_SETTINGS_SHOW_PROGRESS_BAR},
        {"shiftRightClickContextMenu",
         IDS_SETTINGS_SHIFT_RIGHT_CLICK_CONTEXT_MENU},
---- a/chrome/browser/resources/settings/appearance_page/appearance_layout_page.html.ts
-+++ b/chrome/browser/resources/settings/appearance_page/appearance_layout_page.html.ts
-@@ -61,6 +61,11 @@ export function getHtml(this: SettingsAp
-       label="$i18n{minimalLocationBar}">
-   </settings-toggle-button>
-   <settings-toggle-button class="hr"
-+      pref-key="helium.browser.command_bar"
-+      label="$i18n{commandBar}"
-+      sub-label="$i18n{commandBarDescription}">
-+  </settings-toggle-button>
-+  <settings-toggle-button class="hr"
-       pref-key="helium.browser.show_progress_bar"
-       label="$i18n{showProgressBar}">
-   </settings-toggle-button>
 --- a/chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.cc
 +++ b/chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.cc
-@@ -273,6 +273,13 @@ base::DictValue NewTabPageUI::GetLoadTim
+@@ -273,6 +273,13 @@
      bool session_allows_drag_and_drop) {
    base::DictValue dict;
  
@@ -2424,7 +2410,7 @@
             l10n_util::GetStringFUTF16(IDS_UNDO_DESCRIPTION,
 --- a/chrome/browser/resources/new_tab_page/app.ts
 +++ b/chrome/browser/resources/new_tab_page/app.ts
-@@ -544,6 +544,8 @@ export class AppElement extends AppEleme
+@@ -544,6 +544,8 @@
  
    override connectedCallback() {
      super.connectedCallback();
@@ -2435,7 +2421,7 @@
            'change', this.onRealboxCanShowSecondarySideChanged_);
 --- a/chrome/browser/resources/new_tab_page/app.css
 +++ b/chrome/browser/resources/new_tab_page/app.css
-@@ -284,6 +284,14 @@ ntp-searchbox[shown] {
+@@ -284,6 +284,14 @@
    left: 16px;
  }
  
@@ -2452,7 +2438,7 @@
    height: 32px;
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -4282,6 +4282,7 @@ source_set("browser") {
+@@ -4323,6 +4323,7 @@
    if (toolkit_views) {
      deps += [
        ":resources",
@@ -2460,29 +2446,3 @@
        "//chrome/browser/collaboration",
        "//chrome/browser/collaboration/messaging",
        "//chrome/browser/desktop_to_mobile_promos:utils",
---- a/chrome/browser/ui/views/helium/BUILD.gn
-+++ b/chrome/browser/ui/views/helium/BUILD.gn
-@@ -4,6 +4,23 @@
- 
- assert(!is_android)
- 
-+source_set("command_bar") {
-+  sources = [
-+    "command_bar_commands.cc",
-+    "command_bar_commands.h",
-+    "command_bar_view.cc",
-+    "command_bar_view.h",
-+  ]
-+
-+  public_deps = [ "//chrome/browser:browser_public_dependencies" ]
-+
-+  deps = [
-+    "//chrome/app:generated_resources",
-+    "//components/helium_services",
-+    "//components/strings",
-+  ]
-+}
-+
- source_set("frame_corner_radius") {
-   sources = [
-     "frame_corner_radius.cc",

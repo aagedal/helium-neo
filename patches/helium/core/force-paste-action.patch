@@ -1,6 +1,6 @@
 --- a/chrome/app/chrome_command_ids.h
 +++ b/chrome/app/chrome_command_ids.h
-@@ -172,6 +172,7 @@
+@@ -179,6 +179,7 @@
  #define IDC_CUT                         36000
  #define IDC_COPY                        36001
  #define IDC_PASTE                       36003
@@ -8,7 +8,7 @@
  
  // Find-in-page
  #define IDC_FIND                        37000
-@@ -351,6 +352,7 @@
+@@ -358,6 +359,7 @@
  #define IDC_CONTENT_CONTEXT_ROTATECW 50142
  #define IDC_CONTENT_CONTEXT_ROTATECCW 50143
  // Edit items.
@@ -181,25 +181,6 @@
  // Returns true if the browser window is for a web app or custom tab.
  bool IsWebAppOrCustomTab(const BrowserWindowInterface* browser);
  // Moves the WebContents of a hosted app Browser to a tabbed Browser. Returns
---- a/chrome/browser/ui/browser_shortcuts/browser_shortcut_metadata.cc
-+++ b/chrome/browser/ui/browser_shortcuts/browser_shortcut_metadata.cc
-@@ -82,6 +82,8 @@ std::optional<BrowserShortcutCommandLabe
-       return Label(IDS_SHORTCUT_COMMAND_BACK);
-     case IDC_FORWARD:
-       return Label(IDS_SHORTCUT_COMMAND_FORWARD);
-+    case IDC_FORCE_PASTE:
-+      return Label(IDS_FORCE_PASTE);
-     case IDC_HOME:
-       return Label(IDS_SHORTCUT_COMMAND_HOME);
-     case IDC_RELOAD:
-@@ -314,6 +316,7 @@ std::vector<int> GetBrowserShortcutComma
- 
-   commands.push_back(ShouldUseCopyPageUrlLabel(prefs) ? IDC_DEV_TOOLS_INSPECT
-                                                       : IDC_COPY_URL);
-+  commands.push_back(IDC_FORCE_PASTE);
-   commands.push_back(IDC_DUPLICATE_TAB);
- #if !BUILDFLAG(IS_MAC)
-   commands.push_back(IDC_EXIT);
 --- a/tools/metrics/histograms/metadata/ui/enums.xml
 +++ b/tools/metrics/histograms/metadata/ui/enums.xml
 @@ -452,6 +452,7 @@ chromium-metrics-reviews@google.com.

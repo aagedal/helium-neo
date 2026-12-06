@@ -1,22 +1,19 @@
-Helium Neo 0.22.6.1 updates to Helium 0.22.6 and Chromium 158.0.8127.107, and adds Spaces, automatic tab archival, drag-to-split, and broad stability fixes across Neo features.
+Helium Neo 0.22.7.1 updates to Helium 0.22.7 (Chromium 158.0.8127.107), bringing upstream Widevine VMP support, native uBlock Origin selector handoff, a more compact profile menu, and Neo's macOS helper signing updates for Widevine.
 
-Download **Helium-Neo-0.22.6.1-macOS-arm64-signed.dmg**, open it, and drag **Helium Neo** to Applications, replacing an existing copy. Requires an Apple Silicon Mac running macOS 13 or later. WebKit streaming tabs require macOS 14 or later. Installations of 0.19.4.1 or later with browser updates enabled receive this release automatically. Users of earlier betas must install it manually once.
+Download **Helium-Neo-0.22.7.1-macOS-arm64-signed.dmg**, open it, and drag **Helium Neo** to Applications, replacing an existing copy. Requires an Apple Silicon Mac running macOS 13 or later. WebKit streaming tabs require macOS 14 or later. Installations of 0.19.4.1 or later with browser updates enabled receive this release automatically. Users of earlier betas must install it manually once.
 
-**New in Neo**
+**From upstream Helium 0.22.7**
 
-- **Spaces:** added Spaces workspaces with Global Pins, custom switcher icons and accents, macOS shortcuts, swipe/audio/group polish, collapsed Space right-click, reusable session containers, per-tab container overrides, and cleaner new-tab opener handling in empty Spaces.
-- **Automatic tab archival & URL bar switch-to-tab:** added automatic archival for inactive tabs and fixed URL bar switch-to-tab matching across tabs and Spaces.
-- **Command+Shift drag-to-split:** drag a tab in the tab bar while holding Command+Shift to drop it directly into a split view, plus fixes for split resize persistence, handle safety, modifier drops, and pinned splits.
-- **Helium Neo onboarding:** updated the setup screen branding and design for Helium Neo.
-- **Stability, security, and bug fixes:** resolved issues across Spaces, containers, auto-archive, splits, macOS WebKit domain allowlists and URL handling, overlay teardown safety, page monitor, tab preview, find-image, archive-page, screenshot documentation/quick-save, update feeds, and Neo team signing configuration.
+- **Widevine VMP support:** enabled CDM host verification and macOS helper library-constraint entitlements so Widevine CDM can load with Verified Media Path support.
+- **uBlock Origin improvements:** added native class and ID token handoff to uBlock Origin and updated bundled uBlock Origin to 1.77.4-4.
+- **Compact profile menu:** tightened the profile menu layout.
+- **Privacy & debloating:** disabled additional unused Google features and deprecated Web APIs (including Web Payment APIs).
+- **Consolidated upstream layout:** migrated Helium-owned source files into `chromium/` and consolidated platform patches into the main repository.
 
-**From upstream Helium**
+**In Helium Neo**
 
-- Helium 0.22.6, updated to Chromium 158.0.8127.107.
-- **Container tabs (behind flag):** imported container tabs support with persistence, pinned-tab container retention, and `--container` / `--temporary-container` CLI flags.
-- **Component server & CRLSet:** switched to Helium's own component server and compact CRLSet storage.
-- **UI, shortcuts & performance:** added a frameless mode toggle and dynamic keyboard layout option in shortcuts, tab-icon spinner when address bar progress is hidden, more vibrant toned theme colors, faster canvas readback noising, and Send Tab to Self support with custom sync backends.
-- Updated bundled uBlock Origin to 1.77.2 and applied services changes on the first reload.
+- Rebased all Neo features, patches, and updater integration onto Helium 0.22.7's `chromium/` and consolidated platform patch layout.
+- Updated macOS release packaging and signing to apply Widevine helper entitlements and library constraints alongside Neo's Developer ID signing and notarization.
 
 The installer is Developer ID signed and Apple notarized. `SHA256SUMS` covers the final stapled installer. Release feeds and `update-manifest.json` accompany the download for update delivery and verification.
 

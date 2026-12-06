@@ -4,12 +4,14 @@ on:
   push:
     paths:
       - devutils/macos/**
-      - patches/helium/core/neo-update-feeds.patch
+      - chromium/components/helium_services/helium_services_helpers.*
+      - chromium/chrome/browser/mac/sparkle_glue.*
       - .github/workflows/*neo*.yml
   pull_request:
     paths:
       - devutils/macos/**
-      - patches/helium/core/neo-update-feeds.patch
+      - chromium/components/helium_services/helium_services_helpers.*
+      - chromium/chrome/browser/mac/sparkle_glue.*
       - .github/workflows/*neo*.yml
 
 permissions:

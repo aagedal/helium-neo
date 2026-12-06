@@ -1,0 +1,79 @@
+<style include="cr-shared-style settings-shared"></style>
+<settings-section page-title="$i18n{behaviorPageTitle}">
+
+  <settings-toggle-button id="newTabNextToActive"
+      pref-key="helium.browser.new_tab_next_to_active"
+      label="$i18n{openNewTabNextToActive}">
+  </settings-toggle-button>
+
+  <settings-toggle-button class="hr" id="tabCyclingMRU"
+      pref-key="helium.browser.mru_tab_cycling"
+      label="$i18n{cycleTabsInMRUOrder}">
+  </settings-toggle-button>
+
+  <settings-toggle-button class="hr" id="showTabSwitcher"
+      pref-key="helium.browser.show_tab_switcher"
+      label="$i18n{showTabSwitcher}">
+  </settings-toggle-button>
+
+  <settings-toggle-button class="hr" id="shiftRightClickContextMenu"
+      pref-key="helium.browser.shift_right_click_context_menu"
+      label="$i18n{shiftRightClickContextMenu}">
+  </settings-toggle-button>
+
+  <settings-toggle-button class="hr" id="copyPageUrlShortcut"
+      pref-key="helium.settings.a11y.copy_page_url_shortcut"
+      label="$i18n{copyPageUrlShortcut}">
+  </settings-toggle-button>
+
+  <settings-toggle-button class="hr" id="verticalCollapseShortcut"
+      pref-key="helium.settings.behavior.vertical_collapse_shortcut"
+      label="$i18n{verticalCollapseShortcut}">
+  </settings-toggle-button>
+
+  <settings-toggle-button class="hr" id="autoPinNewTabGroups"
+      pref-key="auto_pin_new_tab_groups"
+      label="$i18n{autoPinNewTabGroups}">
+  </settings-toggle-button>
+
+  <settings-toggle-button class="hr" id="splitViewDragAndDrop"
+      pref-key="browser.split_view_drag_and_drop_enabled"
+      label="$i18n{allowSplitViewDragAndDrop}">
+  </settings-toggle-button>
+
+  <settings-toggle-button class="hr" id="persistentPins"
+      pref-key="helium.browser.persistent_pins"
+      label="$i18n{keepPins}"
+      sub-label="$i18n{keepPinsDescription}">
+  </settings-toggle-button>
+
+  <settings-toggle-button class="hr" id="spacesPinsPerSpace"
+      pref-key="helium.spaces.pins_per_space"
+      label="$i18n{spacesPinsPerSpace}"
+      sub-label="$i18n{spacesPinsPerSpaceDescription}">
+  </settings-toggle-button>
+
+  <div class="cr-row hr">
+    <div class="flex cr-padded-text" aria-hidden="true">
+      <div>$i18n{autoArchiveTabs}</div>
+      <div class="secondary">$i18n{autoArchiveTabsDescription}</div>
+    </div>
+    <settings-dropdown-menu id="autoArchiveTabs"
+        label="$i18n{autoArchiveTabs}"
+        sub-label="$i18n{autoArchiveTabsDescription}"
+        pref-key="helium.tabs.auto_archive_after_days"
+        menu-options="[[autoArchiveTabsOptions_]]">
+    </settings-dropdown-menu>
+  </div>
+
+<if expr="is_macosx">
+  <settings-toggle-button class="hr" id="openExternalLinksInProfile"
+      pref="[[opensExternalLinksPref_]]"
+      label="$i18n{openExternalLinksInProfile}"
+      sub-label="$i18n{openExternalLinksInProfileDescription}"
+      on-settings-boolean-control-change="onOpensExternalLinksChange_"
+      no-set-pref>
+  </settings-toggle-button>
+</if>
+
+</settings-section>

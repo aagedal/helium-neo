@@ -24,15 +24,41 @@ def is_macho(path):
         return stream.read(4) in (b'\xcf\xfa\xed\xfe', b'\xca\xfe\xba\xbe', b'\xca\xfe\xba\xbf')
 
 
-def sign_app(app, source, identity):
+def resolve_helper_library_constraint(source, build_output, stage_parent):
+    """Return the compiled helper library constraint plist for Widevine CDM loading."""
+    compiled = build_output / 'gen/chrome/helper-library-constraint.plist'
+    if compiled.is_file():
+        return compiled
+    template = source / 'chrome/app/helper-library-constraint.plist'
+    if not template.is_file():
+        return None
+    branding = (source / 'chrome/app/theme/chromium/BRANDING').read_text(encoding='utf-8')
+    team_id = None
+    for line in branding.splitlines():
+        if line.startswith('MAC_TEAM_ID='):
+            team_id = line.split('=', 1)[1].strip()
+            break
+    if not team_id:
+        raise RuntimeError('MAC_TEAM_ID missing from BRANDING')
+    rendered = stage_parent / 'helper-library-constraint.plist'
+    rendered.write_text(
+        template.read_text(encoding='utf-8').replace('${CHROMIUM_TEAM_ID}', team_id),
+        encoding='utf-8',
+    )
+    return rendered
+
+
+def sign_app(app, source, identity, library_constraint=None):
     """Sign inside out, including Sparkle's embedded installer application."""
 
-    def sign(path, options=None, entitlement=None):
+    def sign(path, options=None, entitlement=None, constraint=None):
         args = ['codesign', '--force', '--sign', identity, '--timestamp']
         if options:
             args += ['--options', options]
         if entitlement:
             args += ['--entitlements', str(entitlement)]
+        if constraint:
+            args += ['--library-constraint', str(constraint)]
         run(*args, path)
 
     for path in app.rglob('*'):
@@ -49,12 +75,23 @@ def sign_app(app, source, identity):
         p for p in app.rglob('*')
         if not p.is_symlink() and p.is_dir() and p.suffix in ('.app', '.framework', '.xpc')
     ]
+    helper_entitlement = source / 'chrome/app/helper-entitlements.plist'
     for bundle in sorted(bundles, key=lambda p: len(p.parts), reverse=True):
+        options = 'runtime' if bundle.suffix != '.framework' else None
         entitlement = None
+        constraint = None
         if 'Renderer)' in bundle.name or 'GPU)' in bundle.name:
             kind = 'helper-renderer' if 'Renderer)' in bundle.name else 'helper-gpu'
             entitlement = source / 'chrome/app' / (kind + '-entitlements.plist')
-        sign(bundle, 'runtime' if bundle.suffix != '.framework' else None, entitlement)
+        elif bundle.name.endswith(' Helper.app') and helper_entitlement.is_file():
+            options = 'restrict,kill,runtime'
+            entitlement = helper_entitlement
+            constraint = library_constraint
+        elif bundle.name.endswith(' Helper (Aperitif).app') and helper_entitlement.is_file():
+            options = 'kill,runtime'
+            entitlement = helper_entitlement
+            constraint = library_constraint
+        sign(bundle, options, entitlement, constraint)
     sign(app, 'restrict,kill,library,runtime', source / 'chrome/app/app-entitlements.plist')
     run('codesign', '--verify', '--deep', '--strict', '--verbose=2', app)
 
@@ -110,7 +147,9 @@ def main(): # pylint: disable=too-many-locals,too-many-statements
     for path in versions.iterdir():
         if path.is_dir() and not path.is_symlink() and path != current:
             shutil.rmtree(path)
-    sign_app(app, args.source, args.identity)
+    library_constraint = resolve_helper_library_constraint(args.source, args.build_output,
+                                                           args.output)
+    sign_app(app, args.source, args.identity, library_constraint)
     run('python3',
         Path(__file__).with_name('verify_standalone.py'), app, '--report',
         args.output / 'verification.json')

@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/views/frame/split_pane_mover.cc
 +++ b/chrome/browser/ui/views/frame/split_pane_mover.cc
-@@ -15,6 +15,7 @@
+@@ -16,6 +16,7 @@
  #include "chrome/app/vector_icons/vector_icons.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
  #include "chrome/browser/ui/views/frame/contents_container_view.h"
@@ -8,7 +8,7 @@
  #include "chrome/browser/ui/views/frame/multi_contents_view.h"
  #include "components/split_tabs/split_tab_visual_data.h"
  #include "components/tabs/public/split_tab_data.h"
-@@ -50,7 +51,10 @@ constexpr int kCornerRadius = 8;
+@@ -51,6 +52,9 @@
  // rather than placing the dragged one beside it.
  constexpr float kSwapAreaStart = 0.3f;
  constexpr float kSwapAreaEnd = 0.7f;
@@ -18,8 +18,7 @@
  constexpr int kModifiers = ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN |
                             ui::EF_ALT_DOWN | ui::EF_COMMAND_DOWN;
  #if BUILDFLAG(IS_MAC)
- constexpr int kRevealModifiers = ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN;
-@@ -277,8 +281,44 @@ gfx::Rect SplitPaneMover::PaneBoundsInSc
+@@ -326,8 +330,44 @@
        ->GetBoundsInScreen();
  }
  
@@ -64,7 +63,7 @@
    const std::optional<size_t> pane = PaneAt(point_in_screen);
    if (!pane || pane == handle_pane_) {
      return std::nullopt;
-@@ -297,7 +337,6 @@ std::optional<SplitPaneMover::Target> Sp
+@@ -346,7 +386,6 @@
    }
    // The nearest edge. Like the panes, left and right follow the text
    // direction.
@@ -72,7 +71,7 @@
    const std::pair<float, split_tabs::SplitEdge> edges[] = {
        {x, rtl ? split_tabs::SplitEdge::kRight : split_tabs::SplitEdge::kLeft},
        {1 - x, rtl ? split_tabs::SplitEdge::kLeft : split_tabs::SplitEdge::kRight},
-@@ -327,6 +366,28 @@ void SplitPaneMover::OnDragged(const gfx
+@@ -399,6 +438,28 @@
      HideIndicator();
      return;
    }
@@ -101,30 +100,17 @@
    gfx::Rect bounds = PaneBoundsInScreen(target_->pane);
    if (target_->edge) {
      const bool rtl = base::i18n::IsRTL();
-@@ -393,40 +454,93 @@ void SplitPaneMover::HideIndicator() {
+@@ -473,6 +534,67 @@
    }
  }
  
--void SplitPaneMover::Apply(tabs::TabHandle dragged_tab,
--                           std::optional<split_tabs::SplitTabId> dragged_split,
--                           size_t pane,
--                           const Target& target) {
 +std::optional<SplitPaneMover::Rearrangement> SplitPaneMover::Rearrange(
 +    size_t pane,
 +    const Target& target) const {
-   const tabs::TabInterface* active = tab_strip_model_->GetActiveTab();
--  if (!active || !active->GetSplit() || !dragged_split ||
--      *active->GetSplit() != *dragged_split) {
--    return;
++  const tabs::TabInterface* active = tab_strip_model_->GetActiveTab();
 +  if (!active || !active->GetSplit()) {
 +    return std::nullopt;
-   }
--  const split_tabs::SplitTabId split = *active->GetSplit();
--  const split_tabs::SplitTabData* data = tab_strip_model_->GetSplitData(split);
--  std::vector<tabs::TabInterface*> tabs = data->ListTabs();
--  if (pane >= tabs.size() || target.pane >= tabs.size() ||
--      pane == target.pane || tabs[pane] != dragged_tab.Get()) {
--    return;
++  }
 +  const split_tabs::SplitTabData* data =
 +      tab_strip_model_->GetSplitData(*active->GetSplit());
 +  const std::vector<tabs::TabInterface*> tabs = data->ListTabs();
@@ -132,13 +118,11 @@
 +      (!target.split_edge &&
 +       (target.pane >= tabs.size() || target.pane == pane))) {
 +    return std::nullopt;
-   }
--  split_tabs::SplitLayoutTree tree = data->visual_data()->GetTree(tabs.size());
++  }
 +  const split_tabs::SplitLayoutTree tree =
 +      data->visual_data()->GetTree(tabs.size());
 +  Rearrangement result{tabs, tree};
-   tabs::TabInterface* const moved = tabs[pane];
--  if (!target.edge) {
++  tabs::TabInterface* const moved = tabs[pane];
 +  if (target.split_edge) {
 +    if (!target.edge) {
 +      return std::nullopt;
@@ -168,17 +152,12 @@
 +      return std::nullopt;
 +    }
 +  } else if (!target.edge) {
-     // Swap places; the layout stays.
--    std::swap(tabs[pane], tabs[target.pane]);
++    // Swap places; the layout stays.
 +    std::swap(result.tabs[pane], result.tabs[target.pane]);
-   } else {
--    tree.RemovePane(pane);
--    tabs.erase(tabs.begin() + pane);
++  } else {
 +    result.tree.RemovePane(pane);
 +    result.tabs.erase(result.tabs.begin() + pane);
-     const size_t beside = target.pane > pane ? target.pane - 1 : target.pane;
--    const size_t position = tree.InsertPane(beside, *target.edge);
--    tabs.insert(tabs.begin() + position, moved);
++    const size_t beside = target.pane > pane ? target.pane - 1 : target.pane;
 +    const size_t position = result.tree.InsertPane(beside, *target.edge);
 +    result.tabs.insert(result.tabs.begin() + position, moved);
 +  }
@@ -186,21 +165,33 @@
 +  return result;
 +}
 +
-+void SplitPaneMover::Apply(tabs::TabHandle dragged_tab,
-+                           std::optional<split_tabs::SplitTabId> dragged_split,
-+                           size_t pane,
-+                           const Target& target) {
-+  const tabs::TabInterface* active = tab_strip_model_->GetActiveTab();
-+  if (!active || !active->GetSplit() || !dragged_split ||
-+      *active->GetSplit() != *dragged_split) {
-+    return;
-+  }
-+  const split_tabs::SplitTabId split = *active->GetSplit();
+ void SplitPaneMover::Apply(tabs::TabHandle dragged_tab,
+                            std::optional<split_tabs::SplitTabId> dragged_split,
+                            size_t pane,
+@@ -483,25 +605,17 @@
+     return;
+   }
+   const split_tabs::SplitTabId split = *active->GetSplit();
+-  const split_tabs::SplitTabData* data = tab_strip_model_->GetSplitData(split);
+-  std::vector<tabs::TabInterface*> tabs = data->ListTabs();
+-  if (pane >= tabs.size() || target.pane >= tabs.size() ||
+-      pane == target.pane || tabs[pane] != dragged_tab.Get()) {
 +  const std::vector<tabs::TabInterface*> current_tabs =
 +      tab_strip_model_->GetSplitData(split)->ListTabs();
 +  if (pane >= current_tabs.size() || current_tabs[pane] != dragged_tab.Get()) {
-+    return;
-+  }
+     return;
+   }
+-  split_tabs::SplitLayoutTree tree = data->visual_data()->GetTree(tabs.size());
+-  tabs::TabInterface* const moved = tabs[pane];
+-  if (!target.edge) {
+-    // Swap places; the layout stays.
+-    std::swap(tabs[pane], tabs[target.pane]);
+-  } else {
+-    tree.RemovePane(pane);
+-    tabs.erase(tabs.begin() + pane);
+-    const size_t beside = target.pane > pane ? target.pane - 1 : target.pane;
+-    const size_t position = tree.InsertPane(beside, *target.edge);
+-    tabs.insert(tabs.begin() + position, moved);
 +  std::optional<Rearrangement> result = Rearrange(pane, target);
 +  if (!result) {
 +    return;
@@ -211,11 +202,6 @@
      if (tabs::TabInterface* const resolved = dragged_tab.Get()) {
        const int index = tab_strip_model_->GetIndexOfTab(resolved);
        if (index != TabStripModel::kNoTab) {
-         tab_strip_model_->ActivateTabAt(index);
-       }
-     }
-   }
- }
 --- a/chrome/browser/ui/views/frame/split_pane_mover.h
 +++ b/chrome/browser/ui/views/frame/split_pane_mover.h
 @@ -7,6 +7,7 @@
@@ -226,7 +212,7 @@
  
  #include "base/memory/raw_ptr.h"
  #include "base/memory/weak_ptr.h"
-@@ -26,7 +31,8 @@ class Widget;
+@@ -30,7 +31,8 @@
  // Lets the user rearrange the panes of a split with the pointer. While Cmd+Shift
  // is held, the pane under the pointer shows a handle in its top-left corner.
  // Dragging the handle onto the edge of another pane moves the pane to that side
@@ -236,7 +222,7 @@
  class SplitPaneMover : public ui::EventObserver, public views::WidgetObserver {
   public:
    SplitPaneMover(MultiContentsView* multi_contents_view,
-@@ -45,19 +51,30 @@ class SplitPaneMover : public ui::EventO
+@@ -54,19 +56,30 @@
    class Handle;
  
    // Where a dragged pane goes: beside `pane`, or in its place if `edge` is
@@ -268,7 +254,7 @@
    std::optional<Target> TargetAt(const gfx::Point& point_in_screen) const;
  
    // Called by the handle.
-@@ -67,9 +84,13 @@ class SplitPaneMover : public ui::EventO
+@@ -76,6 +89,10 @@
  
    void ShowIndicator(const gfx::Rect& bounds_in_screen);
    void HideIndicator();
@@ -279,12 +265,9 @@
    // Moves or swaps the dragged pane.
    void Apply(tabs::TabHandle dragged_tab,
               std::optional<split_tabs::SplitTabId> dragged_split,
-              size_t pane,
-              const Target& target);
- 
 --- a/components/split_tabs/split_layout_tree.cc
 +++ b/components/split_tabs/split_layout_tree.cc
-@@ -447,7 +447,7 @@ size_t SplitLayoutTree::InsertPane(size_
+@@ -447,7 +447,7 @@
    return before ? pane : pane + 1;
  }
  
@@ -293,7 +276,7 @@
    const SplitAxis axis = edge == SplitEdge::kLeft || edge == SplitEdge::kRight
                               ? SplitAxis::kRow
                               : SplitAxis::kColumn;
-@@ -471,6 +471,12 @@ size_t SplitLayoutTree::InsertPaneAtEdge
+@@ -471,6 +471,12 @@
      }
      root_ = std::move(root);
    }
@@ -308,7 +291,7 @@
  }
 --- a/components/split_tabs/split_layout_tree.h
 +++ b/components/split_tabs/split_layout_tree.h
-@@ -128,9 +128,10 @@ class SplitLayoutTree {
+@@ -128,9 +128,10 @@
    size_t InsertPane(size_t pane, SplitEdge edge);
  
    // Places a new pane along `edge` of the whole layout, and returns its index:

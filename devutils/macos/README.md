@@ -47,10 +47,11 @@ python3 devutils/macos/prepare_release_source.py \
   --source "$neo_source" --build-output "$neo_source/out/Beta3"
 ```
 
-The common feed patch is part of `patches/series`. The Sparkle glue patch must be
-applied after the platform's Sparkle integration, which is why it lives here.
-The preparation command handles both patches idempotently and preserves all
-other source changes and GN arguments. Then use the cache's Python environment:
+The Neo update feed helpers and Sparkle fallback glue live directly in `chromium/`
+(`components/helium_services/helium_services_helpers.{h,cc}` and
+`chrome/browser/mac/sparkle_glue.mm`). The preparation command syncs those files
+idempotently and preserves all other source changes and GN arguments. Then use
+the cache's Python environment:
 
 ```sh
 export PATH="$neo_cache/venv/bin:/opt/homebrew/bin:$PATH"
