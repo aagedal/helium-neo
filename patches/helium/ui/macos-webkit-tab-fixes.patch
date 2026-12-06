@@ -1,6 +1,6 @@
 --- a/chrome/browser/helium_webkit_streaming_mac.mm
 +++ b/chrome/browser/helium_webkit_streaming_mac.mm
-@@ -12,7 +12,8 @@
+@@ -12,6 +12,7 @@
  #include <optional>
  #include <string>
  #include <string_view>
@@ -8,8 +8,7 @@
  #include <vector>
  
  #include "base/command_line.h"
- #include "base/containers/span.h"
-@@ -36,6 +38,7 @@
+@@ -37,6 +38,7 @@
  #include "content/public/browser/browser_context.h"
  #include "content/public/browser/navigation_controller.h"
  #include "content/public/browser/navigation_entry.h"
@@ -17,8 +16,7 @@
  #include "content/public/browser/navigation_handle.h"
  #include "content/public/browser/navigation_throttle.h"
  #include "content/public/browser/navigation_throttle_registry.h"
-@@ -44,9 +47,12 @@
- #include "content/public/browser/web_contents_delegate.h"
+@@ -46,8 +48,11 @@
  #include "content/public/browser/web_contents_observer.h"
  #include "content/public/common/referrer.h"
  #include "net/http/http_request_headers.h"
@@ -30,7 +28,7 @@
  #include "url/gurl.h"
  
  namespace {
-@@ -61,19 +68,88 @@ bool IsWebKitPageURL(const GURL& url) {
+@@ -62,19 +67,88 @@
           !url.has_username() && !url.has_password();
  }
  
@@ -130,7 +128,7 @@
    return nullptr;
  }
  
-@@ -91,6 +137,28 @@ NSString* StreamingServiceName(const cha
+@@ -92,6 +166,28 @@
      return @"HBO Max";
    if (id == "disneyplus")
      return @"Disney+";
@@ -159,7 +157,7 @@
    return @"this service";
  }
  
-@@ -144,8 +212,12 @@ void SetAlwaysOpenInWebKit(content::Brow
+@@ -145,8 +241,12 @@
  bool IsServiceSessionURL(const GURL& url) {
    if (IsStreamingURL(url))
      return true;
@@ -174,7 +172,7 @@
  }
  
  GURL ToGURL(NSURL* url) {
-@@ -242,6 +314,8 @@ void WithStoreIdentifier(const base::Fil
+@@ -256,6 +356,8 @@
  // silently continuing media behind another tab. Returning never auto-resumes it.
  @interface HeliumStreamingRootView : NSView
  @property(nonatomic, weak) WKWebView* webView;
@@ -183,7 +181,7 @@
  - (void)setActivateCallback:(base::RepeatingClosure)callback;
  @end
  
-@@ -271,17 +345,26 @@ void WithStoreIdentifier(const base::Fil
+@@ -285,8 +387,12 @@
    if (hidden == self.hidden)
      return;
    [super setHidden:hidden];
@@ -196,11 +194,7 @@
    } else {
      // Pause before lifting suspension so merely returning to a tab does not
      // resume its previous video. Check visibility again after the async reply.
-     __weak HeliumStreamingRootView* weakSelf = self;
-     [self.webView pauseAllMediaPlaybackWithCompletionHandler:^{
-       HeliumStreamingRootView* root = weakSelf;
-       if (root && !root.hidden)
-         [root.webView setAllMediaPlaybackSuspended:NO completionHandler:nil];
+@@ -298,6 +404,11 @@
      }];
    }
  }
@@ -210,7 +204,9 @@
 +    [self.webView setAllMediaPlaybackSuspended:NO completionHandler:nil];
 +}
  @end
-@@ -825,16 +901,76 @@ class StreamingTab : public base::Suppor
+ 
+ @interface HeliumStreamingWindow
+@@ -852,16 +963,76 @@
        NSString* title = controller_.webView.title;
        web_contents()->UpdateTitleForEntry(
            entry, title.length ? base::SysNSStringToUTF16(title) : u"WebKit");
@@ -288,7 +284,7 @@
    bool ShouldRoute(const GURL& url, WebKitRequest request) const {
      if (request == WebKitRequest::kOpen)
        return IsStreamingURL(url);
-@@ -918,6 +1054,8 @@ class StreamingTab : public base::Suppor
+@@ -947,6 +1118,8 @@
    bool manual_webkit_ = false;
    bool prefer_chromium_ = false;
    GURL last_requested_url_;
@@ -297,21 +293,9 @@
    base::RepeatingClosureList changed_;
    base::WeakPtrFactory<StreamingTab> activation_factory_{this};
    base::WeakPtrFactory<StreamingTab> weak_factory_{this};
---- a/chrome/browser/ui/views/helium/BUILD.gn
-+++ b/chrome/browser/ui/views/helium/BUILD.gn
-@@ -21,6 +21,9 @@ source_set("command_bar") {
-     "//components/helium_services",
-     "//components/strings",
-   ]
-+  if (is_mac) {
-+    deps += [ "//chrome/browser:helium_webkit_streaming" ]
-+  }
- }
- 
- source_set("frame_corner_radius") {
 --- a/chrome/browser/ui/views/helium/command_bar_view.cc
 +++ b/chrome/browser/ui/views/helium/command_bar_view.cc
-@@ -85,6 +85,10 @@
+@@ -86,6 +86,10 @@
  #include "ui/views/widget/widget.h"
  #include "url/url_constants.h"
  
@@ -322,7 +306,7 @@
  namespace {
  
  constexpr int kMaxWidth = 720;
-@@ -112,10 +116,22 @@ bool IsNewTabPageUrl(const GURL& url) {
+@@ -113,10 +117,22 @@
             url.host() == chrome::kChromeUINewTabPageHost));
  }
  
@@ -346,7 +330,7 @@
  }
  
  std::u16string FormatUrlForDisplay(const GURL& url) {
-@@ -520,7 +536,7 @@ CommandBarView::CommandBarView(BrowserWi
+@@ -525,7 +541,7 @@
    if (mode_ == Mode::kCurrentTab) {
      content::WebContents* contents =
          browser_->GetTabStripModel()->GetActiveWebContents();
@@ -355,7 +339,7 @@
      base::expected<gfx::ImageSkia, qr_code_generator::Error> qr_code =
          base::unexpected(qr_code_generator::Error::kUnknownError);
      if (url.SchemeIsHTTPOrHTTPS()) {
-@@ -615,7 +631,7 @@ CommandBarView::CommandBarView(BrowserWi
+@@ -620,7 +636,7 @@
    if (mode_ == Mode::kCurrentTab) {
      if (content::WebContents* contents =
              browser_->GetTabStripModel()->GetActiveWebContents()) {
@@ -364,7 +348,7 @@
        if (!IsNewTabPageUrl(url)) {
          textfield_->SetText(base::UTF8ToUTF16(url.spec()));
          textfield_->SelectAll(/*reversed=*/false);
-@@ -747,7 +763,7 @@ void CommandBarView::StartQuery() {
+@@ -775,7 +791,7 @@
    GURL current_url;
    if (content::WebContents* contents =
            browser_->GetTabStripModel()->GetActiveWebContents()) {
@@ -373,7 +357,7 @@
    }
    const auto page_classification =
        mode_ == Mode::kNewTab
-@@ -865,7 +881,7 @@ void CommandBarView::RebuildEntries() {
+@@ -893,7 +909,7 @@
        }
        open_urls.emplace_back(
            AutocompleteMatch::GURLToStrippedGURL(
@@ -382,7 +366,7 @@
                template_url_service, std::u16string(),
                /*keep_search_intent_params=*/true),
            tab->GetHandle());
-@@ -1299,7 +1315,7 @@ std::vector<CommandBarView::ScoredTab> C
+@@ -1338,7 +1354,7 @@
          continue;
        }
        content::WebContents* contents = tab->GetContents();
@@ -391,7 +375,7 @@
        int score = 1;
        if (!terms.empty()) {
          score = ScoreTab(terms, contents->GetTitle(), url);
-@@ -1325,7 +1341,7 @@ CommandBarView::Entry CommandBarView::Cr
+@@ -1364,7 +1380,7 @@
    Entry entry;
    entry.tab = tab->GetHandle();
    content::WebContents* contents = tab->GetContents();
@@ -400,7 +384,7 @@
    entry.title = contents->GetTitle();
    if (entry.title.empty()) {
      entry.title = FormatUrlForDisplay(url);
-@@ -1411,7 +1427,7 @@ CommandBarView::Entry CommandBarView::Cr
+@@ -1450,7 +1466,7 @@
    content::WebContents* contents = tab->GetContents();
    AutocompleteMatch match(nullptr, 0, false,
                            omnibox::AutocompleteMatchType::kHistoryUrl);

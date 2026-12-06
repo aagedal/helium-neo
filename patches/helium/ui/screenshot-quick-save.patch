@@ -331,7 +331,7 @@
 +}  // namespace sharing_hub
 --- a/chrome/browser/ui/views/sharing_hub/BUILD.gn
 +++ b/chrome/browser/ui/views/sharing_hub/BUILD.gn
-@@ -11,6 +11,7 @@ source_set("sharing_hub") {
+@@ -11,6 +11,7 @@
    public = [
      "preview_view.h",
      "screenshot/screenshot_captured_bubble.h",
@@ -339,7 +339,7 @@
      "sharing_hub_bubble_util.h",
    ]
    public_deps = [
-@@ -37,11 +38,15 @@ source_set("impl") {
+@@ -37,11 +38,15 @@
    sources = [
      "preview_view.cc",
      "screenshot/screenshot_captured_bubble.cc",
@@ -373,7 +373,7 @@
  }  // namespace content
  
  namespace views {
-@@ -40,6 +40,16 @@ namespace sharing_hub {
+@@ -40,6 +40,16 @@
  
  struct ScreenshotExport;
  
@@ -390,7 +390,7 @@
  class ScreenshotCapturedBubble : public LocationBarBubbleDelegateView,
                                   public views::TextfieldController,
                                   public views::ViewObserver,
-@@ -50,7 +60,8 @@ class ScreenshotCapturedBubble : public
+@@ -50,7 +60,8 @@
    ScreenshotCapturedBubble(views::BubbleAnchor anchor,
                             content::WebContents* web_contents,
                             const image_editor::ScreenshotCaptureResult& capture,
@@ -400,7 +400,7 @@
    ~ScreenshotCapturedBubble() override;
  
    // Shows the bubble over the top right of the anchor, the browser window in
-@@ -68,9 +79,8 @@ class ScreenshotCapturedBubble : public
+@@ -68,9 +79,8 @@
    void AutofillPostDetails(const std::string& permalink);
    void ContentsChanged(views::Textfield* sender,
                         const std::u16string& new_contents) override;
@@ -411,7 +411,7 @@
    void UpdateFolderLabel();
    void FileSelected(const ui::SelectedFileInfo& file, int index) override;
    void FileSelectionCanceled() override;
-@@ -83,10 +93,14 @@ class ScreenshotCapturedBubble : public
+@@ -84,10 +94,14 @@
    void OnViewBlurred(views::View* view) override;
    void CopyrightLanguageChanged();
    void PreserveHDRChanged();
@@ -429,7 +429,7 @@
  
    // Source details are frozen with the snapshot, never read from a later page.
    const image_editor::ScreenshotCaptureResult capture_;
-@@ -117,11 +131,9 @@ class ScreenshotCapturedBubble : public
+@@ -119,11 +133,9 @@
    // Source, credit, description, alt text, and source record headings.
    std::vector<raw_ptr<views::Label>> metadata_headings_;
    raw_ptr<views::Checkbox> bundle_ = nullptr;
@@ -455,7 +455,7 @@
  #include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
  #include "ui/shell_dialogs/selected_file_info.h"
  #include "base/json/json_reader.h"
-@@ -19,19 +19,17 @@
+@@ -19,19 +20,17 @@
  #include "base/values.h"
  #include "chrome/browser/profiles/profile.h"
  #include "chrome/browser/sharing_hub/sharing_hub_features.h"
@@ -479,7 +479,7 @@
  #include "ui/base/clipboard/scoped_clipboard_writer.h"
  #include "ui/base/l10n/l10n_util.h"
  #include "ui/base/metadata/metadata_impl_macros.h"
-@@ -50,7 +48,6 @@
+@@ -51,7 +50,6 @@
  #include "ui/views/controls/textfield/textfield.h"
  #include "ui/views/layout/box_layout.h"
  #include "ui/views/style/typography.h"
@@ -487,7 +487,7 @@
  
  namespace sharing_hub {
  namespace {
-@@ -90,19 +87,57 @@ views::Textfield* AddField(views::View*
+@@ -91,19 +89,57 @@
  
  }  // namespace
  
@@ -548,7 +548,7 @@
    set_close_on_deactivate(false);
    set_fixed_width(std::clamp(capture_.screen_bounds.width() - 32, 320, 940));
  }
-@@ -288,11 +323,6 @@ void ScreenshotCapturedBubble::Init() {
+@@ -296,11 +332,6 @@
    bundle_ = options->AddChildView(std::make_unique<views::Checkbox>(
        l10n_util::GetStringUTF16(IDS_NEO_CAPTURE_BUNDLE)));
    bundle_->SetChecked(prefs->GetBoolean(kScreenshotBundlePref));
@@ -560,7 +560,7 @@
    folder_label_ = AddLabel(options, std::u16string(), column_width_);
    folder_label_->SetSelectable(true);
    UpdateFolderLabel();
-@@ -403,9 +433,9 @@ void ScreenshotCapturedBubble::Init() {
+@@ -411,9 +442,9 @@
                            weak_factory_.GetWeakPtr()),
        l10n_util::GetStringUTF16(IDS_NEO_CAPTURE_COPY)));
    save_ = row->AddChildView(std::make_unique<views::MdTextButton>(
@@ -572,7 +572,7 @@
    save_->SetStyle(ui::ButtonStyle::kProminent);
  }
  
-@@ -616,23 +646,7 @@ void ScreenshotCapturedBubble::UpdateMet
+@@ -629,23 +660,7 @@
  }
  
  base::DictValue ScreenshotCapturedBubble::AutomaticFields() const {
@@ -597,7 +597,7 @@
  }
  
  base::DictValue ScreenshotCapturedBubble::UserFields() const {
-@@ -678,14 +692,6 @@ base::DictValue ScreenshotCapturedBubble
+@@ -691,14 +706,6 @@
    return user;
  }
  
@@ -612,7 +612,7 @@
  void ScreenshotCapturedBubble::UpdateFolderLabel() {
    if (!web_contents_)
      return;
-@@ -718,31 +724,46 @@ void ScreenshotCapturedBubble::FileSelec
+@@ -731,31 +738,46 @@
        ->GetPrefs()->SetFilePath(kScreenshotDirectoryPref, file.path());
    UpdateFolderLabel();
    SizeToContents();
@@ -671,8 +671,7 @@
      return;
    }
    auto automatic = AutomaticFields();
-@@ -756,26 +777,14 @@ void ScreenshotCapturedBubble::SaveCaptu
-                    base::UTF16ToUTF8(captured_by_->GetText()));
+@@ -770,25 +792,13 @@
    if (format_user_selected_ || !(hdr_detected_ && preserve_hdr_->GetChecked()))
      prefs->SetInteger(kScreenshotFormatPref, static_cast<int>(format));
    prefs->SetBoolean(kScreenshotBundlePref, bundle);
@@ -699,7 +698,7 @@
    base::ThreadPool::PostTaskAndReplyWithResult(
        FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
        base::BindOnce(&CreateScreenshotExport,
-@@ -788,86 +797,111 @@ void ScreenshotCapturedBubble::SaveCaptu
+@@ -802,86 +812,111 @@
  }
  
  void ScreenshotCapturedBubble::ExportReady(ScreenshotExport result) {
@@ -724,25 +723,8 @@
 +                                .value());
 +  if (new_name == name) {
 +    WriteFile(std::move(result.bytes));
-     return;
-   }
--  // A blob avoids URL/IPC length limits and the extra base64 copy for large
--  // images.
--  // BrowserContext posts the span to IO without owning its bytes. Keep them
--  // in the callback until blob creation finishes, even if this bubble closes.
--  auto owned_archive = std::make_unique<std::string>(std::move(result.bytes));
--  const auto data = base::as_byte_span(*owned_archive);
--  web_contents_->GetBrowserContext()->CreateMemoryBackedBlob(
--      data, result.mime_type,
--      base::BindOnce(&ScreenshotCapturedBubble::BlobReady,
--                     weak_factory_.GetWeakPtr(), std::move(owned_archive),
--                     std::move(result.extension)));
--}
--
--void ScreenshotCapturedBubble::BlobReady(
--    std::unique_ptr<std::string> archive,
--    std::string extension,
--    std::unique_ptr<content::BlobHandle> blob) {
++    return;
++  }
 +  // Decouple the rename -> atomic write continuation from the bubble's lifetime
 +  // so closing the bubble mid-rename never leaves old bytes under a new
 +  // extension.
@@ -790,8 +772,25 @@
 +  if (result != download::DownloadItem::SUCCESS) {
 +    save_->SetEnabled(true);
 +    ShowStatus(IDS_NEO_CAPTURE_UPDATE_FAILED);
-+    return;
-+  }
+     return;
+   }
+-  // A blob avoids URL/IPC length limits and the extra base64 copy for large
+-  // images.
+-  // BrowserContext posts the span to IO without owning its bytes. Keep them
+-  // in the callback until blob creation finishes, even if this bubble closes.
+-  auto owned_archive = std::make_unique<std::string>(std::move(result.bytes));
+-  const auto data = base::as_byte_span(*owned_archive);
+-  web_contents_->GetBrowserContext()->CreateMemoryBackedBlob(
+-      data, result.mime_type,
+-      base::BindOnce(&ScreenshotCapturedBubble::BlobReady,
+-                     weak_factory_.GetWeakPtr(), std::move(owned_archive),
+-                     std::move(result.extension)));
+-}
+-
+-void ScreenshotCapturedBubble::BlobReady(
+-    std::unique_ptr<std::string> archive,
+-    std::string extension,
+-    std::unique_ptr<content::BlobHandle> blob) {
 +  WriteFile(std::move(bytes));
 +}
 +
@@ -895,7 +894,7 @@
  #include "base/memory/raw_ref.h"
  #include "build/build_config.h"
  #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
-@@ -49,10 +51,12 @@ class SharingHubWindowController {
+@@ -49,10 +51,12 @@
    SharingHubBubbleView* ShowSharingHubBubble(share::ShareAttempt attempt);
  #endif
  
@@ -912,7 +911,7 @@
    friend class ui::ScopedUnownedUserData<SharingHubWindowController>;
 --- a/chrome/browser/ui/sharing_hub/sharing_hub_window_controller.cc
 +++ b/chrome/browser/ui/sharing_hub/sharing_hub_window_controller.cc
-@@ -62,7 +62,8 @@ SharingHubBubbleView* SharingHubWindowCo
+@@ -62,7 +62,8 @@
  ScreenshotCapturedBubble*
  SharingHubWindowController::ShowScreenshotCapturedBubble(
      content::WebContents* contents,
@@ -922,7 +921,7 @@
    // In frameless mode, a bubble anchored in the toolbar would reveal it.
    BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(&*browser_);
    const bool overlay =
-@@ -72,7 +73,8 @@ SharingHubWindowController::ShowScreensh
+@@ -72,7 +73,8 @@
                                               ->GetBubbleAnchor(std::nullopt);
    auto bubble = std::make_unique<ScreenshotCapturedBubble>(
        anchor, contents, capture,
@@ -946,7 +945,7 @@
  #include "chrome/grit/generated_resources.h"
  #include "content/public/browser/web_contents.h"
  #include "ui/base/l10n/l10n_util.h"
-@@ -31,13 +29,9 @@ ScreenshotCapturedBubbleController* Scre
+@@ -31,13 +29,9 @@
  
  void ScreenshotCapturedBubbleController::ShowBubble(
      const image_editor::ScreenshotCaptureResult& image) {
@@ -965,7 +964,7 @@
  void ScreenshotCapturedBubbleController::HideBubble() {
 --- a/chrome/browser/sharing_hub/sharing_hub_features.h
 +++ b/chrome/browser/sharing_hub/sharing_hub_features.h
-@@ -46,7 +46,6 @@ BASE_DECLARE_FEATURE(kDesktopScreenshots
+@@ -46,7 +46,6 @@
  inline constexpr char kScreenshotFormatPref[] = "helium.screenshot_format";
  inline constexpr char kScreenshotBundlePref[] = "helium.screenshot_bundle";
  inline constexpr char kScreenshotCapturedByPref[] = "helium.screenshot_captured_by";
@@ -975,7 +974,7 @@
      "helium.screenshot_preserve_hdr";
 --- a/chrome/browser/sharing_hub/sharing_hub_features.cc
 +++ b/chrome/browser/sharing_hub/sharing_hub_features.cc
-@@ -77,7 +77,6 @@ void RegisterProfilePrefs(PrefRegistrySi
+@@ -77,7 +77,6 @@
    registry->RegisterBooleanPref(prefs::kDesktopSharingHubEnabled, true);
    registry->RegisterIntegerPref(kScreenshotFormatPref, 0);
    registry->RegisterBooleanPref(kScreenshotBundlePref, false);
@@ -1004,7 +1003,7 @@
  namespace views {
  class ImageView;
  }  // namespace views
-@@ -31,14 +36,22 @@ class HeliumDownloadOverlay : public vie
+@@ -31,7 +36,7 @@
                                public download::DownloadItem::Observer {
   public:
    // Shows the overlay for `item`, which must be complete, in place of the one
@@ -1013,7 +1012,7 @@
    static void Show(BrowserView* browser_view, download::DownloadItem* item);
  
    // Suppresses showing the overlay for `item` until post-processing finishes.
-   static void SetOverlaySuppressed(download::DownloadItem* item,
+@@ -39,6 +44,14 @@
                                     bool suppressed);
    static bool IsOverlaySuppressed(download::DownloadItem* item);
  
@@ -1028,7 +1027,7 @@
    HeliumDownloadOverlay(const HeliumDownloadOverlay&) = delete;
    HeliumDownloadOverlay& operator=(const HeliumDownloadOverlay&) = delete;
    ~HeliumDownloadOverlay() override;
-@@ -52,6 +65,7 @@ class HeliumDownloadOverlay : public vie
+@@ -57,6 +70,7 @@
    void Open();
    void ShowInFolder();
    void StartDrag();
@@ -1036,13 +1035,14 @@
    void SetHovered(bool hovered);
    void OnFileIconLoaded(gfx::Image icon);
    void Close();
-@@ -68,5 +82,6 @@ class HeliumDownloadOverlay : public vie
+@@ -71,6 +85,7 @@
    base::CancelableTaskTracker icon_tracker_;
    bool closing_ = false;
    bool dragging_ = false;
 +  bool running_extra_action_ = false;
    base::WeakPtrFactory<HeliumDownloadOverlay> weak_factory_{this};
  };
+ 
 --- a/chrome/browser/ui/views/download/bubble/helium_download_overlay.cc
 +++ b/chrome/browser/ui/views/download/bubble/helium_download_overlay.cc
 @@ -4,11 +4,13 @@
@@ -1059,7 +1059,7 @@
  #include "base/no_destructor.h"
  #include "base/supports_user_data.h"
  #include "base/task/single_thread_task_runner.h"
-@@ -25,11 +27,13 @@
+@@ -26,11 +28,13 @@
  #include "ui/base/mojom/dialog_button.mojom.h"
  #include "ui/display/screen.h"
  #include "ui/gfx/text_elider.h"
@@ -1073,8 +1073,7 @@
  #include "ui/views/layout/box_layout.h"
  #include "ui/views/view_class_properties.h"
  
-@@ -41,6 +45,19 @@ constexpr int kFileIconSize = 32;
- constexpr int kButtonIconSize = 18;
+@@ -43,6 +47,19 @@
  constexpr int kMaxNameWidth = 220;
  constexpr base::TimeDelta kCloseDelay = base::Seconds(6);
  constexpr char kSuppressedKey[] = "helium_download_overlay_suppressed";
@@ -1093,7 +1092,9 @@
 +};
  
  struct OverlaySuppressed : public base::SupportsUserData::Data {};
-@@ -144,5 +161,8 @@ void HeliumDownloadOverlay::Show(Browser
+ 
+@@ -150,6 +167,9 @@
+   }
    CHECK_EQ(item->GetState(), download::DownloadItem::COMPLETE);
    if (auto it = Overlays().find(browser_view); it != Overlays().end()) {
 +    if (it->second->item_ == item && !it->second->closing_) {
@@ -1102,7 +1103,7 @@
      it->second->Close();
    }
    auto* overlay = new HeliumDownloadOverlay(browser_view, item);
-@@ -154,6 +174,16 @@ void HeliumDownloadOverlay::Show(Browser
+@@ -164,6 +184,16 @@
                       overlay->weak_factory_.GetWeakPtr()));
  }
  
@@ -1119,7 +1120,7 @@
  HeliumDownloadOverlay::HeliumDownloadOverlay(BrowserView* browser_view,
                                               download::DownloadItem* item)
      : views::BubbleDialogDelegate(browser_view, views::BubbleBorder::FLOAT),
-@@ -219,6 +249,22 @@ HeliumDownloadOverlay::HeliumDownloadOve
+@@ -229,6 +259,22 @@
    drag->GetViewAccessibility().SetName(l10n_util::GetStringFUTF16(
        IDS_HELIUM_DOWNLOAD_OVERLAY_DRAG_ACCESSIBILITY, file_name));
  
@@ -1142,7 +1143,7 @@
    SetContentsView(std::move(contents));
  
    IconManager* icon_manager = g_browser_process->icon_manager();
-@@ -329,6 +375,24 @@ void HeliumDownloadOverlay::StartDrag()
+@@ -338,6 +384,24 @@
    }
  }
  
@@ -1167,7 +1168,9 @@
  void HeliumDownloadOverlay::SetHovered(bool hovered) {
    if (hovered) {
      close_timer_.Stop();
-@@ -369,4 +433,9 @@ void HeliumDownloadOverlay::OnClosed(vie
+@@ -373,6 +437,11 @@
+   close_timer_.Stop();
+   icon_tracker_.TryCancelAll();
    if (item_) {
 +    // Release large capture bitmaps/context once the overlay is dismissed
 +    // without launching the extra action.
@@ -1179,7 +1182,7 @@
    }
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -14806,7 +14806,7 @@ Check your passwords anytime in <ph name
+@@ -14814,7 +14814,7 @@
            Not supplied
          </message>
          <message name="IDS_NEO_CAPTURE_COPY_HELP" desc="Explains the difference between saving and copying a screenshot.">
@@ -1188,7 +1191,7 @@
          </message>
          <message name="IDS_NEO_CAPTURE_SELECTION_HINT" desc="Instructions displayed over the screenshot region selector.">
            Drag to select · Enter for visible page · Esc to cancel
-@@ -14874,33 +14874,39 @@ Check your passwords anytime in <ph name
+@@ -14882,33 +14882,39 @@
          <message name="IDS_NEO_CAPTURE_CAPTURED_BY" desc="Editable username of the person taking the screenshot, remembered for later captures.">
            Captured by (username)
          </message>

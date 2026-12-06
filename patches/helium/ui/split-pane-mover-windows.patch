@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/views/frame/BUILD.gn
 +++ b/chrome/browser/ui/views/frame/BUILD.gn
-@@ -3256,6 +3256,7 @@ source_set("multi_contents_view_impl") {
+@@ -3259,6 +3259,7 @@
      "//chrome/browser/ui:browser_element_identifiers",
      "//chrome/browser/ui:sad_tab",
      "//chrome/browser/ui:view_ids",
@@ -10,7 +10,7 @@
      "//chrome/browser/ui/tabs:tab_strip",
 --- a/chrome/browser/ui/views/frame/multi_contents_view.cc
 +++ b/chrome/browser/ui/views/frame/multi_contents_view.cc
-@@ -434,6 +434,15 @@ void MultiContentsView::ExecuteOnEachVis
+@@ -437,6 +437,15 @@
    }
  }
  
@@ -28,7 +28,7 @@
    if (pane_count_ == 2) {
 --- a/chrome/browser/ui/views/frame/multi_contents_view.h
 +++ b/chrome/browser/ui/views/frame/multi_contents_view.h
-@@ -188,6 +188,7 @@ class MultiContentsView
+@@ -188,6 +188,7 @@
    void EqualizeDivider(size_t divider, bool whole_container);
  
    // views::View:
@@ -46,8 +46,7 @@
  #include <utility>
  #include <vector>
  
-@@ -13,8 +14,11 @@
- #include "base/task/sequenced_task_runner.h"
+@@ -14,7 +15,10 @@
  #include "build/build_config.h"
  #include "cc/paint/paint_flags.h"
  #include "chrome/app/vector_icons/vector_icons.h"
@@ -58,7 +57,7 @@
  #include "chrome/browser/ui/views/frame/contents_container_view.h"
  #include "chrome/browser/ui/views/frame/multi_contents_resize_area.h"
  #include "chrome/browser/ui/views/frame/multi_contents_view.h"
-@@ -54,7 +59,9 @@ constexpr float kSwapAreaEnd = 0.7f;
+@@ -55,6 +59,8 @@
  // Width of the band along the border of the split where a pane is dropped
  // along that whole side.
  constexpr int kSplitEdgeZone = 24;
@@ -67,8 +66,7 @@
  constexpr int kModifiers = ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN |
                             ui::EF_ALT_DOWN | ui::EF_COMMAND_DOWN;
  #if BUILDFLAG(IS_MAC)
- constexpr int kRevealModifiers = ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN;
-@@ -87,6 +94,145 @@ class Indicator : public views::View {
+@@ -92,6 +98,145 @@
  BEGIN_METADATA(Indicator)
  END_METADATA
  
@@ -214,14 +212,15 @@
  std::unique_ptr<views::Widget> CreatePopup(views::Widget* parent,
                                             bool accept_events) {
    auto widget = std::make_unique<views::Widget>();
-@@ -172,12 +289,14 @@ SplitPaneMover::SplitPaneMover(MultiCont
+@@ -176,6 +321,7 @@
+ 
  SplitPaneMover::~SplitPaneMover() {
    dragging_ = false;
 +  reveal_timer_.Stop();
    widget_observation_.Reset();
    event_monitor_.reset();
    handle_widget_.reset();
-   indicator_widget_.reset();
+@@ -183,6 +329,7 @@
  }
  
  void SplitPaneMover::Reset() {
@@ -229,8 +228,7 @@
    if (dragging_ && handle_widget_) {
      // Ends the drag through OnDragEnded().
      handle_widget_->ReleaseCapture();
-@@ -214,11 +332,7 @@ void SplitPaneMover::OnWidgetDestroying(
-   widget_observation_.Reset();
+@@ -219,10 +366,6 @@
  }
  
  void SplitPaneMover::OnEvent(const ui::Event& event) {
@@ -241,7 +239,7 @@
    int flags = event.flags();
    if (event.IsKeyEvent()) {
      const ui::KeyEvent* key = event.AsKeyEvent();
-@@ -214,8 +328,25 @@ void SplitPaneMover::OnEvent(const ui::E
+@@ -255,8 +398,25 @@
            break;
        }
      }
@@ -268,7 +266,7 @@
  }
  
  void SplitPaneMover::StartMonitoring() {
-@@ -261,43 +392,76 @@ void SplitPaneMover::UpdateHandle(bool m
+@@ -310,43 +470,76 @@
  
  std::optional<size_t> SplitPaneMover::PaneAt(
      const gfx::Point& point_in_screen) const {
@@ -369,7 +367,7 @@
    const bool rtl = base::i18n::IsRTL();
    // Close to the border of the split, the pane goes along that whole side,
    // unless it is there already.
-@@ -327,25 +478,7 @@ std::optional<SplitPaneMover::Target> Sp
+@@ -376,25 +569,7 @@
    if (bounds.IsEmpty()) {
      return std::nullopt;
    }
@@ -396,7 +394,7 @@
  }
  
  void SplitPaneMover::OnDragStarted() {
-@@ -388,7 +521,24 @@ void SplitPaneMover::OnDragged(const gfx
+@@ -460,7 +635,24 @@
      ShowIndicator(bounds);
      return;
    }
@@ -422,10 +420,7 @@
    if (target_->edge) {
      const bool rtl = base::i18n::IsRTL();
      switch (*target_->edge) {
-@@ -513,9 +656,13 @@ std::optional<SplitPaneMover::Rearrangem
- }
- 
- void SplitPaneMover::Apply(tabs::TabHandle dragged_tab,
+@@ -599,6 +791,10 @@
                             std::optional<split_tabs::SplitTabId> dragged_split,
                             size_t pane,
                             const Target& target) {
@@ -436,8 +431,7 @@
    const tabs::TabInterface* active = tab_strip_model_->GetActiveTab();
    if (!active || !active->GetSplit() || !dragged_split ||
        *active->GetSplit() != *dragged_split) {
-@@ -525,4 +672,41 @@ void SplitPaneMover::Apply(size_t pane,
-       }
+@@ -624,3 +820,40 @@
      }
    }
  }
@@ -480,7 +474,7 @@
 +}
 --- a/chrome/browser/ui/views/frame/split_pane_mover.h
 +++ b/chrome/browser/ui/views/frame/split_pane_mover.h
-@@ -11,15 +11,18 @@
+@@ -11,6 +11,7 @@
  
  #include "base/memory/raw_ptr.h"
  #include "base/memory/weak_ptr.h"
@@ -488,9 +482,7 @@
  #include "base/scoped_observation.h"
  #include "components/split_tabs/split_layout_tree.h"
  #include "components/split_tabs/split_tab_id.h"
- #include "components/tabs/public/tab_interface.h"
- #include "ui/events/event_observer.h"
- #include "ui/gfx/geometry/point.h"
+@@ -20,6 +21,8 @@
  #include "ui/gfx/geometry/rect.h"
  #include "ui/views/widget/widget_observer.h"
  
@@ -499,7 +491,7 @@
  class MultiContentsView;
  class TabStripModel;
  
-@@ -28,11 +30,13 @@ class EventMonitor;
+@@ -28,11 +31,13 @@
  class Widget;
  }  // namespace views
  
@@ -518,7 +510,7 @@
  class SplitPaneMover : public ui::EventObserver, public views::WidgetObserver {
   public:
    SplitPaneMover(MultiContentsView* multi_contents_view,
-@@ -52,11 +56,18 @@ class SplitPaneMover : public ui::EventO
+@@ -57,13 +62,20 @@
  
    // Where a dragged pane goes: beside `pane`, or in its place if `edge` is
    // nullopt. With `split_edge`, it goes along `edge` of the whole split
@@ -539,7 +531,9 @@
 +             a.window.get() == b.window.get();
 +    }
    };
-@@ -76,6 +82,9 @@ class SplitPaneMover : public ui::EventO
+ 
+   // The panes of the split after a move, and the position of the moved one.
+@@ -81,6 +93,9 @@
    // The area the panes share.
    gfx::Rect SplitBoundsInScreen() const;
    std::optional<Target> TargetAt(const gfx::Point& point_in_screen) const;
@@ -549,10 +543,7 @@
  
    // Called by the handle.
    void OnDragStarted();
-@@ -90,17 +99,23 @@ class SplitPaneMover : public ui::EventO
-                                          const Target& target) const;
-   // Moves or swaps the dragged pane.
-   void Apply(tabs::TabHandle dragged_tab,
+@@ -98,6 +113,10 @@
               std::optional<split_tabs::SplitTabId> dragged_split,
               size_t pane,
               const Target& target);
@@ -563,8 +554,7 @@
  
    const raw_ptr<MultiContentsView> multi_contents_view_;
    const raw_ptr<TabStripModel> tab_strip_model_;
-   base::ScopedObservation<views::Widget, views::WidgetObserver>
-       widget_observation_{this};
+@@ -106,6 +125,8 @@
    std::unique_ptr<views::EventMonitor> event_monitor_;
    std::unique_ptr<views::Widget> handle_widget_;
    std::unique_ptr<views::Widget> indicator_widget_;

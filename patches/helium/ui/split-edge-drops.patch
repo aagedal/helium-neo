@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
-@@ -3714,7 +3714,7 @@ bool TabStripModel::SetSplitPanes(split_
+@@ -3750,7 +3750,7 @@
  
  bool TabStripModel::InsertTabIntoSplit(split_tabs::SplitTabId split_id,
                                         int index,
@@ -9,7 +9,7 @@
                                         split_tabs::SplitEdge edge) {
    if (!ContainsSplit(split_id) || !ContainsIndex(index) ||
        GetTabAtIndex(index)->IsSplit()) {
-@@ -3726,12 +3726,17 @@ bool TabStripModel::InsertTabIntoSplit(s
+@@ -3762,12 +3762,17 @@
      return false;
    }
    split_tabs::SplitLayoutTree tree = data->visual_data()->GetTree(tabs.size());
@@ -35,7 +35,7 @@
    return SetSplitPanes(split_id, tabs, std::move(tree));
 --- a/chrome/browser/ui/tabs/tab_strip_model.h
 +++ b/chrome/browser/ui/tabs/tab_strip_model.h
-@@ -752,12 +752,12 @@ class TabStripModel {
+@@ -752,12 +752,12 @@
                       split_tabs::SplitLayoutTree tree);
  
    // Adds the tab at `index`, which must not be in a split, to `split_id` on
@@ -54,7 +54,7 @@
    TabGroupModel* group_model() const { return group_model_.get(); }
 --- a/chrome/browser/ui/views/frame/browser_view.cc
 +++ b/chrome/browser/ui/views/frame/browser_view.cc
-@@ -3285,6 +3285,17 @@ void BrowserView::TabDraggingStatusChang
+@@ -3318,6 +3318,17 @@
  #endif
  }
  
@@ -72,7 +72,7 @@
  TabDragTarget* BrowserView::GetTabDragTarget(
      const gfx::Point& point_in_screen) {
    if (ShouldDrawVerticalTabStrip()) {
-@@ -3301,8 +3309,8 @@ TabDragTarget* BrowserView::GetTabDragTa
+@@ -3334,8 +3345,8 @@
        return target;
      }
    }
@@ -83,7 +83,7 @@
      return nullptr;
    }
    if (!multi_contents_view_->GetBoundsInScreen().Contains(point_in_screen)) {
-@@ -4108,12 +4116,18 @@ void BrowserView::PreHandleDragUpdate(co
+@@ -4141,12 +4152,18 @@
      // is in a split.
      const bool is_in_split_view =
          browser_->GetTabStripModel()->GetActiveTab()->IsSplit();
@@ -108,7 +108,7 @@
  
 --- a/chrome/browser/ui/views/frame/browser_view.h
 +++ b/chrome/browser/ui/views/frame/browser_view.h
-@@ -877,6 +877,8 @@ class BrowserView : public BrowserWindow
+@@ -877,6 +877,8 @@
  
    // Returns a `TabDragHandler`, if any available, to handle a tab drag.
    TabDragTarget* GetTabDragTarget(const gfx::Point& point_in_screen);
@@ -127,7 +127,7 @@
  #include "base/task/sequenced_task_runner.h"
  #include "chrome/browser/sessions/session_service.h"
  #include "chrome/browser/sessions/session_service_factory.h"
-@@ -137,13 +138,32 @@ void MultiContentsViewDelegateImpl::Resi
+@@ -137,13 +138,32 @@
    }
  }
  
@@ -161,7 +161,7 @@
  
    // Disallow javascript: URLs to prevent self-XSS.
    std::vector<GURL> filtered_urls;
-@@ -156,9 +176,12 @@ void MultiContentsViewDelegateImpl::Hand
+@@ -156,9 +176,12 @@
    }
  
    // Insert the tab before or after the active tab, according to the drop side.
@@ -176,7 +176,7 @@
  
    const split_tabs::SplitTabVisualData split_data(
        side == MultiContentsDropTargetView::DropSide::BOTTOM
-@@ -184,6 +207,23 @@ void MultiContentsViewDelegateImpl::Hand
+@@ -184,6 +207,23 @@
      return;
    }
  
@@ -200,7 +200,7 @@
    // Create a split with the previously active tab, which should be before or
    // after the newly created tab.
    tab_strip_model_->AddToNewSplit(
-@@ -195,7 +235,8 @@ void MultiContentsViewDelegateImpl::Hand
+@@ -195,7 +235,8 @@
  void MultiContentsViewDelegateImpl::HandleTabDrop(
      MultiContentsDropTargetView::DropSide side,
      TabDragTarget::DragController& drag_controller) {
@@ -210,7 +210,7 @@
  
    const split_tabs::SplitTabVisualData split_data(
        side == MultiContentsDropTargetView::DropSide::BOTTOM
-@@ -207,16 +248,30 @@ void MultiContentsViewDelegateImpl::Hand
+@@ -207,16 +248,30 @@
            drag_controller.GetSessionData().source_view_index_);
  
    // Insert the tab next to the currently active tab, add it to a split,
@@ -246,7 +246,7 @@
        split_tabs::SplitTabCreatedSource::kDragAndDropTab);
 --- a/chrome/browser/ui/views/frame/multi_contents_view_drop_target_controller.cc
 +++ b/chrome/browser/ui/views/frame/multi_contents_view_drop_target_controller.cc
-@@ -282,7 +282,7 @@ MultiContentsViewDropTargetController::R
+@@ -282,7 +282,7 @@
  void MultiContentsViewDropTargetController::OnWebContentsDragUpdate(
      const content::DropData& data,
      const gfx::Point& point,
@@ -255,7 +255,7 @@
    hide_drop_target_timer_.Stop();
    // "Drag update" events can still be delivered even if the point is out of the
    // contents area, particularly while the drop target is animating in and
-@@ -292,7 +292,7 @@ void MultiContentsViewDropTargetControll
+@@ -292,7 +292,7 @@
      return;
    }
    if (data.url_infos.empty() || !data.url_infos.front().url.IsStandard() ||
@@ -266,7 +266,7 @@
    }
 --- a/chrome/browser/ui/views/frame/multi_contents_view_drop_target_controller.h
 +++ b/chrome/browser/ui/views/frame/multi_contents_view_drop_target_controller.h
-@@ -85,10 +85,11 @@ class MultiContentsViewDropTargetControl
+@@ -85,10 +85,11 @@
        base::OnceClosure callback) override;
  
    // Handles a drag within the web contents area.
@@ -282,7 +282,7 @@
  
 --- a/components/split_tabs/split_layout_tree.cc
 +++ b/components/split_tabs/split_layout_tree.cc
-@@ -425,6 +425,34 @@ size_t SplitLayoutTree::InsertPane(size_
+@@ -425,6 +425,34 @@
    return before ? pane : pane + 1;
  }
  
@@ -319,7 +319,7 @@
    SplitLayoutNode root = root_;
 --- a/components/split_tabs/split_layout_tree.h
 +++ b/components/split_tabs/split_layout_tree.h
-@@ -124,6 +124,11 @@ class SplitLayoutTree {
+@@ -124,6 +124,11 @@
    // pane's index. The panes after it shift by one.
    size_t InsertPane(size_t pane, SplitEdge edge);
  

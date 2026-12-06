@@ -63,8 +63,8 @@ def test_build_dependencies_survive_both_pruning_passes(tmp_path):
              'third_party/rust/chromium_crates_io/vendor/windows_aarch64_msvc-1/lib.a')
     for path in paths:
         write(tmp_path, path)
-    removed = write(tmp_path, 'third_party/hunspell/tests/unneeded.bin')
-    metadata = write(tmp_path, 'third_party/hunspell/tests/BUILD.gn')
+    removed = write(tmp_path, 'third_party/sqlite/src/test/unneeded.bin')
+    metadata = write(tmp_path, 'third_party/sqlite/src/test/BUILD.gn')
     explicit = write(tmp_path, 'unneeded.bin')
     prune_binaries.prune_dirs(tmp_path, False, None, keep_build_dependencies=True)
     missing = prune_binaries.prune_files(tmp_path, (*paths, 'unneeded.bin'),

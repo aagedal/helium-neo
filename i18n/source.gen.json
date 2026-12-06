@@ -78,96 +78,6 @@
     "message": "To continue importing data, first close the browser you're importing from."
   },
   {
-    "name": "IDS_CONTAINERS_DEFAULT_PERSONAL_NAME",
-    "source": "brave/components/resources/containers_strings.grdp",
-    "context": "Default name for the Personal browsing container",
-    "message": "Personal"
-  },
-  {
-    "name": "IDS_CONTAINERS_DEFAULT_WORK_NAME",
-    "source": "brave/components/resources/containers_strings.grdp",
-    "context": "Default name for the Work browsing container",
-    "message": "Work"
-  },
-  {
-    "name": "IDS_CONTAINERS_DEFAULT_SOCIAL_NAME",
-    "source": "brave/components/resources/containers_strings.grdp",
-    "context": "Default name for the Social browsing container",
-    "message": "Social"
-  },
-  {
-    "name": "IDS_CONTAINERS_DEFAULT_SCHOOL_NAME",
-    "source": "brave/components/resources/containers_strings.grdp",
-    "context": "Default name for the School browsing container",
-    "message": "School"
-  },
-  {
-    "name": "IDS_CXMENU_NO_CONTAINER",
-    "source": "brave/app/containers_strings.grdp",
-    "context": "The label of the 'No container' context menu item, indicating that the tab is not in any container",
-    "message": "No container"
-  },
-  {
-    "name": "IDS_CXMENU_OPEN_IN_CONTAINER",
-    "source": "brave/app/containers_strings.grdp",
-    "context": "The label of the 'Open in Container' context menu item",
-    "message": "Open in container"
-  },
-  {
-    "name": "IDS_CXMENU_OPEN_LINK_IN_CONTAINER",
-    "source": "brave/app/containers_strings.grdp",
-    "context": "The label of the 'Open link in container' context menu item",
-    "message": "Open link in container"
-  },
-  {
-    "name": "IDS_CXMENU_OPEN_CONTAINERS_SETTINGS",
-    "source": "brave/app/containers_strings.grdp",
-    "context": "The label of the context menu item for opening the Containers settings page.",
-    "message": "Manage containers"
-  },
-  {
-    "name": "IDS_CXMENU_NEW_TEMPORARY_CONTAINER",
-    "source": "brave/app/containers_strings.grdp",
-    "context": "Creates a new local-only temporary container and opens the URL in it.",
-    "message": "New temporary container"
-  },
-  {
-    "name": "IDS_CXMENU_NO_CONTAINER",
-    "source": "brave/app/containers_strings.grdp",
-    "context": "The label of the 'No container' context menu item, indicating that the tab is not in any container",
-    "message": "No Container"
-  },
-  {
-    "name": "IDS_CXMENU_OPEN_IN_CONTAINER",
-    "source": "brave/app/containers_strings.grdp",
-    "context": "The label of the 'Open in Container' context menu item",
-    "message": "Open in Container"
-  },
-  {
-    "name": "IDS_CXMENU_OPEN_LINK_IN_CONTAINER",
-    "source": "brave/app/containers_strings.grdp",
-    "context": "The label of the 'Open link in container' context menu item",
-    "message": "Open Link in Container"
-  },
-  {
-    "name": "IDS_CXMENU_OPEN_CONTAINERS_SETTINGS",
-    "source": "brave/app/containers_strings.grdp",
-    "context": "The label of the context menu item for opening the Containers settings page.",
-    "message": "Manage Containers"
-  },
-  {
-    "name": "IDS_CXMENU_NEW_TEMPORARY_CONTAINER",
-    "source": "brave/app/containers_strings.grdp",
-    "context": "Creates a new local-only temporary container and opens the URL in it.",
-    "message": "New Temporary Container"
-  },
-  {
-    "name": "IDS_CONTAINERS_TEMPORARY_NAME",
-    "source": "brave/components/resources/containers_strings.grdp",
-    "context": "Name of a temporary container. The placeholder is a short random tag that tells temporary containers apart.",
-    "message": "Temporary <ph name=\"TAG\">$1<ex>3F9A</ex></ph>"
-  },
-  {
     "name": "IDS_SETTINGS_HELIUM_SERVICES",
     "source": "chrome/app/settings_strings.grdp",
     "context": "Name of the page which controls connectivity to Helium Neo services",
@@ -1144,13 +1054,13 @@
     "name": "IDS_SETTINGS_HELIUM_SERVICES_WEB_PUSH_DESCRIPTION",
     "source": "chrome/app/settings_strings.grdp",
     "context": "Description of the toggle for receiving web push notifications",
-    "message": "Websites you allow to send notifications can deliver them through a push server, even when they aren't open. Helium only connects to the push server while at least one website is subscribed. Push messages are end-to-end encrypted. When disabled, websites can't subscribe to push notifications."
+    "message": "Websites you allow to send notifications can deliver them through a push server, even when they aren't open. Helium Neo only connects to the push server while at least one website is subscribed. Push messages are end-to-end encrypted. When disabled, websites can't subscribe to push notifications."
   },
   {
     "name": "IDS_SETTINGS_HELIUM_SERVICES_PUSH_SERVER_HELIUM",
     "source": "chrome/app/settings_strings.grdp",
-    "context": "Radio button for using the default Helium push server",
-    "message": "Helium push server"
+    "context": "Radio button for using the default Helium Neo push server",
+    "message": "Helium Neo push server"
   },
   {
     "name": "IDS_SETTINGS_HELIUM_SERVICES_PUSH_SERVER_CUSTOM",
@@ -1222,13 +1132,13 @@
     "name": "IDS_SETTINGS_LANGUAGES_OFFER_TO_ENABLE_TRANSLATE_SUBLABEL",
     "source": "chrome/app/settings_strings.grdp",
     "context": "The sublabel of the check-box that enables the prompt to translate a page.",
-    "message": "When on, Helium will offer to translate sites into your preferred language. It can also automatically translate sites."
+    "message": "When on, Helium Neo will offer to translate sites into your preferred language. It can also automatically translate sites."
   },
   {
     "name": "IDS_SETTINGS_LANGUAGES_OFFER_TO_ENABLE_TRANSLATE_SUBLABEL_WITH_PDF",
     "source": "chrome/app/settings_strings.grdp",
     "context": "The sublabel of the check-box that enables the prompt to translate a page or PDF.",
-    "message": "When on, Helium will offer to translate sites and PDFs into your preferred language. It can also automatically translate sites."
+    "message": "When on, Helium Neo will offer to translate sites and PDFs into your preferred language. It can also automatically translate sites."
   },
   {
     "name": "IDS_SETTINGS_TRANSLATE_PAGE_TITLE",
@@ -1585,6 +1495,36 @@
     "message": "Show loading progress in the address bar"
   },
   {
+    "name": "IDS_HELIUM_APPROVE_UPDATE_MENU_ITEM",
+    "source": "chrome/app/chromium_strings.grd",
+    "context": "App menu item that installs a Helium Neo update that couldn't be installed automatically. macOS may ask for an administrator password. Mac-only.",
+    "message": "Update Helium Neo"
+  },
+  {
+    "name": "IDS_HELIUM_APPROVE_UPDATE_STATUS",
+    "source": "chrome/app/chromium_strings.grd",
+    "context": "Status on the About page when a Helium Neo update is waiting for the user to install it from the app menu. Mac-only.",
+    "message": "Version <ph name=\"VERSION\">$1<ex>0.22.1.1</ex></ph> needs your approval to install. Choose \"Update Helium Neo\" in the menu to continue."
+  },
+  {
+    "name": "IDS_CONTENT_CONTEXT_SYSTEM_TRANSLATE",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "The name of the macOS system Translate command in the content area context menu",
+    "message": "Translate “<ph name=\"SELECTION_TEXT\">$1<ex>Bonjour</ex></ph>”"
+  },
+  {
+    "name": "IDS_KEYCHAIN_STARTUP_ERROR",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Startup error shown when the browser cannot access its macOS Keychain encryption key.",
+    "message": "Helium Neo couldn't access the macOS Keychain. To protect your data, the browser will close. If prompted by macOS, allow access to Helium Neo's encryption key. Quit any other copies of Helium Neo, then reopen it."
+  },
+  {
+    "name": "IDS_SETTINGS_DEFAULT_BROWSER_SECONDARY",
+    "source": "chrome/app/settings_chromium_strings.grdp",
+    "context": "The text displayed when Helium Neo is launched on Linux, but has no existing .desktop file.",
+    "message": "Helium Neo cannot be set as default, because no <ph name=\"DESKTOP_FILENAME\">$1<ex>helium.desktop</ex></ph> file was found in any of: ~/.local/share/applications, /usr/share/applications, /usr/local/share/applications."
+  },
+  {
     "name": "IDS_NEO_CAPTURE_REVIEW_NOTICE",
     "source": "chrome/app/generated_resources.grd",
     "context": "Review notice for screenshot source suggestions.",
@@ -1599,7 +1539,7 @@
   {
     "name": "IDS_NEO_CAPTURE_POST_TEXT",
     "source": "chrome/app/generated_resources.grd",
-    "context": "Label for manually entered post text preserved in screenshot metadata.",
+    "context": "Label for post text preserved in screenshot metadata, suggested from the page when found and quoted in the description.",
     "message": "Post text (optional)"
   },
   {
@@ -1935,20 +1875,20 @@
   {
     "name": "IDS_NEO_CAPTURE_COPYRIGHT_LANGUAGE",
     "source": "chrome/app/generated_resources.grd",
-    "context": "Language selector for the formatted IPTC Copyright Notice source credit.",
-    "message": "Copyright text language"
+    "context": "Language selector for the formatted screenshot metadata text: description summary and IPTC Copyright Notice source credit. Remembered for all profiles.",
+    "message": "Metadata text language"
   },
   {
     "name": "IDS_NEO_CAPTURE_COPYRIGHT_ENGLISH",
     "source": "chrome/app/generated_resources.grd",
-    "context": "English screenshot credit format option.",
-    "message": "English — Screenshot"
+    "context": "English screenshot metadata text option, showing example words.",
+    "message": "English — Screenshot, Captured, Posted"
   },
   {
     "name": "IDS_NEO_CAPTURE_COPYRIGHT_NORWEGIAN",
     "source": "chrome/app/generated_resources.grd",
-    "context": "Norwegian screenshot credit format option, showing the Norwegian word for screenshot.",
-    "message": "Norsk — Skjermbilde"
+    "context": "Norwegian screenshot metadata text option, showing the Norwegian words for screenshot, captured and published.",
+    "message": "Norsk — Skjermbilde, Tatt, Publisert"
   },
   {
     "name": "IDS_NEO_REFRESH_MINUTE",
@@ -2281,34 +2221,442 @@
     "message": "Automatic export timed out and has been turned off. Text monitoring continues."
   },
   {
-    "name": "IDS_HELIUM_APPROVE_UPDATE_MENU_ITEM",
-    "source": "chrome/app/chromium_strings.grd",
-    "context": "App menu item that installs a Helium update that couldn't be installed automatically. macOS may ask for an administrator password. Mac-only.",
-    "message": "Update Helium"
+    "name": "IDS_PROFILE_PICKER_PROFILE_MENU_EXTERNAL_LINKS_TEXT",
+    "source": "chrome/app/profiles_strings.grdp",
+    "context": "Text of the profile card menu button that makes links from other apps open in this profile.",
+    "message": "Open links from other apps here"
   },
   {
-    "name": "IDS_HELIUM_APPROVE_UPDATE_STATUS",
-    "source": "chrome/app/chromium_strings.grd",
-    "context": "Status on the About page when a Helium update is waiting for the user to install it from the app menu. Mac-only.",
-    "message": "Version <ph name=\"VERSION\">$1<ex>0.22.1.1</ex></ph> needs your approval to install. Choose \"Update Helium\" in the menu to continue."
+    "name": "IDS_PROFILE_PICKER_PROFILE_MENU_STOP_EXTERNAL_LINKS_TEXT",
+    "source": "chrome/app/profiles_strings.grdp",
+    "context": "Text of the profile card menu button that stops links from other apps from always opening in this profile.",
+    "message": "Stop opening links from other apps here"
   },
   {
-    "name": "IDS_CONTENT_CONTEXT_SYSTEM_TRANSLATE",
+    "name": "IDS_PROFILE_PICKER_PROFILE_CARD_OPENS_EXTERNAL_LINKS",
+    "source": "chrome/app/profiles_strings.grdp",
+    "context": "Shown on a profile card when links from other apps open in that profile.",
+    "message": "Opens links from apps"
+  },
+  {
+    "name": "IDS_SETTINGS_OPEN_EXTERNAL_LINKS_IN_PROFILE",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Toggle in settings that makes links opened from other apps always open in the current profile. Off by default.",
+    "message": "Open links from other apps in this profile"
+  },
+  {
+    "name": "IDS_SETTINGS_OPEN_EXTERNAL_LINKS_IN_PROFILE_DESCRIPTION",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Description of the toggle that makes links opened from other apps always open in the current profile.",
+    "message": "Links from apps like Slack or Mail open in a window of this profile. When off, they open in the window you used last."
+  },
+  {
+    "name": "IDS_SETTINGS_PERFORMANCE_MEMORY_SAVER_MODE_CONSERVATIVE_LABEL",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Label for the conservative memory saver aggressiveness option",
+    "message": "Moderate (recommended)"
+  },
+  {
+    "name": "IDS_SETTINGS_PERFORMANCE_MEMORY_SAVER_MODE_MEDIUM_LABEL",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Label for the medium memory saver aggressiveness option",
+    "message": "Balanced"
+  },
+  {
+    "name": "IDS_NEO_IMAGE_MATCH_FIND_BAR",
     "source": "chrome/app/generated_resources.grd",
-    "context": "The name of the macOS system Translate command in the content area context menu",
-    "message": "Translate “<ph name=\"SELECTION_TEXT\">$1<ex>Bonjour</ex></ph>”"
+    "context": "Tooltip and accessible name of the find bar button that searches the page for an image.",
+    "message": "Find an image on this page"
   },
   {
-    "name": "IDS_KEYCHAIN_STARTUP_ERROR",
+    "name": "IDS_NEO_IMAGE_MATCH_PASTE",
     "source": "chrome/app/generated_resources.grd",
-    "context": "Startup error shown when the browser cannot access its macOS Keychain encryption key.",
-    "message": "Helium Neo couldn't access the macOS Keychain. To protect your data, the browser will close. If prompted by macOS, allow access to Helium Neo's encryption key. Quit any other copies of Helium Neo, then reopen it."
+    "context": "Find bar image menu item that searches for the image on the clipboard.",
+    "message": "Paste image"
   },
   {
-    "name": "IDS_SETTINGS_DEFAULT_BROWSER_SECONDARY",
-    "source": "chrome/app/settings_chromium_strings.grdp",
-    "context": "The text displayed when Helium Neo is launched on Linux, but has no existing .desktop file.",
-    "message": "Helium Neo cannot be set as default, because no <ph name=\"DESKTOP_FILENAME\">$1<ex>helium.desktop</ex></ph> file was found in any of: ~/.local/share/applications, /usr/share/applications, /usr/local/share/applications."
+    "name": "IDS_NEO_IMAGE_MATCH_CHOOSE_FILE",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Find bar image menu item that opens a file chooser for an image to search for.",
+    "message": "Choose image file…"
+  },
+  {
+    "name": "IDS_NEO_IMAGE_MATCH_FILE_TITLE",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Title of the file chooser for an image to find on the page.",
+    "message": "Choose an image to find"
+  },
+  {
+    "name": "IDS_NEO_IMAGE_MATCH_SEARCHING",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Find bar placeholder while looking for an image on the page.",
+    "message": "Searching for image…"
+  },
+  {
+    "name": "IDS_NEO_IMAGE_MATCH_PLACEHOLDER",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Find bar placeholder while browsing image matches.",
+    "message": "Image matches · type to search text"
+  },
+  {
+    "name": "IDS_NEO_IMAGE_MATCH_NO_CLIPBOARD_IMAGE",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Find bar placeholder when there is no image on the clipboard to search for.",
+    "message": "No image on the clipboard"
+  },
+  {
+    "name": "IDS_NEO_IMAGE_MATCH_UNREADABLE",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Find bar placeholder when the chosen image could not be opened.",
+    "message": "Couldn't open this image"
+  },
+  {
+    "name": "IDS_NEO_IMAGE_MATCH_COUNTER",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Shown over the page while browsing image matches. CURRENT is the shown match, TOTAL the number of matches.",
+    "message": "Image match <ph name=\"CURRENT\">$1<ex>2</ex></ph> of <ph name=\"TOTAL\">$2<ex>5</ex></ph>"
+  },
+  {
+    "name": "IDS_NEO_IMAGE_MATCH_EXACT",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Label on an image that looks the same as the image being searched for.",
+    "message": "Same image"
+  },
+  {
+    "name": "IDS_NEO_IMAGE_MATCH_SIMILAR",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Label on an image that looks similar to the image being searched for.",
+    "message": "Similar image"
+  },
+  {
+    "name": "IDS_NEO_IMAGE_MATCH_HIDDEN",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Added to the match counter when the matching image is not visible, for example in a closed gallery slide.",
+    "message": "hidden on the page"
+  },
+  {
+    "name": "IDS_NEO_IMAGE_MATCH_PREVIOUS",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Button that shows the previous image match.",
+    "message": "Previous"
+  },
+  {
+    "name": "IDS_NEO_IMAGE_MATCH_NEXT",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Button that shows the next image match.",
+    "message": "Next"
+  },
+  {
+    "name": "IDS_NEO_IMAGE_MATCH_CLOSE",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Button that removes the image match outlines from the page.",
+    "message": "Close"
+  },
+  {
+    "name": "IDS_NEO_IMAGE_MATCH_UNLOADED",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Shown when images further down the page had not loaded and could not be compared.",
+    "message": "Images further down the page weren't loaded. Scroll down, then search again."
+  },
+  {
+    "name": "IDS_NEO_IMAGE_MATCH_TOO_PLAIN",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Shown when the image to search for is too small or too plain.",
+    "message": "This image is too small or too plain to search for."
+  },
+  {
+    "name": "IDS_NEO_IMAGE_MATCH_NONE_ON_PAGE",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Shown when the current page does not contain the image searched for.",
+    "message": "No matching image on this page."
+  },
+  {
+    "name": "IDS_SETTINGS_COMMAND_BAR",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Label for the toggle that makes the new tab and address bar shortcuts open a search overlay.",
+    "message": "Search overlay for new tabs and the address bar"
+  },
+  {
+    "name": "IDS_SETTINGS_COMMAND_BAR_DESCRIPTION",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Description for the toggle that makes the new tab and address bar shortcuts open a search overlay.",
+    "message": "New tab and focus address bar open a large search box that also finds your open tabs"
+  },
+  {
+    "name": "IDS_SETTINGS_ARCHIVE_LOCATION",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Label for the folder that Archive page saves into.",
+    "message": "Archive folder"
+  },
+  {
+    "name": "IDS_SETTINGS_ARCHIVE_LOCATION_DESCRIPTION",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Explains that Archive page saves the current tab into the archive folder without asking where to save it.",
+    "message": "Archive page saves the current tab here without asking"
+  },
+  {
+    "name": "IDS_HELIUM_DOWNLOAD_OVERLAY_DRAG",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Tooltip for the handle that drags a finished download into another app.",
+    "message": "Drag to another app"
+  },
+  {
+    "name": "IDS_HELIUM_DOWNLOAD_OVERLAY_DRAG_ACCESSIBILITY",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Accessibility label for the handle that drags a finished download into another app.",
+    "message": "Drag <ph name=\"FILE_NAME\">$1<ex>bla.exe</ex></ph> to another app"
+  },
+  {
+    "name": "IDS_SETTINGS_SHOW_TAB_SWITCHER",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Label for the checkbox which shows or hides the overlay listing the tabs Ctrl+Tab cycles through.",
+    "message": "Show tab switcher when cycling through tabs with Ctrl+Tab"
+  },
+  {
+    "name": "IDS_NEO_CAPTURE_COPY_HELP",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Explains the difference between saving and copying a screenshot.",
+    "message": "Update file embeds the source metadata. Copy image copies pixels only."
+  },
+  {
+    "name": "IDS_NEO_CAPTURE_NO_FOLDER",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Shown before a screenshot folder has been selected.",
+    "message": "Screenshots are saved in your Downloads folder."
+  },
+  {
+    "name": "IDS_NEO_CAPTURE_EDIT_TITLE",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Title of the dialog that edits the source documentation of a saved screenshot.",
+    "message": "Edit screenshot metadata"
+  },
+  {
+    "name": "IDS_NEO_CAPTURE_EDIT_METADATA",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Tooltip and accessible name of the button in the saved download overlay that edits a screenshot's source documentation.",
+    "message": "Edit metadata"
+  },
+  {
+    "name": "IDS_NEO_CAPTURE_UPDATE",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Button that saves the edited source documentation into the saved screenshot file.",
+    "message": "Update file"
+  },
+  {
+    "name": "IDS_NEO_CAPTURE_FILE_GONE",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Error when the saved screenshot file can no longer be found.",
+    "message": "The saved screenshot was moved or deleted."
+  },
+  {
+    "name": "IDS_NEO_CAPTURE_UPDATE_FAILED",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Error when the saved screenshot file could not be updated.",
+    "message": "Could not update the saved screenshot. Try again."
+  },
+  {
+    "name": "IDS_NEO_CAPTURE_COPIED",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Status after copying screenshot.",
+    "message": "Image copied. The saved file keeps the source documentation."
+  },
+  {
+    "name": "IDS_SETTINGS_ON_STARTUP_OPEN_PINNED",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Radio button option to open the pinned tabs with the first one selected, or the new tab page when no tabs are pinned.",
+    "message": "Open the first pinned tab, or the New Tab page if no tabs are pinned"
+  },
+  {
+    "name": "IDS_SETTINGS_AUTO_ARCHIVE_TABS",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Label for the dropdown which configures automatic archival of inactive tabs.",
+    "message": "Automatically archive inactive tabs"
+  },
+  {
+    "name": "IDS_SETTINGS_AUTO_ARCHIVE_TABS_DESCRIPTION",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Description for the dropdown which configures automatic archival of inactive tabs.",
+    "message": "Closes tabs you haven't opened recently and moves them to Archived Tabs in Tab Search. Pinned, active, and audio tabs are never archived."
+  },
+  {
+    "name": "IDS_SETTINGS_AUTO_ARCHIVE_TABS_NEVER",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Option to disable automatic tab archival.",
+    "message": "Never"
+  },
+  {
+    "name": "IDS_SETTINGS_AUTO_ARCHIVE_TABS_1_DAY",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Option to archive inactive tabs after 1 day.",
+    "message": "After 1 day"
+  },
+  {
+    "name": "IDS_SETTINGS_AUTO_ARCHIVE_TABS_3_DAYS",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Option to archive inactive tabs after 3 days.",
+    "message": "After 3 days"
+  },
+  {
+    "name": "IDS_SETTINGS_AUTO_ARCHIVE_TABS_7_DAYS",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Option to archive inactive tabs after 7 days.",
+    "message": "After 7 days"
+  },
+  {
+    "name": "IDS_SETTINGS_AUTO_ARCHIVE_TABS_14_DAYS",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Option to archive inactive tabs after 14 days.",
+    "message": "After 14 days"
+  },
+  {
+    "name": "IDS_SETTINGS_AUTO_ARCHIVE_TABS_30_DAYS",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Option to archive inactive tabs after 30 days.",
+    "message": "After 30 days"
+  },
+  {
+    "name": "IDS_TAB_SEARCH_ARCHIVED_TABS",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "The label on the tab search list section corresponding to automatically archived tabs.",
+    "message": "Archived Tabs"
+  },
+  {
+    "name": "IDS_TAB_SEARCH_A11Y_ARCHIVED_TAB",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Singular form of a11y message announced after user selects an archived tab.",
+    "message": "Archived tab"
+  },
+  {
+    "name": "IDS_TAB_SEARCH_A11Y_ARCHIVED_TAB_REMOVED",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "A11y message announced after user removes an archived tab.",
+    "message": "Archived tab removed"
+  },
+  {
+    "name": "IDS_TAB_SEARCH_EXPAND_ARCHIVED_TABS_ITEMS",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "The label for the button that toggles showing the archived tabs list section.",
+    "message": "Toggle Archived Tabs"
+  },
+  {
+    "name": "IDS_TAB_SEARCH_EXPAND_ARCHIVED_TABS",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "The tooltip for the ARCHIVED TABS button when it's collapsed.",
+    "message": "Expand archived tabs"
+  },
+  {
+    "name": "IDS_TAB_SEARCH_COLLAPSE_ARCHIVED_TABS",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "The tooltip for the ARCHIVED TABS button when it's expanded.",
+    "message": "Collapse archived tabs"
+  },
+  {
+    "name": "IDS_TAB_SEARCH_REMOVE_ARCHIVED_TAB",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "The tooltip and accessible label for the button that removes an archived tab.",
+    "message": "Remove archived tab"
+  },
+  {
+    "name": "IDS_SETTINGS_SPACES_PINS_PER_SPACE",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Label for the toggle controlling whether pinned tabs are scoped per Space.",
+    "message": "Separate pinned tabs by Space"
+  },
+  {
+    "name": "IDS_SETTINGS_SPACES_PINS_PER_SPACE_DESCRIPTION",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Description for the toggle controlling whether pinned tabs are scoped per Space.",
+    "message": "Each Space keeps its own pinned tabs. Global pins still appear in every Space."
+  },
+  {
+    "name": "IDS_CXMENU_NO_CONTAINER",
+    "source": "brave/app/containers_strings.grdp",
+    "context": "The label of the 'No container' context menu item, indicating that the tab is not in any container",
+    "message": "No container"
+  },
+  {
+    "name": "IDS_CXMENU_OPEN_IN_CONTAINER",
+    "source": "brave/app/containers_strings.grdp",
+    "context": "The label of the 'Open in Container' context menu item",
+    "message": "Open in container"
+  },
+  {
+    "name": "IDS_CXMENU_OPEN_LINK_IN_CONTAINER",
+    "source": "brave/app/containers_strings.grdp",
+    "context": "The label of the 'Open link in container' context menu item",
+    "message": "Open link in container"
+  },
+  {
+    "name": "IDS_CXMENU_OPEN_CONTAINERS_SETTINGS",
+    "source": "brave/app/containers_strings.grdp",
+    "context": "The label of the context menu item for opening the Containers settings page.",
+    "message": "Manage containers"
+  },
+  {
+    "name": "IDS_CXMENU_NEW_TEMPORARY_CONTAINER",
+    "source": "brave/app/containers_strings.grdp",
+    "context": "Creates a new local-only temporary container and opens the URL in it.",
+    "message": "New temporary container"
+  },
+  {
+    "name": "IDS_CXMENU_NO_CONTAINER",
+    "source": "brave/app/containers_strings.grdp",
+    "context": "The label of the 'No container' context menu item, indicating that the tab is not in any container",
+    "message": "No Container"
+  },
+  {
+    "name": "IDS_CXMENU_OPEN_IN_CONTAINER",
+    "source": "brave/app/containers_strings.grdp",
+    "context": "The label of the 'Open in Container' context menu item",
+    "message": "Open in Container"
+  },
+  {
+    "name": "IDS_CXMENU_OPEN_LINK_IN_CONTAINER",
+    "source": "brave/app/containers_strings.grdp",
+    "context": "The label of the 'Open link in container' context menu item",
+    "message": "Open Link in Container"
+  },
+  {
+    "name": "IDS_CXMENU_OPEN_CONTAINERS_SETTINGS",
+    "source": "brave/app/containers_strings.grdp",
+    "context": "The label of the context menu item for opening the Containers settings page.",
+    "message": "Manage Containers"
+  },
+  {
+    "name": "IDS_CXMENU_NEW_TEMPORARY_CONTAINER",
+    "source": "brave/app/containers_strings.grdp",
+    "context": "Creates a new local-only temporary container and opens the URL in it.",
+    "message": "New Temporary Container"
+  },
+  {
+    "name": "IDS_CONTAINERS_DEFAULT_PERSONAL_NAME",
+    "source": "brave/components/resources/containers_strings.grdp",
+    "context": "Default name for the Personal browsing container",
+    "message": "Personal"
+  },
+  {
+    "name": "IDS_CONTAINERS_DEFAULT_WORK_NAME",
+    "source": "brave/components/resources/containers_strings.grdp",
+    "context": "Default name for the Work browsing container",
+    "message": "Work"
+  },
+  {
+    "name": "IDS_CONTAINERS_DEFAULT_SOCIAL_NAME",
+    "source": "brave/components/resources/containers_strings.grdp",
+    "context": "Default name for the Social browsing container",
+    "message": "Social"
+  },
+  {
+    "name": "IDS_CONTAINERS_DEFAULT_SCHOOL_NAME",
+    "source": "brave/components/resources/containers_strings.grdp",
+    "context": "Default name for the School browsing container",
+    "message": "School"
+  },
+  {
+    "name": "IDS_CONTAINERS_TEMPORARY_NAME",
+    "source": "brave/components/resources/containers_strings.grdp",
+    "context": "Name of a temporary container. The placeholder is a short random tag that tells temporary containers apart.",
+    "message": "Temporary <ph name=\"TAG\">$1<ex>3F9A</ex></ph>"
   },
   {
     "name": "IDS_HELIUM_ONBOARDING_PAGE_TITLE",

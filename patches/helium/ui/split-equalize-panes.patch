@@ -1,6 +1,6 @@
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -297,6 +297,7 @@ are declared in tools/grit/grit_args.gni
+@@ -297,6 +297,7 @@
        <message name="IDS_HELIUM_CREATE_FOUR_PANE_SPLIT" desc="Tab context menu action creating a grid with this tab and three new tabs.">Create Four-Way Split</message>
        <message name="IDS_HELIUM_EXPAND_FOUR_PANE_SPLIT" desc="Tab context menu action adding new tabs to fill an existing split to four panes.">Expand to Four-Way Split</message>
        <message name="IDS_HELIUM_TAB_VIEW" desc="Tab menu submenu for individual tab preview and refresh settings.">Tab view</message>
@@ -10,7 +10,7 @@
        <message name="IDS_HELIUM_REMOVE_SPLIT_LAYOUT" desc="Split Layout submenu listing saved layouts to delete.">Remove Saved Layout</message>
 --- a/chrome/browser/ui/tabs/split_tab_menu_model.cc
 +++ b/chrome/browser/ui/tabs/split_tab_menu_model.cc
-@@ -79,6 +79,8 @@ std::string_view GetMetricsSuffixForComm
+@@ -79,6 +79,8 @@
        return "ExitSplit";
      case SplitTabMenuModel::CommandId::kToggleOrientation:
        return "ToggleOrientation";
@@ -19,7 +19,7 @@
    }
  }
  
-@@ -151,6 +153,8 @@ SplitTabMenuModel::SplitTabMenuModel(Tab
+@@ -151,6 +153,8 @@
    }
  
    AddItem(GetCommandIdInt(CommandId::kReversePosition), std::u16string());
@@ -28,7 +28,7 @@
  
    SetElementIdentifierAt(
        GetIndexOfCommandId(GetCommandIdInt(CommandId::kReversePosition)).value(),
-@@ -179,6 +183,9 @@ bool SplitTabMenuModel::IsCommandIdEnabl
+@@ -179,6 +183,9 @@
      return false;
    }
    const auto id = GetCommandIdEnum(command_id);
@@ -38,7 +38,7 @@
    if (tab_strip_model_->GetSplitData(GetSplitTabId())->ListTabs().size() > 2) {
      return id != CommandId::kReversePosition && id != CommandId::kCloseStartTab &&
             id != CommandId::kCloseEndTab;
-@@ -291,6 +298,13 @@ void SplitTabMenuModel::ExecuteCommand(i
+@@ -291,6 +298,13 @@
      case CommandId::kExitSplit:
        tab_strip_model_->RemoveSplit(split_id);
        break;
@@ -52,7 +52,7 @@
      case CommandId::kToggleOrientation: {
        split_tabs::SplitTabLayout new_layout =
            GetSplitLayout() == split_tabs::SplitTabLayout::kSideBySide
-@@ -324,6 +338,16 @@ void SplitTabMenuModel::ExecuteCommand(i
+@@ -324,6 +338,16 @@
            .c_str()));
  }
  
@@ -71,7 +71,7 @@
  }
 --- a/chrome/browser/ui/tabs/split_tab_menu_model.h
 +++ b/chrome/browser/ui/tabs/split_tab_menu_model.h
-@@ -59,7 +59,8 @@ class SplitTabMenuModel : public ui::Sim
+@@ -59,7 +59,8 @@
      kCloseEndTab,
      kExitSplit,
      kToggleOrientation = 6,
@@ -81,7 +81,7 @@
    };
    // LINT.ThenChange(//tools/metrics/histograms/metadata/tab/enums.xml:SplitViewMenuEntry)
  
-@@ -91,6 +92,8 @@ class SplitTabMenuModel : public ui::Sim
+@@ -91,6 +92,8 @@
    const gfx::VectorIcon& GetReversePositionIcon(
        split_tabs::SplitTabActiveLocation active_split_tab_location) const;
    split_tabs::SplitTabLayout GetSplitLayout() const;
@@ -92,7 +92,7 @@
    raw_ptr<TabStripModel> tab_strip_model_ = nullptr;
 --- a/chrome/browser/ui/views/frame/multi_contents_resize_area.cc
 +++ b/chrome/browser/ui/views/frame/multi_contents_resize_area.cc
-@@ -109,9 +109,12 @@ MultiContentsResizeArea::~MultiContentsR
+@@ -109,9 +109,12 @@
  }
  
  void MultiContentsResizeArea::OnResize(int resize_amount, bool done_resizing) {
@@ -108,7 +108,7 @@
  }
  
  bool MultiContentsResizeArea::OnMousePressed(const ui::MouseEvent& event) {
-@@ -148,11 +151,12 @@ void MultiContentsResizeArea::SetLayout(
+@@ -148,10 +151,11 @@
  
  void MultiContentsResizeArea::OnGestureEvent(ui::GestureEvent* event) {
    // If the gesture event was a double tap and was not part of a resizing event,
@@ -122,8 +122,7 @@
    }
    scale_sides_ = false;
    ResizeArea::OnGestureEvent(event);
- }
-@@ -159,10 +163,12 @@ void MultiContentsResizeArea::OnGestureE
+@@ -160,10 +164,12 @@
  void MultiContentsResizeArea::OnMouseReleased(const ui::MouseEvent& event) {
    scale_sides_ = event.IsAltDown();
    // If the mouse event was a left double click and was not part of a resizing
@@ -140,7 +139,7 @@
  }
 --- a/chrome/browser/ui/views/frame/multi_contents_resize_area.h
 +++ b/chrome/browser/ui/views/frame/multi_contents_resize_area.h
-@@ -101,6 +101,8 @@ class MultiContentsResizeArea : public v
+@@ -101,6 +101,8 @@
        ui::mojom::MenuSourceType source_type) override;
  
   private:
@@ -151,7 +150,7 @@
    // Sets the layout manager orientation and preferred size according to the
 --- a/chrome/browser/ui/views/frame/multi_contents_view.cc
 +++ b/chrome/browser/ui/views/frame/multi_contents_view.cc
-@@ -523,6 +523,24 @@ double MultiContentsView::GetPaneResizeR
+@@ -526,6 +526,24 @@
                                        dividers[divider].index);
  }
  
@@ -178,7 +177,7 @@
                                      bool done_resizing) {
 --- a/chrome/browser/ui/views/frame/multi_contents_view.h
 +++ b/chrome/browser/ui/views/frame/multi_contents_view.h
-@@ -183,6 +183,9 @@ class MultiContentsView
+@@ -183,6 +183,9 @@
                         bool scale_sides);
    // Share of the first side of divider `divider`; 0 is the main handle.
    double GetPaneResizeRatio(size_t divider) const;
@@ -190,7 +189,7 @@
    void OnThemeChanged() override;
 --- a/components/split_tabs/split_layout_tree.cc
 +++ b/components/split_tabs/split_layout_tree.cc
-@@ -109,6 +109,24 @@ Node* FindNode(Node& node, size_t& remai
+@@ -109,6 +109,24 @@
    return nullptr;
  }
  
@@ -215,7 +214,7 @@
  void TransposeNode(SplitLayoutNode& node) {
    if (node.is_pane()) {
      return;
-@@ -482,6 +500,33 @@ void SplitLayoutTree::EqualizeSiblings(s
+@@ -482,6 +500,33 @@
    }
  }
  
@@ -251,7 +250,7 @@
      return;
 --- a/components/split_tabs/split_layout_tree.h
 +++ b/components/split_tabs/split_layout_tree.h
-@@ -139,6 +139,17 @@ class SplitLayoutTree {
+@@ -139,6 +139,17 @@
    // Gives pane `pane` and its siblings equal sizes.
    void EqualizeSiblings(size_t pane);
  

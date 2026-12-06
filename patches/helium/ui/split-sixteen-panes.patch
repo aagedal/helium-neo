@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/tabs/pinned_tab_codec.cc
 +++ b/chrome/browser/ui/tabs/pinned_tab_codec.cc
-@@ -132,8 +132,8 @@ std::optional<StartupTab> DecodeTab(cons
+@@ -132,8 +132,8 @@
      if (id && !id->empty() && layout && *layout >= 0 && *layout <= 1 &&
          arrangement && *arrangement >= 0 && *arrangement <= 4 && ratio &&
          std::isfinite(*ratio) && *ratio > 0 && *ratio < 1 && weights &&
@@ -13,7 +13,7 @@
            return tab;
 --- a/components/sessions/core/session_service_commands.cc
 +++ b/components/sessions/core/session_service_commands.cc
-@@ -856,8 +856,8 @@ bool CreateTabsAndWindows(
+@@ -856,8 +856,8 @@
          int arrangement = 0;
          if (iter.ReadInt(&arrangement) && arrangement >= 0 && arrangement <= 4) {
            // Optional tail: older commands keep equal subdivisions.
@@ -26,7 +26,7 @@
            bool complete = true;
 --- a/components/split_tabs/split_tab_visual_data.cc
 +++ b/components/split_tabs/split_tab_visual_data.cc
-@@ -14,7 +14,7 @@ SplitLayoutTree SplitLayoutTreeFromArran
+@@ -14,7 +14,7 @@
      SplitTabLayout layout,
      SplitTabArrangement arrangement,
      double ratio,
@@ -35,7 +35,7 @@
    count = std::min(count, kMaxSplitPanes);
    if (count < 2) {
      return SplitLayoutTree::Linear(count, SplitAxisForLayout(layout));
-@@ -34,7 +34,8 @@ SplitLayoutTree SplitLayoutTreeFromArran
+@@ -34,7 +34,8 @@
                      ? SplitAxis::kColumn
                      : SplitAxis::kRow;
      for (size_t i = first; i < first + size; ++i) {
@@ -45,7 +45,7 @@
      }
      return node;
    };
-@@ -75,7 +76,7 @@ SplitTabVisualData SplitTabVisualData::F
+@@ -75,7 +76,7 @@
      SplitTabLayout split_layout,
      double split_ratio,
      SplitTabArrangement arrangement,
@@ -54,7 +54,7 @@
    SplitTabVisualData data(split_layout, split_ratio);
    data.arrangement_ =
        Arrangement{split_layout, data.split_ratio(), arrangement, weights};
-@@ -134,9 +135,11 @@ SplitTabArrangement SplitTabVisualData::
+@@ -136,9 +137,11 @@
    return arrangement_ ? arrangement_->arrangement : SplitTabArrangement::kGrid;
  }
  
@@ -82,7 +82,7 @@
  
  // Orientation of a split view. Needs to be kept in sync with
  // tab_search::mojom::SplitTabLayout in
-@@ -88,7 +91,8 @@ SplitLayoutTree SplitLayoutTreeFromArran
+@@ -88,7 +91,8 @@
      SplitTabLayout layout,
      SplitTabArrangement arrangement,
      double ratio,
@@ -92,7 +92,7 @@
  
  // Represents the visual state of a split tab: how its panes are arranged and
  // sized.
-@@ -113,7 +117,7 @@ class SplitTabVisualData {
+@@ -113,7 +117,7 @@
        SplitTabLayout split_layout,
        double split_ratio,
        SplitTabArrangement arrangement,
@@ -101,7 +101,7 @@
  
    // The axis of the outermost divider. Setting another one swaps rows and
    // columns throughout the layout.
-@@ -134,7 +138,7 @@ class SplitTabVisualData {
+@@ -134,7 +138,7 @@
    std::string SerializedTree() const;
    // The fields earlier versions saved, for the session format they read.
    SplitTabArrangement arrangement() const;
@@ -110,7 +110,7 @@
  
    // Checks whether two instances are visually equivalent.
    friend bool operator==(const SplitTabVisualData&,
-@@ -145,7 +149,7 @@ class SplitTabVisualData {
+@@ -145,7 +149,7 @@
      SplitTabLayout layout = SplitTabLayout::kSideBySide;
      double ratio = 0.5;
      SplitTabArrangement arrangement = SplitTabArrangement::kGrid;

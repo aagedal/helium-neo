@@ -3867,7 +3867,7 @@
 +}  // namespace helium_spaces
 --- a/chrome/common/pref_names.h
 +++ b/chrome/common/pref_names.h
-@@ -997,6 +997,18 @@ inline constexpr char kPinnedTabs[] = "p
+@@ -997,6 +997,18 @@
  // hibernated instead of closed. When false, each window has its own.
  inline constexpr char kHeliumPersistentPins[] =
      "helium.browser.persistent_pins";
@@ -3888,7 +3888,7 @@
  // Preference to disable 3D APIs (WebGL).
 --- a/chrome/browser/ui/browser_ui_prefs.cc
 +++ b/chrome/browser/ui/browser_ui_prefs.cc
-@@ -143,6 +143,12 @@ void RegisterBrowserUserPrefs(user_prefs
+@@ -143,6 +143,12 @@
  
    registry->RegisterBooleanPref(prefs::kShowTabSwitcher, true);
  
@@ -3903,7 +3903,7 @@
    registry->RegisterBooleanPref(prefs::kShowZoomIndicator, true);
 --- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
 +++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
-@@ -330,6 +330,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
+@@ -330,6 +330,8 @@
        settings_api::PrefType::kBoolean;
    (*s_allowlist)[::prefs::kHeliumPersistentPins] =
        settings_api::PrefType::kBoolean;
@@ -3963,7 +3963,7 @@
  #include "chrome/browser/ui/tabs/pinned_tab_service_factory.h"
  #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model_factory.h"
  #include "chrome/browser/ui/toolbar/toolbar_actions_model_factory.h"
-@@ -1294,6 +1295,7 @@ void ChromeBrowserMainExtraPartsProfiles
+@@ -1294,6 +1295,7 @@
    PersonalContextServiceFactory::GetInstance();
  #if !BUILDFLAG(IS_ANDROID)
    ArchivedTabsServiceFactory::GetInstance();
@@ -3973,7 +3973,7 @@
  #endif
 --- a/chrome/browser/ui/tabs/public/tab_features.h
 +++ b/chrome/browser/ui/tabs/public/tab_features.h
-@@ -132,6 +132,10 @@ namespace helium_pins {
+@@ -132,6 +132,10 @@
  class HeliumPinsTabController;
  }  // namespace helium_pins
  
@@ -3984,7 +3984,7 @@
  namespace blocked_content {
  class PopupBlockerTabHelper;
  class PopupOpenerTabHelper;
-@@ -832,6 +836,9 @@ class TabFeatures {
+@@ -832,6 +836,9 @@
    std::unique_ptr<helium_pins::HeliumPinsTabController>
        helium_pins_tab_controller_;
  
@@ -4004,7 +4004,7 @@
  #include "chrome/browser/ui/tabs/inactive_window_mouse_event_controller.h"
  #include "chrome/browser/ui/tabs/page_change_monitor.h"
  #include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
-@@ -1038,6 +1039,10 @@ void TabFeatures::Init(TabInterface& tab
+@@ -1038,6 +1039,10 @@
        GetUserDataFactory().CreateInstance<helium_pins::HeliumPinsTabController>(
            tab, tab);
  
@@ -4017,7 +4017,7 @@
      dictation_iph_controller_ =
 --- a/chrome/browser/ui/browser_window/public/create_browser_window.h
 +++ b/chrome/browser/ui/browser_window/public/create_browser_window.h
-@@ -179,6 +179,9 @@ struct BrowserWindowCreateParams {
+@@ -179,6 +179,9 @@
    // focused state.
    std::optional<tab_groups::TabGroupId> focused_tab_group_id;
  
@@ -4029,7 +4029,7 @@
    // `display_id`.
 --- a/chrome/browser/ui/browser_window/internal/create_browser_window_non_android.cc
 +++ b/chrome/browser/ui/browser_window/internal/create_browser_window_non_android.cc
-@@ -43,6 +43,7 @@ BrowserWindowCreateParams BrowserWindowC
+@@ -43,6 +43,7 @@
    clone.vertical_tab_strip_uncollapsed_width =
        vertical_tab_strip_uncollapsed_width;
    clone.focused_tab_group_id = focused_tab_group_id;
@@ -4039,7 +4039,7 @@
  #endif
 --- a/chrome/browser/ui/browser_init_state.h
 +++ b/chrome/browser/ui/browser_init_state.h
-@@ -92,6 +92,10 @@ class BrowserInitState {
+@@ -92,6 +92,10 @@
      return initial_focused_tab_group_id_;
    }
  
@@ -4050,7 +4050,7 @@
    bool omit_from_session_restore() const { return omit_from_session_restore_; }
    bool should_trigger_session_restore() const {
      return should_trigger_session_restore_;
-@@ -126,6 +130,7 @@ class BrowserInitState {
+@@ -126,6 +130,7 @@
    const std::optional<bool> initial_vertical_tab_strip_collapsed_;
    const std::optional<int> initial_vertical_tab_strip_uncollapsed_width_;
    const std::optional<tab_groups::TabGroupId> initial_focused_tab_group_id_;
@@ -4060,7 +4060,7 @@
  };
 --- a/chrome/browser/ui/browser_init_state.cc
 +++ b/chrome/browser/ui/browser_init_state.cc
-@@ -42,6 +42,7 @@ BrowserInitState::BrowserInitState(Brows
+@@ -42,6 +42,7 @@
            browser_window_create_params_.vertical_tab_strip_uncollapsed_width),
        initial_focused_tab_group_id_(
            browser_window_create_params_.focused_tab_group_id),
@@ -4070,7 +4070,7 @@
  BrowserInitState::~BrowserInitState() = default;
 --- a/chrome/browser/ui/browser_window/public/browser_window_features.h
 +++ b/chrome/browser/ui/browser_window/public/browser_window_features.h
-@@ -81,6 +81,10 @@ class FindBarController;
+@@ -81,6 +81,10 @@
  class FindBarOwner;
  class FullscreenControlHost;
  class HeliumLayoutStateController;
@@ -4081,7 +4081,7 @@
  class HistoryClustersSidePanelCoordinator;
  class HistorySidePanelCoordinator;
  class ImmersiveModeController;
-@@ -462,6 +466,8 @@ class BrowserWindowFeatures {
+@@ -462,6 +466,8 @@
    std::unique_ptr<TabGroupFocusIphController> tab_group_focus_iph_controller_;
    std::unique_ptr<VerticalTabIphController> vertical_tab_iph_controller_;
    std::unique_ptr<HeliumLayoutStateController> helium_layout_state_controller_;
@@ -4100,7 +4100,7 @@
  #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
  #include "chrome/browser/ui/lens/lens_overlay_entry_point_controller.h"
  #include "chrome/browser/ui/omnibox/ai_mode_page_action_controller.h"
-@@ -626,6 +627,12 @@ void BrowserWindowFeatures::Init(Browser
+@@ -626,6 +627,12 @@
          GetUserDataFactory().CreateInstance<HeliumLayoutStateController>(
              *browser, browser, profile->GetPrefs());
  
@@ -4115,7 +4115,7 @@
              .CreateInstance<tabs::VerticalTabStripStateControllerImpl>(
 --- a/chrome/browser/ui/browser_tabrestore.h
 +++ b/chrome/browser/ui/browser_tabrestore.h
-@@ -78,7 +78,9 @@ content::WebContents* AddDeferredTab(Bro
+@@ -78,7 +78,9 @@
                                       const GURL& url,
                                       const std::u16string& title,
                                       int tab_index,
@@ -4137,7 +4137,7 @@
  #include "chrome/browser/ui/tabs/pane_settings.h"
  #include "chrome/browser/ui/tabs/public/tab_features.h"
  #include "chrome/browser/ui/tabs/tab_enums.h"
-@@ -77,9 +79,6 @@ std::unique_ptr<WebContents> CreateResto
+@@ -77,9 +79,6 @@
    // SessionStorageNamespaceHandle objects. Also remove the
    // session_storage_namespace_handle.h include since we only need that to
    // assign into the map.
@@ -4147,7 +4147,7 @@
    WebContents::CreateParams create_params(browser->GetProfile());
    // Tabs from a container go back into it. WebUI gets its SiteInstance when
    // it navigates, see https://crrev.com/c/8287626.
-@@ -95,6 +94,30 @@ std::unique_ptr<WebContents> CreateResto
+@@ -95,6 +94,30 @@
                *storage_partition_config);
      }
    }
@@ -4178,7 +4178,7 @@
    create_params.initially_hidden = initially_hidden;
    create_params.desired_renderer_state =
        WebContents::CreateParams::kNoRendererProcess;
-@@ -113,6 +136,8 @@ std::unique_ptr<WebContents> CreateResto
+@@ -113,6 +136,8 @@
        web_contents.get(), extra_data);
    helium_pins::HeliumPinsTabController::StashRestoredState(web_contents.get(),
                                                             extra_data);
@@ -4187,7 +4187,7 @@
  
    std::vector<std::unique_ptr<NavigationEntry>> entries =
        ContentSerializedNavigationBuilder::ToNavigationEntries(
-@@ -336,11 +361,22 @@ WebContents* AddDeferredTab(BrowserWindo
+@@ -336,11 +361,22 @@
                              const GURL& url,
                              const std::u16string& title,
                              int tab_index,
@@ -4211,7 +4211,7 @@
    return AddRestoredTab(
        browser, base::span_from_ref(navigation), tab_index,
        /*selected_navigation=*/0, /*extension_app_id=*/std::string(),
-@@ -348,7 +384,7 @@ WebContents* AddDeferredTab(BrowserWindo
+@@ -348,7 +384,7 @@
        /*last_active_time_ticks=*/base::TimeTicks(),
        /*last_active_time=*/base::Time(), /*storage_namespace=*/nullptr,
        /*user_agent_override=*/sessions::SerializedUserAgentOverride(),
@@ -4231,7 +4231,7 @@
  #include "chrome/browser/ui/tabs/split_tab_metrics.h"
  #include "chrome/browser/ui/tabs/tab_enums.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
-@@ -642,12 +643,40 @@ std::unique_ptr<content::WebContents> Cr
+@@ -642,12 +644,40 @@
    // subsequent navigation is cross-process (i.e. cross-SiteInstance), then it
    // will stay in the same BrowsingInstance (creating frame proxies as needed)
    // preserving the requested opener relationship along the way.
@@ -4274,7 +4274,7 @@
  
    WebContents::CreateParams create_params(
        params.browser->GetProfile(), initial_site_instance_for_new_contents);
-@@ -880,6 +909,7 @@ base::WeakPtr<content::NavigationHandle>
+@@ -880,6 +910,7 @@
    // target browser. This must happen before GetBrowserAndTabForDisposition()
    // has a chance to replace |params->browser| with another one, but after the
    // above check that relies on the original source_contents value.
@@ -4282,7 +4282,7 @@
    if (!params->source_contents && params->browser) {
      params->source_contents =
          params->browser->GetTabStripModel()->GetActiveWebContents();
-@@ -1060,8 +1090,14 @@ base::WeakPtr<content::NavigationHandle>
+@@ -1060,8 +1091,14 @@
      if (params->source_contents &&
          ((params->tabstrip_add_types & AddTabTypes::ADD_INHERIT_OPENER) ||
           params->user_gesture)) {
@@ -4299,7 +4299,7 @@
      }
    }
  
-@@ -1077,8 +1113,15 @@ base::WeakPtr<content::NavigationHandle>
+@@ -1077,8 +1114,15 @@
        if (params->source_contents &&
            ((params->tabstrip_add_types & AddTabTypes::ADD_INHERIT_OPENER) ||
             params->user_gesture)) {
@@ -4317,7 +4317,7 @@
        }
        contents_to_navigate_or_insert = tab_to_insert->GetContents();
  
-@@ -1095,6 +1138,55 @@ base::WeakPtr<content::NavigationHandle>
+@@ -1095,6 +1139,55 @@
        // same as the source.
        DCHECK(params->source_contents);
        contents_to_navigate_or_insert = params->source_contents;
@@ -4375,7 +4375,7 @@
      // Try to handle non-navigational URLs that popup dialogs and such, these
 --- a/chrome/browser/ui/navigator/BUILD.gn
 +++ b/chrome/browser/ui/navigator/BUILD.gn
-@@ -97,6 +97,7 @@ source_set("impl") {
+@@ -97,6 +97,7 @@
        "//chrome/browser/ui/browser_ui_controller",
        "//chrome/browser/ui/browser_window",
        "//chrome/browser/ui/location_bar",
@@ -4393,7 +4393,7 @@
  #include "chrome/browser/ui/tabs/pane_settings.h"
  #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
  #include "chrome/browser/ui/tabs/tab_group_model.h"
-@@ -217,6 +218,9 @@ std::map<std::string, std::string> Brows
+@@ -217,6 +218,9 @@
    }
    extra_data.merge(helium_pins::HeliumPinsTabController::GetSessionExtraData(
        tab->GetContents()));
@@ -4414,7 +4414,7 @@
  #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
  #include "chrome/browser/ui/tabs/tab_group_model.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
-@@ -683,6 +685,12 @@ void SessionServiceBase::BuildCommandsFo
+@@ -683,6 +685,12 @@
      }
    }
  
@@ -4427,7 +4427,7 @@
    // Record the association between the sessionStorage namespace and the tab.
    content::SessionStorageNamespaceHandle* session_storage_namespace =
        tab->GetController().GetDefaultSessionStorageNamespace();
-@@ -798,6 +806,16 @@ void SessionServiceBase::BuildCommandsFo
+@@ -798,6 +806,16 @@
              base::NumberToString(controller->GetUncollapsedWidth())));
    }
  
@@ -4454,7 +4454,7 @@
  #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
  #include "chrome/browser/ui/ui_features.h"
  #include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
-@@ -1415,6 +1416,12 @@ class SessionRestoreImpl : public Browse
+@@ -1415,6 +1416,12 @@
        }
      }
  
@@ -4469,7 +4469,7 @@
          CreateBrowserWindow(std::move(params));
 --- a/chrome/browser/ui/tabs/BUILD.gn
 +++ b/chrome/browser/ui/tabs/BUILD.gn
-@@ -526,6 +526,13 @@ if (!is_android) {
+@@ -526,6 +526,13 @@
        "helium_pins_service.h",
        "helium_pins_tab_controller.h",
        "helium_pins_util.h",
@@ -4483,7 +4483,7 @@
        "horizontal_tab_strip_metrics.h",
        "hover_tab_selector.h",
        "new_tab_grouping_user_data.h",
-@@ -607,6 +614,13 @@ if (!is_android) {
+@@ -607,6 +614,13 @@
        "helium_pins_service.cc",
        "helium_pins_tab_controller.cc",
        "helium_pins_util.cc",
@@ -4497,7 +4497,7 @@
        "horizontal_tab_strip_metrics.cc",
        "hover_tab_selector.cc",
        "other_device_tabs_sub_menu_model.cc",
-@@ -650,6 +664,7 @@ if (!is_android) {
+@@ -650,6 +664,7 @@
        "//brave/browser/containers",
        "//brave/components/containers/core/common",
        "//chrome/app:command_ids",
@@ -4505,7 +4505,7 @@
        "//chrome/app/vector_icons",
        "//chrome/browser:browser_process",
        "//chrome/browser:chained_back_navigation_tracker",
-@@ -754,6 +769,7 @@ if (!is_android) {
+@@ -754,6 +769,7 @@
        "//chrome/browser/ui/commerce",
        "//chrome/browser/ui/context_highlight",
        "//chrome/browser/ui/contextual_search",
@@ -4515,7 +4515,7 @@
        "//chrome/browser/ui/interaction",
 --- a/content/browser/browsing_instance.cc
 +++ b/content/browser/browsing_instance.cc
-@@ -79,7 +79,7 @@ scoped_refptr<SiteInstanceImpl> Browsing
+@@ -79,7 +79,7 @@
    // `instance` is for a guest, we should always set the site to ensure that it
    // carries guest information contained within SiteInfo.
    if (SiteInstanceImpl::ShouldAssignSiteForUrlInfo(url_info) ||
@@ -4526,7 +4526,7 @@
      } else {
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -1865,6 +1865,11 @@ ChromeContentBrowserClient::GetStoragePa
+@@ -1873,6 +1873,11 @@
  
  bool ChromeContentBrowserClient::ShouldInheritStoragePartition(
      const content::StoragePartitionConfig& partition_config) {
