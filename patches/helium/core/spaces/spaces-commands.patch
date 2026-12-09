@@ -343,7 +343,20 @@
  #include "chrome/browser/ui/tabs/split_tab_metrics.h"
  #include "chrome/browser/ui/tabs/tab_change_type.h"
  #include "chrome/browser/ui/tabs/tab_close_types_data.h"
-@@ -3274,6 +3277,32 @@ bool TabStripModel::IsContextMenuCommand
+@@ -245,6 +248,12 @@ bool ShouldActivateWindowForContextMenuC
+     case TabStripModel::CommandToggleTabMuted:
+     case TabStripModel::CommandReturnToPinnedUrl:
+     case TabStripModel::CommandUseCurrentUrlAsPinnedUrl:
++    case TabStripModel::CommandCreateFourPaneSplit:
++    case TabStripModel::CommandAddToActiveSplit:
++    case TabStripModel::CommandRemoveFromSplit:
++    case TabStripModel::CommandMoveToSpace:
++    case TabStripModel::CommandTogglePinAllSpaces:
++    case TabStripModel::CommandSetGlobalPinContainer:
+       return true;
+   }
+ }
+@@ -3274,6 +3283,32 @@ bool TabStripModel::IsContextMenuCommand
      case CommandUseCurrentUrlAsPinnedUrl:
        return helium_pins::CanUseCurrentUrlAsPinnedUrl(context_tab_ptr);
  
@@ -376,7 +389,7 @@
      case CommandGoBack:
        CHECK(delegate()->IsForWebApp(), base::NotFatalUntil::M162);
        return delegate()->CanGoBack(context_tab_ptr->GetContents());
-@@ -3563,6 +3592,21 @@ void TabStripModel::ExecuteContextMenuCo
+@@ -3563,6 +3598,21 @@ void TabStripModel::ExecuteContextMenuCo
        helium_pins::UseCurrentUrlAsPinnedUrl(context_tab_ptr);
        break;
  

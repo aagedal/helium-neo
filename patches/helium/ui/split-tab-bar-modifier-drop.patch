@@ -31,7 +31,7 @@
  #include "chrome/grit/generated_resources.h"
  #include "components/commerce/core/commerce_utils.h"
  #include "components/content_settings/core/browser/host_content_settings_map.h"
-@@ -4201,6 +4202,140 @@ void TabStripModel::RemoveTabFromSplit(i
+@@ -4207,6 +4208,140 @@ void TabStripModel::RemoveTabFromSplit(i
    }
  }
  
