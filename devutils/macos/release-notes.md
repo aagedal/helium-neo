@@ -1,19 +1,20 @@
-Helium Neo 0.22.7.1 updates to Helium 0.22.7 (Chromium 158.0.8127.107), bringing upstream Widevine VMP support, native uBlock Origin selector handoff, a more compact profile menu, and Neo's macOS helper signing updates for Widevine.
+Helium Neo 0.23.0.1 updates to Helium 0.23.0 (Chromium 159.0.8154.58) with upstream UI compositing improvements, and fixes pinned tab login redirects, `Command + L` navigation, and quick return to pinned URLs.
 
-Download **Helium-Neo-0.22.7.1-macOS-arm64-signed.dmg**, open it, and drag **Helium Neo** to Applications, replacing an existing copy. Requires an Apple Silicon Mac running macOS 13 or later. WebKit streaming tabs require macOS 14 or later. Installations of 0.19.4.1 or later with browser updates enabled receive this release automatically. Users of earlier betas must install it manually once.
+Download **Helium-Neo-0.23.0.1-macOS-arm64-signed.dmg**, open it, and drag **Helium Neo** to Applications, replacing an existing copy. Requires an Apple Silicon Mac running macOS 13 or later. WebKit streaming tabs require macOS 14 or later. Installations of 0.19.4.1 or later with browser updates enabled receive this release automatically. Users of earlier betas must install it manually once.
 
-**From upstream Helium 0.22.7**
+**New in Helium Neo**
 
-- **Widevine VMP support:** enabled CDM host verification and macOS helper library-constraint entitlements so Widevine CDM can load with Verified Media Path support.
-- **uBlock Origin improvements:** added native class and ID token handoff to uBlock Origin and updated bundled uBlock Origin to 1.77.4-4.
-- **Compact profile menu:** tightened the profile menu layout.
-- **Privacy & debloating:** disabled additional unused Google features and deprecated Web APIs (including Web Payment APIs).
-- **Consolidated upstream layout:** migrated Helium-owned source files into `chromium/` and consolidated platform patches into the main repository.
+- **Pinned tab `Command + L` navigation:** pressing `Command + L` (in the address bar or Command Bar) now navigates a pinned tab in-place instead of forcing cross-origin URLs into a new tab (`Alt + Enter` and `Command + T` still open a new tab).
+- **In-tab login & SSO redirects for pinned tabs:** multi-step authentication redirects, same-site auth subdomains, and OAuth/OIDC/SAML login flows stay inside the pinned tab instead of opening the logged-in destination in a new tab. Normal external links clicked on the pinned site still open in a new tab.
+- **Quick return to pinned URL:** double-click a pinned tab (vertical or horizontal tab strip) to return to its pinned URL, or trigger **Return to Pinned URL** / **Use Current URL as Pinned URL** from the Command Bar, the macOS **Tab** menu, or a custom shortcut in **Settings → Shortcuts**.
+- **Chromium 159 compatibility:** rebased all Neo patches onto Chromium 159.0.8154.58 (`TabHandle` tab strip/menu APIs, `TabSearch` proxy changes, and `ShouldActivateWindowForContextMenuCommand` handling).
 
-**In Helium Neo**
+**From upstream Helium 0.23.0**
 
-- Rebased all Neo features, patches, and updater integration onto Helium 0.22.7's `chromium/` and consolidated platform patch layout.
-- Updated macOS release packaging and signing to apply Widevine helper entitlements and library constraints alongside Neo's Developer ID signing and notarization.
+- Updated to **Chromium 159.0.8154.58**.
+- **Compositing & rendering performance:** cheaper rounded-frame compositing (corner-only masking, corner-aware occluder, scrollbar merging) and analytical mask-filter progress bar glow.
+- **Tab reliability fixes:** skip protected tabs when hibernating others, stop MRU tab cycling when tabs change, and fix closing tabs to the left of focused groups.
+- **Privacy & debloating:** disabled `depot_tools` telemetry and additional unused Google features and dead Web APIs.
 
 The installer is Developer ID signed and Apple notarized. `SHA256SUMS` covers the final stapled installer. Release feeds and `update-manifest.json` accompany the download for update delivery and verification.
 
