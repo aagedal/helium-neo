@@ -1,6 +1,6 @@
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -5624,3 +5624,98 @@
+@@ -5624,3 +5624,98 @@ if (is_android) {
      ]
    }
  }

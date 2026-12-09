@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/omnibox/omnibox_edit_model.cc
 +++ b/chrome/browser/ui/omnibox/omnibox_edit_model.cc
-@@ -2663,7 +2663,29 @@ void OmniboxEditModel::OpenMatch(
+@@ -2709,7 +2709,29 @@ void OmniboxEditModel::OpenMatch(
    // is needed earlier for metrics.
    bool is_tab_switch_action =
        action && action->ActionId() == OmniboxActionId::TAB_SWITCH;
@@ -21,20 +21,20 @@
 +  bool has_tab_switch_action =
 +      selection.line != OmniboxPopupSelection::kNoMatch &&
 +      selection.state == OmniboxPopupSelection::LineState::kNormal && !action &&
-+      disposition == WindowOpenDisposition::kCurrentTab &&
++      disposition == ui::mojom::WindowOpenDisposition::kCurrentTab &&
 +      !is_same_page_or_fragment_nav &&
 +      !match.extra_headers.contains(kHeliumWebKitHeader) &&
 +      match.GetActionWhere([](const auto& candidate) {
 +        return candidate->ActionId() == OmniboxActionId::TAB_SWITCH;
 +      }) != nullptr;
 +  if (is_open_tab_match || is_tab_switch_action || has_tab_switch_action) {
-     disposition = WindowOpenDisposition::kSwitchToTab;
+     disposition = ui::mojom::WindowOpenDisposition::kSwitchToTab;
    }
  
 --- a/chrome/browser/ui/omnibox/omnibox_edit_model_unittest.cc
 +++ b/chrome/browser/ui/omnibox/omnibox_edit_model_unittest.cc
-@@ -1488,6 +1488,87 @@ TEST_F(OmniboxEditModelPopupTest, OpenAc
-             WindowOpenDisposition::kSwitchToTab);
+@@ -1765,6 +1765,87 @@ TEST_F(OmniboxEditModelPopupTest, OpenAc
+             ui::mojom::WindowOpenDisposition::kSwitchToTab);
    histogram_tester.ExpectUniqueSample("Omnibox.EventCount", 1, 1);
  }
 +

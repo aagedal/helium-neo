@@ -1,6 +1,6 @@
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -14689,6 +14689,189 @@
+@@ -13685,6 +13685,189 @@ Check your passwords anytime in <ph name
  
        <!-- Desktop Screenshots feature within the share hub; desktop-only. -->
        <if expr="not is_android">
@@ -200,7 +200,7 @@
  
  assert(is_chromeos || is_linux || is_mac || is_win,
         "Image Editor is for desktop plaforms only")
-@@ -23,9 +24,16 @@
+@@ -23,9 +24,16 @@ static_library("image_editor") {
    ]
  
    deps = [
@@ -217,7 +217,7 @@
      "//ui/base/cursor",
      "//ui/snapshot",
      "//ui/views",
-@@ -46,5 +54,58 @@
+@@ -46,5 +54,58 @@ static_library("image_editor") {
    public_deps = [
      "//base",
      "//ui/base/cursor/mojom:cursor_type_shared",
@@ -278,7 +278,7 @@
  }
 --- a/chrome/browser/image_editor/event_capture_mac.mm
 +++ b/chrome/browser/image_editor/event_capture_mac.mm
-@@ -61,17 +61,19 @@
+@@ -61,17 +61,19 @@ class EventCaptureMac::MouseCaptureDeleg
      // browser, this window will not be equal to GetWindow().
      NSView* view = [event.window.contentView hitTest:event.locationInWindow];
  
@@ -603,7 +603,7 @@
  #include "third_party/skia/include/core/SkColor.h"
  #include "ui/base/cursor/cursor.h"
  #include "ui/compositor/layer_textured.h"
-@@ -103,6 +121,7 @@
+@@ -103,6 +121,7 @@ ScreenshotFlow::ScreenshotFlow(content::
  }
  
  ScreenshotFlow::~ScreenshotFlow() {
@@ -611,7 +611,7 @@
    RemoveUIOverlay();
  }
  
-@@ -188,6 +207,8 @@
+@@ -188,6 +207,8 @@ void ScreenshotFlow::RemoveUIOverlay() {
  
  void ScreenshotFlow::Start(ScreenshotCaptureCallback flow_callback) {
    flow_callback_ = std::move(flow_callback);
@@ -620,7 +620,7 @@
    CreateAndAddUIOverlay();
    RequestRepaint(gfx::Rect());
  }
-@@ -210,17 +231,276 @@
+@@ -210,17 +231,276 @@ void ScreenshotFlow::StartForRegionSelec
  void ScreenshotFlow::CaptureAndRunScreenshotCompleteCallback(
      ScreenshotCaptureResultCode result_code,
      gfx::Rect region) {
@@ -905,7 +905,7 @@
  }
  
  void ScreenshotFlow::CancelCapture() {
-@@ -230,6 +510,13 @@
+@@ -230,6 +510,13 @@ void ScreenshotFlow::CancelCapture() {
  
  void ScreenshotFlow::OnKeyEvent(ui::KeyEvent* event) {
    if (event->type() == ui::EventType::kKeyPressed &&
@@ -919,7 +919,7 @@
        event->key_code() == ui::VKEY_ESCAPE) {
      event->StopPropagation();
      CompleteCapture(ScreenshotCaptureResultCode::USER_ESCAPE_EXIT, gfx::Rect());
-@@ -289,20 +576,15 @@
+@@ -289,20 +576,15 @@ void ScreenshotFlow::OnMouseEvent(ui::Mo
        if ((capture_mode_ == CaptureMode::SELECTION_RECTANGLE ||
             capture_mode_ == CaptureMode::SELECTION_ELEMENT) &&
            is_dragging_) {
@@ -943,7 +943,7 @@
        break;
      default:
        break;
-@@ -310,21 +592,9 @@
+@@ -310,21 +592,9 @@ void ScreenshotFlow::OnMouseEvent(ui::Mo
  }
  
  void ScreenshotFlow::OnScrollEvent(ui::ScrollEvent* event) {
@@ -968,7 +968,7 @@
  }
  
  void ScreenshotFlow::CompleteCapture(ScreenshotCaptureResultCode result_code,
-@@ -340,17 +610,12 @@
+@@ -340,17 +610,12 @@ void ScreenshotFlow::CompleteCapture(Scr
  }
  
  void ScreenshotFlow::RunScreenshotCompleteCallback(
@@ -990,7 +990,7 @@
    std::move(flow_callback_).Run(result);
  }
  
-@@ -387,7 +652,18 @@
+@@ -387,7 +652,18 @@ void ScreenshotFlow::OnPaintLayer(const
    auto selection_rect = gfx::BoundingRect(drag_start_, drag_end_);
    // Draw border exclusively outside selected region.
    selection_rect.Inset(gfx::Insets::TLBR(-1, -1, 0, 0));
@@ -1039,7 +1039,7 @@
  
  #if BUILDFLAG(IS_MAC)
  #include "chrome/browser/image_editor/event_capture_mac.h"
-@@ -71,8 +78,19 @@
+@@ -71,8 +78,19 @@ enum class ScreenshotCaptureResultCode {
  struct ScreenshotCaptureResult {
    // The image obtained from capture. Empty on failure.
    gfx::Image image;
@@ -1059,7 +1059,7 @@
    // The result code of the capture describing why the user exited.
    ScreenshotCaptureResultCode result_code;
  };
-@@ -184,10 +202,21 @@
+@@ -184,10 +202,21 @@ class ScreenshotFlow : public content::W
  
    // Completes the capture process and runs the |flow_callback| with provided
    // |image| data sourced from |bounds|.
@@ -1083,7 +1083,7 @@
    // Completes the region selection process and runs the
    // |region_selection_callback_|.
    void CompleteRegionSelection(ScreenshotCaptureResultCode result_code,
-@@ -236,6 +265,20 @@
+@@ -236,6 +265,20 @@ class ScreenshotFlow : public content::W
        this};
  #endif
  
@@ -3596,7 +3596,7 @@
 +}  // namespace image_editor
 --- a/chrome/browser/prefs/browser_prefs.cc
 +++ b/chrome/browser/prefs/browser_prefs.cc
-@@ -1731,6 +1731,9 @@
+@@ -1797,6 +1797,9 @@ void RegisterLocalState(PrefRegistrySimp
    registry->RegisterIntegerPref(
        prefs::kHeliumCrashReportingMode,
        static_cast<int>(helium::CrashReportingMode::kAsk));
@@ -3608,7 +3608,7 @@
    chrome_for_testing::RegisterPrefs(registry);
 --- a/chrome/browser/renderer_context_menu/BUILD.gn
 +++ b/chrome/browser/renderer_context_menu/BUILD.gn
-@@ -164,6 +164,7 @@
+@@ -165,6 +165,7 @@ source_set("impl") {
        "//chrome/browser/ui/qrcode_generator",
        "//chrome/browser/ui/read_anything",
        "//chrome/browser/ui/send_tab_to_self",
@@ -3618,7 +3618,7 @@
        "//chrome/browser/ui/toasts/api:toasts",
 --- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
 +++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
-@@ -140,6 +140,7 @@
+@@ -141,6 +141,7 @@
  #include "chrome/browser/ui/read_anything/read_anything_entry_point_controller.h"
  #include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_bubble.h"
  #include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_sub_menu_model.h"
@@ -3626,7 +3626,7 @@
  #include "chrome/browser/ui/tab_contents/core_tab_helper.h"
  #include "chrome/browser/ui/tabs/features.h"
  #include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
-@@ -1315,6 +1316,13 @@
+@@ -1346,6 +1347,13 @@ void RenderViewContextMenu::InitMenu() {
    const bool use_simplified_menu_for_text_selection =
        ShouldUseSimplifiedTextSelection();
  
@@ -3640,7 +3640,7 @@
    bool took_simplified_page_items_path = false;
    if (content_type_->SupportsGroup(ContextMenuContentType::ITEM_GROUP_PAGE)) {
      took_simplified_page_items_path = features::IsMenuSimplificationEnabled() &&
-@@ -1673,6 +1681,10 @@
+@@ -1712,6 +1720,10 @@ std::u16string RenderViewContextMenu::Ge
  }
  
  void RenderViewContextMenu::RecordUsedItem(int id) {
@@ -3651,7 +3651,7 @@
    // Log general ID.
  
    int enum_id =
-@@ -1789,6 +1801,9 @@
+@@ -1827,6 +1839,9 @@ void RenderViewContextMenu::RecordUsedIt
  }
  
  void RenderViewContextMenu::RecordShownItem(int id, bool is_submenu) {
@@ -3661,7 +3661,7 @@
    // The "RenderViewContextMenu.Shown" histogram is not recorded for submenus.
    if (is_submenu) {
      return;
-@@ -3511,6 +3526,12 @@
+@@ -3578,6 +3593,12 @@ bool RenderViewContextMenu::IsCommandIdE
        enterprise_isolated_mode::IsolatedModeReplacesIncognito(GetProfile());
  
    switch (id) {
@@ -3674,7 +3674,7 @@
      case IDC_BACK:
        return embedder_web_contents_->GetController().CanGoBack();
  
-@@ -4131,6 +4152,14 @@
+@@ -4208,6 +4229,14 @@ void RenderViewContextMenu::ExecuteComma
        chrome::GoForward(embedder_web_contents_);
        break;
  
@@ -3703,7 +3703,7 @@
  #include "chrome/browser/profiles/profile.h"
  #include "chrome/common/pref_names.h"
  #include "components/prefs/pref_registry_simple.h"
-@@ -71,6 +75,41 @@
+@@ -71,6 +75,41 @@ BASE_FEATURE(kDesktopScreenshots, base::
  #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
  void RegisterProfilePrefs(PrefRegistrySimple* registry) {
    registry->RegisterBooleanPref(prefs::kDesktopSharingHubEnabled, true);
@@ -3755,7 +3755,7 @@
  
  namespace content {
  class BrowserContext;
-@@ -42,7 +43,26 @@
+@@ -42,7 +43,26 @@ bool SharingIsDisabledByPolicy(content::
  BASE_DECLARE_FEATURE(kDesktopScreenshots);
  
  #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
@@ -3784,7 +3784,7 @@
  }  // namespace sharing_hub
 --- a/chrome/browser/ui/accelerator_table.cc
 +++ b/chrome/browser/ui/accelerator_table.cc
-@@ -75,6 +75,8 @@
+@@ -75,6 +75,8 @@ constexpr AcceleratorMapping kAccelerato
      {ui::VKEY_R, ui::EF_SHIFT_DOWN | ui::EF_PLATFORM_ACCELERATOR,
       IDC_RELOAD_BYPASSING_CACHE},
      {ui::VKEY_S, ui::EF_PLATFORM_ACCELERATOR, IDC_CTRL_S_SHORTCUT},
@@ -3795,7 +3795,7 @@
      // Control modifier is rarely used on Mac, so we allow it only in several
 --- a/chrome/browser/ui/cocoa/accelerators_cocoa.mm
 +++ b/chrome/browser/ui/cocoa/accelerators_cocoa.mm
-@@ -49,6 +49,8 @@
+@@ -49,6 +49,8 @@ const struct AcceleratorMapping {
      {IDC_PRINT, ui::EF_COMMAND_DOWN, ui::VKEY_P},
      {IDC_RESTORE_TAB, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN, ui::VKEY_T},
      {IDC_CTRL_S_SHORTCUT, ui::EF_COMMAND_DOWN, ui::VKEY_S},
@@ -3806,7 +3806,7 @@
      {IDC_SHOW_BOOKMARK_BAR, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN,
 --- a/chrome/browser/ui/cocoa/main_menu_builder.mm
 +++ b/chrome/browser/ui/cocoa/main_menu_builder.mm
-@@ -154,6 +154,8 @@
+@@ -154,6 +154,8 @@ NSMenuItem* BuildFileMenu(NSApplication*
                    .remove_if(is_pwa),
                Item(IDS_SAVE_PAGE_MAC)
                    .command_id(IDC_SAVE_PAGE),
@@ -3817,7 +3817,7 @@
                Item(IDS_SHARE_MAC)
 --- a/chrome/browser/ui/sharing_hub/BUILD.gn
 +++ b/chrome/browser/ui/sharing_hub/BUILD.gn
-@@ -48,6 +48,7 @@
+@@ -48,6 +48,7 @@ source_set("impl") {
      "//chrome/browser/profiles:profile",
      "//chrome/browser/ui:browser_commands",
      "//chrome/browser/ui:browser_window_header",
@@ -3848,7 +3848,7 @@
  
  namespace sharing_hub {
  
-@@ -32,29 +31,38 @@
+@@ -32,29 +31,38 @@ ScreenshotCapturedBubbleController* Scre
  
  void ScreenshotCapturedBubbleController::ShowBubble(
      const image_editor::ScreenshotCaptureResult& image) {
@@ -3897,7 +3897,7 @@
    screenshot_flow_ =
        std::make_unique<image_editor::ScreenshotFlow>(web_contents);
  
-@@ -62,7 +70,17 @@
+@@ -62,7 +70,17 @@ void ScreenshotCapturedBubbleController:
        callback = base::BindOnce(
            [](base::WeakPtr<content::WebContents> web_contents,
               const image_editor::ScreenshotCaptureResult& image) {
@@ -3916,7 +3916,7 @@
                return;
              }
              sharing_hub::ScreenshotCapturedBubbleController* controller =
-@@ -72,11 +90,9 @@
+@@ -72,11 +90,9 @@ void ScreenshotCapturedBubbleController:
            },
            web_contents->GetWeakPtr());
  
@@ -3933,7 +3933,7 @@
  ScreenshotCapturedBubbleController::ScreenshotCapturedBubbleController(
 --- a/chrome/browser/ui/sharing_hub/sharing_hub_window_controller.cc
 +++ b/chrome/browser/ui/sharing_hub/sharing_hub_window_controller.cc
-@@ -61,11 +61,11 @@
+@@ -61,11 +61,11 @@ SharingHubBubbleView* SharingHubWindowCo
  ScreenshotCapturedBubble*
  SharingHubWindowController::ShowScreenshotCapturedBubble(
      content::WebContents* contents,
@@ -3949,7 +3949,7 @@
  
 --- a/chrome/browser/ui/sharing_hub/sharing_hub_window_controller.h
 +++ b/chrome/browser/ui/sharing_hub/sharing_hub_window_controller.h
-@@ -15,8 +15,8 @@
+@@ -15,8 +15,8 @@ namespace content {
  class WebContents;
  }  // namespace content
  
@@ -3960,7 +3960,7 @@
  }
  
  namespace share {
-@@ -52,7 +52,7 @@
+@@ -52,7 +52,7 @@ class SharingHubWindowController {
    // Shows the Screenshot bubble.
    ScreenshotCapturedBubble* ShowScreenshotCapturedBubble(
        content::WebContents* contents,
@@ -3979,7 +3979,7 @@
  
  assert(toolkit_views)
  
-@@ -14,10 +15,12 @@
+@@ -13,10 +14,12 @@ source_set("sharing_hub") {
    ]
    public_deps = [
      "//base",
@@ -3992,8 +3992,8 @@
      "//ui/views",
    ]
  
-@@ -37,14 +40,21 @@
-     "sharing_hub_bubble_util.cc",
+@@ -35,14 +38,21 @@ source_set("impl") {
+     "screenshot/screenshot_captured_bubble.cc",
    ]
    deps = [
 +    ":screenshot_documentation",
@@ -4014,7 +4014,7 @@
      "//ui/strings:ui_strings",
    ]
    if (!is_chromeos) {
-@@ -84,3 +94,45 @@
+@@ -82,3 +92,45 @@ if (is_win || is_mac || is_linux) {
      configs += [ "//build/config/compiler:no_exit_time_destructors" ]
    }
  }
@@ -7318,7 +7318,7 @@
 +}  // namespace sharing_hub
 --- a/components/viz/common/frame_sinks/copy_output_result.cc
 +++ b/components/viz/common/frame_sinks/copy_output_result.cc
-@@ -206,8 +206,10 @@
+@@ -206,8 +206,10 @@ const SkBitmap& CopyOutputSkBitmapResult
    if (rect().IsEmpty())
      return *bitmap;  // Return "null" bitmap for empty result.
  
@@ -7333,7 +7333,7 @@
  
 --- a/components/viz/common/frame_sinks/copy_output_result.h
 +++ b/components/viz/common/frame_sinks/copy_output_result.h
-@@ -53,8 +53,8 @@
+@@ -53,8 +53,8 @@ class VIZ_COMMON_EXPORT CopyOutputResult
      // can only be delivered on the same task runner sequence that runs the
      // DirectRenderer implementation.
      NV12,
@@ -7346,7 +7346,7 @@
  
 --- a/components/viz/service/display/direct_renderer.cc
 +++ b/components/viz/service/display/direct_renderer.cc
-@@ -613,7 +613,8 @@
+@@ -623,7 +623,8 @@ void DirectRenderer::DrawRenderPassAndEx
      // CopyOutputRequest - we need to adjust them to something that will be
      // compatible. Formats other than RGBA have this restriction.
      geometry.result_selection =
@@ -7358,7 +7358,7 @@
      if (request->has_result_selection())
 --- a/components/viz/service/display_embedder/skia_output_surface_impl_on_gpu.cc
 +++ b/components/viz/service/display_embedder/skia_output_surface_impl_on_gpu.cc
-@@ -849,14 +849,26 @@
+@@ -848,14 +848,26 @@ void SkiaOutputSurfaceImplOnGpu::CopyOut
      SkSurface::RescaleMode rescale_mode,
      bool is_downscale_or_identity_in_both_dimensions,
      std::unique_ptr<CopyOutputRequest> request) {
@@ -7386,7 +7386,7 @@
    }
  
    // TODO(https://bugs.chromium.org/p/skia/issues/detail?id=14389):
-@@ -872,7 +884,8 @@
+@@ -871,7 +883,8 @@ void SkiaOutputSurfaceImplOnGpu::CopyOut
  
    SkImageInfo dst_info = SkImageInfo::Make(
        geometry.result_selection.width(), geometry.result_selection.height(),
@@ -7398,7 +7398,7 @@
            std::move(request), geometry.result_selection, dest_color_space,
 --- a/components/viz/service/display_embedder/skia_render_copy_results.cc
 +++ b/components/viz/service/display_embedder/skia_render_copy_results.cc
-@@ -78,8 +78,9 @@
+@@ -78,8 +78,9 @@ CopyOutputResultSkiaRGBA::CopyOutputResu
      SkiaOutputSurfaceImplOnGpu* impl,
      const gfx::Rect& rect,
      std::unique_ptr<const SkSurface::AsyncReadResult> result,
@@ -7410,7 +7410,7 @@
                         Destination::kSystemMemory,
                         rect,
                         /*needs_lock_for_bitmap=*/true),
-@@ -111,7 +112,7 @@
+@@ -111,7 +112,7 @@ void CopyOutputResultSkiaRGBA::OnReadbac
  
    auto result = std::make_unique<CopyOutputResultSkiaRGBA>(
        impl_on_gpu, context->result_rect, std::move(async_result),
@@ -7419,7 +7419,7 @@
    result->SetTrackedElementRects(std::move(context->tracked_element_rects));
    context->request->SendResult(std::move(result));
  }
-@@ -138,6 +139,8 @@
+@@ -138,6 +139,8 @@ const SkBitmap& CopyOutputResultSkiaRGBA
                                     color_space_);
  #endif  // BUILDFLAG(IS_IOS)
  
@@ -7430,7 +7430,7 @@
  
 --- a/components/viz/service/display_embedder/skia_render_copy_results.h
 +++ b/components/viz/service/display_embedder/skia_render_copy_results.h
-@@ -85,7 +85,8 @@
+@@ -85,7 +85,8 @@ class CopyOutputResultSkiaRGBA : public
        SkiaOutputSurfaceImplOnGpu* impl,
        const gfx::Rect& rect,
        std::unique_ptr<const SkSurface::AsyncReadResult> result,
@@ -7442,7 +7442,7 @@
  
 --- a/content/browser/renderer_host/delegated_frame_host.cc
 +++ b/content/browser/renderer_host/delegated_frame_host.cc
-@@ -154,6 +154,28 @@
+@@ -154,6 +154,28 @@ void DelegatedFrameHost::CopyFromComposi
      bool is_copy_request_secure,
      base::TimeDelta timeout,
      base::OnceCallback<void(const content::CopyFromSurfaceResult&)> callback) {
@@ -7471,7 +7471,7 @@
    const viz::SurfaceId surface_id(frame_sink_id_, local_surface_id_);
  
    ui::Compositor::ScopedKeepSurfaceAliveCallback keep_surface_alive;
-@@ -165,7 +187,8 @@
+@@ -165,7 +187,8 @@ void DelegatedFrameHost::CopyFromComposi
  
    CopyFromCompositingSurfaceInternal(
        src_subrect, output_size, surface_id,
@@ -7483,7 +7483,7 @@
        base::BindOnce(
 --- a/content/browser/renderer_host/delegated_frame_host.h
 +++ b/content/browser/renderer_host/delegated_frame_host.h
-@@ -152,6 +152,11 @@
+@@ -152,6 +152,11 @@ class CONTENT_EXPORT DelegatedFrameHost
        bool is_copy_request_secure,
        base::TimeDelta timeout,
        base::OnceCallback<void(const content::CopyFromSurfaceResult&)> callback);
@@ -7495,7 +7495,7 @@
  
    bool CanCopyFromCompositingSurface() const;
    const viz::FrameSinkId& frame_sink_id() const { return frame_sink_id_; }
-@@ -255,6 +260,13 @@
+@@ -255,6 +260,13 @@ class CONTENT_EXPORT DelegatedFrameHost
        const gfx::Size& output_size,
        viz::CopyOutputRequest::CopyOutputRequestCallback callback);
  
@@ -7511,7 +7511,7 @@
        const gfx::Size& output_size,
 --- a/content/browser/renderer_host/render_widget_host_view_aura.cc
 +++ b/content/browser/renderer_host/render_widget_host_view_aura.cc
-@@ -771,34 +771,33 @@
+@@ -793,34 +793,33 @@ void RenderWidgetHostViewAura::HideImpl(
    if (!host()->IsHidden()) {
      host()->WasHidden();
      aura::WindowTreeHost* host = window_->GetHost();
@@ -7570,7 +7570,7 @@
  #endif
    }
  
-@@ -1258,6 +1257,20 @@
+@@ -1280,6 +1279,20 @@ void RenderWidgetHostViewAura::CopyFromS
        is_copy_request_secure, timeout, std::move(callback));
  }
  
@@ -7593,7 +7593,7 @@
    if (!window_ || !window_->provider()) {
 --- a/content/browser/renderer_host/render_widget_host_view_aura.h
 +++ b/content/browser/renderer_host/render_widget_host_view_aura.h
-@@ -68,7 +68,7 @@
+@@ -68,7 +68,7 @@ class Display;
  namespace gfx {
  class Point;
  class Rect;
@@ -7602,7 +7602,7 @@
  
  namespace input {
  class CursorManager;
-@@ -78,7 +78,7 @@
+@@ -78,7 +78,7 @@ namespace ui {
  enum class DomCode : uint32_t;
  class InputMethod;
  class LocatedEvent;
@@ -7611,7 +7611,7 @@
  
  namespace wm {
  class ScopedTooltipDisabler;
-@@ -181,6 +181,12 @@
+@@ -181,6 +181,12 @@ class CONTENT_EXPORT RenderWidgetHostVie
        base::TimeDelta timeout,
        base::OnceCallback<void(const content::CopyFromSurfaceResult&)> callback)
        override;
@@ -7626,7 +7626,7 @@
    gfx::Rect GetBoundsInScreen() override;
 --- a/content/browser/renderer_host/render_widget_host_view_mac.h
 +++ b/content/browser/renderer_host/render_widget_host_view_mac.h
-@@ -51,7 +51,7 @@
+@@ -51,7 +51,7 @@ class Compositor;
  enum class DomCode : uint32_t;
  class Layer;
  class ScopedPasswordInputEnabler;
@@ -7635,7 +7635,7 @@
  
  namespace input {
  class CursorManager;
-@@ -182,6 +182,12 @@
+@@ -182,6 +182,12 @@ class CONTENT_EXPORT RenderWidgetHostVie
        base::TimeDelta timeout,
        base::OnceCallback<void(const content::CopyFromSurfaceResult&)> callback)
        override;
@@ -7650,7 +7650,7 @@
                            const gfx::Rect& node_bounds_in_screen) override;
 --- a/content/browser/renderer_host/render_widget_host_view_mac.mm
 +++ b/content/browser/renderer_host/render_widget_host_view_mac.mm
-@@ -1222,6 +1222,21 @@
+@@ -1228,6 +1228,21 @@ void RenderWidgetHostViewMac::CopyFromSu
        is_copy_request_secure, timeout, std::move(callback));
  }
  
@@ -7686,7 +7686,7 @@
  #include "base/types/expected.h"
  #include "build/build_config.h"
  #include "content/common/content_export.h"
-@@ -255,6 +257,18 @@
+@@ -256,6 +258,18 @@ class CONTENT_EXPORT RenderWidgetHostVie
        base::TimeDelta timeout,
        base::OnceCallback<void(const CopyFromSurfaceResult&)> callback) = 0;
  
@@ -7707,7 +7707,7 @@
    // accessible to JavaScript or users, and cannot be trivially shared or
 --- a/services/viz/public/cpp/compositing/copy_output_result_mojom_traits.cc
 +++ b/services/viz/public/cpp/compositing/copy_output_result_mojom_traits.cc
-@@ -71,6 +71,7 @@
+@@ -71,6 +71,7 @@ EnumTraits<viz::mojom::CopyOutputResultF
      case viz::CopyOutputResult::Format::RGBA:
        return viz::mojom::CopyOutputResultFormat::RGBA;
      case viz::CopyOutputResult::Format::RGBAF16:
@@ -7715,7 +7715,7 @@
      case viz::CopyOutputResult::Format::I420_PLANES:
      case viz::CopyOutputResult::Format::NV12:
        break;  // Not intended for transport across service boundaries.
-@@ -85,6 +86,8 @@
+@@ -85,6 +86,8 @@ EnumTraits<viz::mojom::CopyOutputResultF
    switch (input) {
      case viz::mojom::CopyOutputResultFormat::RGBA:
        return viz::CopyOutputResult::Format::RGBA;
@@ -7724,7 +7724,7 @@
    }
    NOTREACHED();
  }
-@@ -210,8 +213,8 @@
+@@ -210,8 +213,8 @@ StructTraits<viz::mojom::CopyOutputResul
      return nullptr;
    }
  
@@ -7735,7 +7735,7 @@
    return mojo::OptionalAsPointer(&result->GetSharedImage()->mailbox());
  }
  
-@@ -238,9 +241,9 @@
+@@ -238,9 +241,9 @@ StructTraits<viz::mojom::CopyOutputResul
      return mojo::NullRemote();
    }
  
@@ -7748,7 +7748,7 @@
    viz::ReleaseCallback release_callback = result->TakeSharedImageOwnership();
    if (release_callback.is_null()) {
      return mojo::NullRemote();
-@@ -292,6 +295,7 @@
+@@ -292,6 +295,7 @@ bool StructTraits<viz::mojom::CopyOutput
  
    switch (format) {
      case viz::CopyOutputResult::Format::RGBA:
@@ -7756,7 +7756,7 @@
        switch (destination) {
          case viz::CopyOutputResult::Destination::kSystemMemory: {
            std::optional<SkBitmap> bitmap_opt;
-@@ -307,6 +311,10 @@
+@@ -307,6 +311,10 @@ bool StructTraits<viz::mojom::CopyOutput
                  format, destination, error);
              return true;
            }
@@ -7767,7 +7767,7 @@
            if (!bitmap_opt->readyToDraw()) {
              return false;
            }
-@@ -317,7 +325,7 @@
+@@ -317,7 +325,7 @@ bool StructTraits<viz::mojom::CopyOutput
            }
  
            *out_p = std::make_unique<viz::CopyOutputSkBitmapResult>(
@@ -7776,7 +7776,7 @@
            (*out_p)->SetTrackedElementRects(std::move(tracked_element_rects));
            return true;
          }
-@@ -341,7 +349,7 @@
+@@ -341,7 +349,7 @@ bool StructTraits<viz::mojom::CopyOutput
  
            scoped_refptr<gpu::ClientSharedImage> shared_image =
                viz::CopyOutputSharedImageResult::CreateUnownedSharedImage(
@@ -7785,7 +7785,7 @@
                    *color_space, "ReadStructTraits");
  
            viz::ReleaseCallback release_callback;
-@@ -359,13 +367,12 @@
+@@ -359,13 +367,12 @@ bool StructTraits<viz::mojom::CopyOutput
            }
  
            *out_p = std::make_unique<viz::CopyOutputSharedImageResult>(
@@ -7803,7 +7803,7 @@
        break;  // Not intended for transport across service boundaries.
 --- a/services/viz/public/mojom/compositing/copy_output_result.mojom
 +++ b/services/viz/public/mojom/compositing/copy_output_result.mojom
-@@ -12,10 +12,11 @@
+@@ -12,10 +12,11 @@ import "ui/gfx/geometry/mojom/geometry.m
  import "ui/gfx/mojom/color_space.mojom";
  
  // See components/viz/common/frame_sinks/copy_output_result.h.
@@ -7818,7 +7818,7 @@
  // See components/viz/common/frame_sinks/copy_output_result.h.
 --- a/skia/public/mojom/image_info.mojom
 +++ b/skia/public/mojom/image_info.mojom
-@@ -17,6 +17,7 @@
+@@ -17,6 +17,7 @@ enum ColorType {
    // Note: this will fail traits deserialization.
    DEPRECATED_INDEX_8,
    GRAY_8,
@@ -7828,7 +7828,7 @@
  // Mirror of SkAlphaType. Unsupported values and `UNKNOWN` will raise
 --- a/skia/public/mojom/image_info_mojom_traits.cc
 +++ b/skia/public/mojom/image_info_mojom_traits.cc
-@@ -108,6 +108,8 @@
+@@ -108,6 +108,8 @@ skia::mojom::ColorType EnumTraits<skia::
        return skia::mojom::ColorType::BGRA_8888;
      case kGray_8_SkColorType:
        return skia::mojom::ColorType::GRAY_8;
@@ -7837,7 +7837,7 @@
      case kUnknown_SkColorType:
        // Fall through as unknown values should not be sent over the wire.
      default:
-@@ -134,6 +136,8 @@
+@@ -134,6 +136,8 @@ EnumTraits<skia::mojom::ColorType, SkCol
        return kBGRA_8888_SkColorType;
      case skia::mojom::ColorType::GRAY_8:
        return kGray_8_SkColorType;
@@ -7891,7 +7891,7 @@
 +the upstream encoder retains its BSD-3-Clause license in src/LICENSE.
 --- a/third_party/helium_jxl/src/lib/jxl/enc_fast_lossless.cc
 +++ b/third_party/helium_jxl/src/lib/jxl/enc_fast_lossless.cc
-@@ -737,7 +737,9 @@
+@@ -737,7 +737,9 @@ size_t JxlFastLosslessMaxRequiredOutput(
  }
  
  bool JxlFastLosslessPrepareHeader(JxlFastLosslessFrameState* frame,
@@ -7902,7 +7902,7 @@
    BitWriter* output = &frame->header;
    if (!output->Allocate(1000 + frame->group_sizes.size() * 32)) return false;
  
-@@ -776,8 +778,14 @@
+@@ -776,8 +778,14 @@ bool JxlFastLosslessPrepareHeader(JxlFas
      wsz(frame->width);
  
      // Hand-crafted ImageMetadata.
@@ -7919,7 +7919,7 @@
      output->Write(1, 0);  // bit_depth.floating_point_sample
      if (frame->bitdepth == 8) {
        output->Write(2, 0b00);  // bit_depth.bits_per_sample = 8
-@@ -818,7 +826,23 @@
+@@ -818,7 +826,23 @@ bool JxlFastLosslessPrepareHeader(JxlFas
        output->Write(2, 0b00);  // No extra channel
      }
      output->Write(1, 0);  // Not XYB
@@ -7944,7 +7944,7 @@
        output->Write(1, 1);  // color_encoding.all_default (sRGB)
      } else {
        output->Write(1, 0);     // color_encoding.all_default false
-@@ -4313,11 +4337,20 @@
+@@ -4313,11 +4337,20 @@ class FJxlFrameInput {
    size_t bytes_per_pixel_;
  };
  
@@ -7970,7 +7970,7 @@
    FJxlFrameInput input(rgba, row_stride, nb_chans, bitdepth);
    auto* frame_state = JxlFastLosslessPrepareFrame(
        input.GetInputSource(), width, height, nb_chans, bitdepth, big_endian,
-@@ -4329,7 +4362,7 @@
+@@ -4329,7 +4362,7 @@ size_t JxlFastLosslessEncode(const unsig
      return 0;
    }
    if (!JxlFastLosslessPrepareHeader(frame_state, /*add_image_header=*/1,
@@ -7981,7 +7981,7 @@
    }
 --- a/third_party/helium_jxl/src/lib/jxl/enc_fast_lossless.h
 +++ b/third_party/helium_jxl/src/lib/jxl/enc_fast_lossless.h
-@@ -48,11 +48,18 @@
+@@ -48,11 +48,18 @@ typedef void(FJxlParallelRunner)(void* r
  
  #if FJXL_STANDALONE
  // You may pass `nullptr` as a runner: encoding will be sequential.
@@ -8005,7 +8005,7 @@
  #endif
  
  // More complex API for cases in which you may want to allocate your own buffer
-@@ -82,7 +89,9 @@
+@@ -82,7 +89,9 @@ bool JxlFastLosslessProcessFrame(
  // one have is_last = 0.
  // (when FJXL_STANDALONE=0, add_image_header has to be 0)
  bool JxlFastLosslessPrepareHeader(JxlFastLosslessFrameState* frame,

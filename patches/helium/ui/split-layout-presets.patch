@@ -25,7 +25,7 @@
        <message name="IDS_HELIUM_TAB_VIEW" desc="Tab menu submenu for individual tab preview and refresh settings.">Tab view</message>
 --- a/chrome/browser/ui/tabs/tab_menu_model.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model.cc
-@@ -106,37 +106,16 @@ struct PaneLayoutOption {
+@@ -104,37 +104,16 @@ struct PaneLayoutOption {
    split_tabs::SplitTabArrangement arrangement;
    int label;
  };
@@ -67,7 +67,7 @@
  };
  constexpr int kFirstPaneLayoutCommand = 2050;
  // Commands for layouts the user saved follow the built-in layouts.
-@@ -191,9 +170,6 @@ class PaneLayoutMenuModel : public ui::S
+@@ -189,9 +168,6 @@ class PaneLayoutMenuModel : public ui::S
          tab_(tab->GetWeakPtr()),
          templates_(GetSplitLayoutTemplates(*model->profile()->GetPrefs())) {
      for (size_t i = 0; i < std::size(kPaneLayouts); ++i) {
@@ -79,7 +79,7 @@
        SetIcon(GetItemCount() - 1,
 --- a/chrome/browser/ui/tabs/tab_menu_model_browsertest.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model_browsertest.cc
-@@ -1265,20 +1265,22 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
+@@ -1161,20 +1161,22 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
    ASSERT_TRUE(index);
    auto* layouts = static_cast<ui::SimpleMenuModel*>(
        menu.GetSubmenuModelAt(*index));

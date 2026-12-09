@@ -1,6 +1,6 @@
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -291,6 +291,8 @@
+@@ -291,6 +291,8 @@ are declared in tools/grit/grit_args.gni
        <message name="IDS_HELIUM_LAYOUT_LEFT_THREE" desc="Split pane arrangement with 4 pages.">One Left, Three Right</message>
        <message name="IDS_HELIUM_LAYOUT_THREE_LEFT" desc="Split pane arrangement with 4 pages.">Three Left, One Right</message>
        <message name="IDS_HELIUM_LAYOUT_TOP_THREE" desc="Split pane arrangement with 4 pages.">One Above, Three Below</message>
@@ -11,7 +11,7 @@
        <message name="IDS_HELIUM_EXPAND_FOUR_PANE_SPLIT" desc="Tab context menu action adding new tabs to fill an existing split to four panes.">Expand to Four-Way Split</message>
 --- a/chrome/browser/sessions/session_restore.cc
 +++ b/chrome/browser/sessions/session_restore.cc
-@@ -1138,7 +1138,7 @@
+@@ -1144,7 +1144,7 @@ class SessionRestoreImpl : public Browse
  
      for (const auto& [split_id, tabs] : tabs_by_split_id) {
        // Skip incomplete splits and layouts newer than this implementation.
@@ -22,7 +22,7 @@
        std::vector<int> tab_indices;
 --- a/chrome/browser/sessions/session_restore_browsertest.cc
 +++ b/chrome/browser/sessions/session_restore_browsertest.cc
-@@ -1717,6 +1717,52 @@
+@@ -1730,6 +1730,52 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreTes
              2u);
  }
  
@@ -75,7 +75,7 @@
  IN_PROC_BROWSER_TEST_F(SessionRestoreTest, CustomSplitPaneSizesRestored) {
    ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GetUrl1()));
    for (int i = 1; i < 4; ++i) {
-@@ -1729,7 +1775,7 @@
+@@ -1742,7 +1788,7 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreTes
    split_tabs::SplitTabVisualData expected(
        split_tabs::SplitTabLayout::kStacked, 0.6);
    expected.set_arrangement(split_tabs::SplitTabArrangement::kLeadingSingle);
@@ -86,7 +86,7 @@
        split_tabs::SplitTabCreatedSource::kTabContextMenu);
 --- a/chrome/browser/sessions/session_service_unittest.cc
 +++ b/chrome/browser/sessions/session_service_unittest.cc
-@@ -1312,11 +1312,12 @@
+@@ -1333,11 +1333,12 @@ TEST_F(SessionServiceTest, SplitPaneArra
    for (auto arrangement : {split_tabs::SplitTabArrangement::kGrid,
                              split_tabs::SplitTabArrangement::kLinear,
                              split_tabs::SplitTabArrangement::kLeadingSingle,
@@ -103,7 +103,7 @@
      ReadWindows(&windows, nullptr, nullptr, nullptr);
 --- a/chrome/browser/ui/tabs/split_tab_menu_model.cc
 +++ b/chrome/browser/ui/tabs/split_tab_menu_model.cc
-@@ -309,11 +309,8 @@
+@@ -321,11 +321,8 @@ void SplitTabMenuModel::ExecuteCommand(i
        }
        tab_strip_model_->UpdateSplitLayout(split_id, new_layout, source);
        const auto arrangement = split_tab_data->visual_data()->arrangement();
@@ -119,7 +119,7 @@
      }
 --- a/chrome/browser/ui/tabs/tab_menu_model.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model.cc
-@@ -117,6 +117,10 @@
+@@ -115,6 +115,10 @@ constexpr PaneLayoutOption kPaneLayouts[
       split_tabs::SplitTabArrangement::kLeadingSingle, IDS_HELIUM_LAYOUT_TOP_THREE},
      {4, split_tabs::SplitTabLayout::kStacked,
       split_tabs::SplitTabArrangement::kTrailingSingle, IDS_HELIUM_LAYOUT_THREE_TOP},
@@ -130,7 +130,7 @@
  };
  constexpr int kFirstPaneLayoutCommand = 2050;
  
-@@ -126,7 +130,7 @@
+@@ -124,7 +128,7 @@ class PaneLayoutMenuModel : public ui::S
    PaneLayoutMenuModel(TabStripModel* model, tabs::TabInterface* tab)
        : ui::SimpleMenuModel(this), model_(model), tab_(tab->GetWeakPtr()) {
      for (size_t i = 0; i < std::size(kPaneLayouts); ++i) {
@@ -139,7 +139,7 @@
          AddSeparator(ui::MenuSeparatorType::NORMAL_SEPARATOR);
        }
        AddCheckItem(kFirstPaneLayoutCommand + i,
-@@ -161,10 +165,8 @@
+@@ -159,10 +163,8 @@ class PaneLayoutMenuModel : public ui::S
        return;
      }
      const auto& option = kPaneLayouts[command - kFirstPaneLayoutCommand];
@@ -152,8 +152,8 @@
      split_tabs::SplitTabVisualData visual_data(option.orientation, ratio);
      visual_data.set_arrangement(option.arrangement);
      model_->CreateOrUpdatePaneSplit(model_->GetIndexOfTab(tab_.get()),
-@@ -503,7 +505,7 @@
-       }
+@@ -476,7 +478,7 @@ void TabMenuModel::Build(tabs::TabHandle
+                                          ui::kColorMenuIcon, kTabMenuIconSize));
        const int add_to_split_index = GetItemCount() - 1;
        SetEnabledAt(add_to_split_index,
 -                   num_tabs >= 1 && num_tabs <= 4 &&
@@ -163,7 +163,7 @@
                         }));
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
-@@ -2052,7 +2052,7 @@
+@@ -2150,7 +2150,7 @@ void TabStripModel::UpdateSplitRatio(spl
  
  void TabStripModel::UpdateSplitPaneWeights(
      split_tabs::SplitTabId split_id,
@@ -172,7 +172,7 @@
      bool is_intermediate) {
    ReentrancyCheck reentrancy_check(&reentrancy_guard_);
    auto* split_data = GetSplitData(split_id);
-@@ -2114,7 +2114,7 @@
+@@ -2218,7 +2218,7 @@ split_tabs::SplitTabId TabStripModel::Ad
      split_tabs::SplitTabCreatedSource source) {
    ReentrancyCheck reentrancy_check(&reentrancy_guard_);
  
@@ -181,7 +181,7 @@
        << "Invalid index count: " << indices.size();
  
    // If there is only one entry in `indices`, use the active index as the pivot
-@@ -2158,7 +2158,7 @@
+@@ -2261,7 +2261,7 @@ void TabStripModel::RestoreSplit(split_t
    ReentrancyCheck reentrancy_check(&reentrancy_guard_);
    CHECK(std::ranges::is_sorted(indices));
    CHECK_GE(indices.size(), 2u);
@@ -190,7 +190,7 @@
  
    // Ideally these are consecutive indices from the restore flow and the pivot
    // index does not matter. However, given there are numerous steps in restore
-@@ -3639,7 +3639,7 @@
+@@ -3901,7 +3901,7 @@ void TabStripModel::CreateOrUpdatePaneSp
      int context_index,
      size_t pane_count,
      split_tabs::SplitTabVisualData visual_data) {
@@ -199,18 +199,18 @@
      return;
    }
    tabs::TabInterface* context_tab = GetTabAtIndex(context_index);
-@@ -3719,7 +3719,7 @@
-   if (indices.size() >= 3) {
+@@ -3987,7 +3987,7 @@ void TabStripModel::ExecuteAddToNewSplit
+   if (tabs.size() >= 3) {
      // Preserve the complete selection. The legacy delegate infers a pair from
      // one inactive tab, so its active-tab removal must only apply to pairs.
--    if (indices.size() > 4 ||
-+    if (indices.size() > split_tabs::kMaxSplitPanes ||
-         std::ranges::any_of(indices, [this](int index) {
-           return GetTabAtIndex(index)->IsSplit();
-         })) {
+-    if (tabs.size() > 4 ||
++    if (tabs.size() > split_tabs::kMaxSplitPanes ||
+         std::ranges::any_of(tabs, [](tabs::TabHandle tab) {
+           tabs::TabInterface* tab_ptr = tab.Get();
+           return !tab_ptr || tab_ptr->IsSplit();
 --- a/chrome/browser/ui/tabs/tab_strip_model.h
 +++ b/chrome/browser/ui/tabs/tab_strip_model.h
-@@ -662,7 +662,7 @@
+@@ -662,7 +662,7 @@ class TabStripModel {
                          bool is_intermediate = false);
  
    void UpdateSplitPaneWeights(split_tabs::SplitTabId split_id,
@@ -218,10 +218,10 @@
 +                              const std::array<double, 6>& weights,
                                bool is_intermediate = false);
  
-   // Updates the split tab at index `split_index` with the tab at
+   // Updates `split_tab` with `update_tab`. The split that includes
 --- a/chrome/browser/ui/tabs/tab_strip_model_unittest.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model_unittest.cc
-@@ -3386,13 +3386,32 @@
+@@ -3734,13 +3734,32 @@ TEST_F(TabStripModelTest, AddToNewSplit_
    EXPECT_EQ("0 1 2s 3s 4", GetTabStripStateString(tabstrip()));
  }
  
@@ -257,7 +257,7 @@
    tabstrip()->ActivateTabAt(2);
 --- a/chrome/browser/ui/views/frame/multi_contents_view.cc
 +++ b/chrome/browser/ui/views/frame/multi_contents_view.cc
-@@ -106,7 +106,7 @@
+@@ -106,7 +106,7 @@ MultiContentsView::MultiContentsView(
    contents_container_views_.push_back(
        AddChildView(std::make_unique<ContentsContainerView>(browser_view_)));
    contents_container_views_[1]->SetVisible(false);
@@ -266,7 +266,7 @@
      auto* pane = AddChildView(
          std::make_unique<ContentsContainerView>(browser_view_));
      pane->SetVisible(false);
-@@ -469,10 +469,12 @@
+@@ -469,10 +469,12 @@ size_t MultiContentsView::FirstPaneAtBou
  }
  
  void MultiContentsView::UpdatePaneResizeAreas() {
@@ -282,7 +282,7 @@
      pane_resize_areas_[i]->SetLayout(
          vertical ? split_tabs::SplitTabLayout::kStacked
                   : split_tabs::SplitTabLayout::kSideBySide);
-@@ -981,12 +983,17 @@
+@@ -981,12 +983,17 @@ MultiContentsView::ViewSizes MultiConten
    int min_start = GetMinViewSize(available_space);
    int min_end = min_start;
    if (pane_count_ > 2) {
@@ -308,7 +308,7 @@
      const int leaf_min = std::min(
 --- a/chrome/browser/ui/views/frame/multi_contents_view.h
 +++ b/chrome/browser/ui/views/frame/multi_contents_view.h
-@@ -44,7 +44,7 @@
+@@ -44,7 +44,7 @@ namespace views {
  class WebView;
  }  // namespace views
  
@@ -317,7 +317,7 @@
  // or a mixed horizontal/vertical grid, and manages their relative layout.
  class MultiContentsView
      : public views::View,
-@@ -329,13 +329,13 @@
+@@ -329,13 +329,13 @@ class MultiContentsView
    // each other.
    raw_ptr<MultiContentsResizeArea> resize_area_ = nullptr;
  
@@ -334,7 +334,7 @@
    void UpdatePaneResizeAreas();
    size_t FirstPaneAtBoundary(size_t boundary) const;
  
-@@ -357,7 +357,7 @@
+@@ -357,7 +357,7 @@ class MultiContentsView
  
    // Current ratio of |contents_views_|'s first ContentsContainerView's width /
    // overall contents view width.
@@ -345,7 +345,7 @@
    split_tabs::SplitTabVisualData visual_data_;
 --- a/chrome/browser/ui/views/frame/multi_contents_view_delegate.cc
 +++ b/chrome/browser/ui/views/frame/multi_contents_view_delegate.cc
-@@ -88,7 +88,7 @@
+@@ -88,7 +88,7 @@ void MultiContentsViewDelegateImpl::Resi
    }
  }
  
@@ -356,7 +356,7 @@
        tab_strip_model_->GetActiveTab()->GetSplit();
 --- a/chrome/browser/ui/views/frame/multi_contents_view_delegate.h
 +++ b/chrome/browser/ui/views/frame/multi_contents_view_delegate.h
-@@ -23,7 +23,7 @@
+@@ -23,7 +23,7 @@ class MultiContentsViewDelegate
  
    virtual void WebContentsFocused(content::WebContents* contents) = 0;
    virtual void ResizeWebContents(double ratio, bool done_resizing) = 0;
@@ -365,7 +365,7 @@
                                    bool done_resizing) {}
    virtual void ReverseWebContents() = 0;
  };
-@@ -46,7 +46,7 @@
+@@ -46,7 +46,7 @@ class MultiContentsViewDelegateImpl : pu
    // Must already be in a split.
    void ResizeWebContents(double ratio, bool done_resizing) override;
  
@@ -376,7 +376,7 @@
    // Reverses the order of split tabs.
 --- a/components/sessions/core/session_service_commands.cc
 +++ b/components/sessions/core/session_service_commands.cc
-@@ -851,19 +851,26 @@
+@@ -851,19 +851,26 @@ bool CreateTabsAndWindows(
              SplitTabLayoutFromString(split_layout_str), split_ratio);
          // Older session commands end after the orientation string.
          int arrangement = 0;
@@ -418,7 +418,7 @@
  // Orientation of a split view. Needs to be kept in sync with
  // tab_search::mojom::SplitTabLayout in
  // chrome/browser/ui/webui/tab_search/tab_search.mojom.
-@@ -25,7 +27,7 @@
+@@ -25,7 +27,7 @@ enum class SplitTabLayout {
  };
  // LINT.ThenChange(//tools/metrics/histograms/metadata/tab/enums.xml:SplitTabLayout)
  
@@ -427,7 +427,7 @@
  // Views dependency, so the partitioning can be tested without a browser build.
  struct GridPaneBounds {
    int x = 0;
-@@ -34,12 +36,12 @@
+@@ -34,12 +36,12 @@ struct GridPaneBounds {
    int height = 0;
  };
  
@@ -442,7 +442,7 @@
    if (pane_count < 2 || pane_count > panes.size()) {
      return panes;
    }
-@@ -74,9 +76,13 @@
+@@ -74,9 +76,13 @@ enum class SplitTabArrangement {
    kLinear = 1,
    kLeadingSingle = 2,
    kTrailingSingle = 3,
@@ -456,7 +456,7 @@
    if (arrangement == SplitTabArrangement::kLeadingSingle) {
      return 1;
    }
-@@ -86,22 +92,42 @@
+@@ -86,22 +92,42 @@ inline size_t FirstSplitPaneCount(size_t
    return (count + 1) / 2;
  }
  
@@ -504,7 +504,7 @@
      const int extent = vertical ? bounds.height : bounds.width;
      const int gap = size > 1
                          ? std::clamp(divider_size, 0,
-@@ -139,8 +165,8 @@
+@@ -139,8 +165,8 @@ inline std::array<GridPaneBounds, 4> Cal
  }
  
  // Resize adjacent leaves without moving the other leaves in their group.
@@ -515,7 +515,7 @@
      size_t first,
      int initial_size,
      int total_size,
-@@ -189,12 +215,12 @@
+@@ -189,12 +215,12 @@ class SplitTabVisualData {
  
    void set_arrangement(SplitTabArrangement arrangement) {
      arrangement_ = arrangement;
@@ -531,7 +531,7 @@
      for (double weight : weights) {
        if (!std::isfinite(weight) || weight < 0.001 || weight > 1000) {
          return;
-@@ -208,7 +234,7 @@
+@@ -208,7 +234,7 @@ class SplitTabVisualData {
                           const SplitTabVisualData&) = default;
  
   private:

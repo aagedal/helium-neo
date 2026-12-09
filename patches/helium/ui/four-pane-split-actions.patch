@@ -10,11 +10,11 @@
  
 --- a/chrome/browser/ui/tabs/tab_menu_model.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model.cc
-@@ -427,6 +427,15 @@ void TabMenuModel::Build(int index) {
+@@ -401,6 +401,15 @@ void TabMenuModel::Build(tabs::TabHandle
      SetElementIdentifierAt(GetItemCount() - 1, kArrangeSplitTabsMenuItem);
    }
  
-+  const auto context_split = tab_strip_->GetSplitForTab(index);
++  const auto context_split = context_tab_ptr->GetSplit();
 +  if (!context_split ||
 +      tab_strip_->GetSplitData(*context_split)->ListTabs().size() < 4) {
 +    AddItemWithStringId(
@@ -25,39 +25,38 @@
 +
    if (tab_strip_->SupportsTabGroups() &&
        base::FeatureList::IsEnabled(features::kTabGroupsFocusing) &&
-       std::ranges::none_of(
+       std::ranges::none_of(tabs, [](tabs::TabHandle tab) {
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
-@@ -2874,6 +2874,11 @@ bool TabStripModel::IsContextMenuCommand
+@@ -3074,6 +3074,11 @@ bool TabStripModel::IsContextMenuCommand
      case CommandAddToExistingGroup:
        return SupportsTabGroups();
  
 +    case CommandCreateFourPaneSplit: {
-+      const auto split = GetSplitForTab(context_index);
++      const auto split = context_tab_ptr->GetSplit();
 +      return !split || GetSplitData(*split)->ListTabs().size() < 4;
 +    }
 +
      case CommandAddToSplit:
      case CommandSwapWithActiveSplit:
      case CommandArrangeSplit:
-@@ -3263,6 +3268,43 @@ void TabStripModel::ExecuteContextMenuCo
+@@ -3505,6 +3510,42 @@ void TabStripModel::ExecuteContextMenuCo
        break;
      }
  
 +    case CommandCreateFourPaneSplit: {
-+      if (!IsContextMenuCommandEnabled(context_index, command_id)) {
++      if (!IsContextMenuCommandEnabled(context_tab, command_id)) {
 +        break;
 +      }
 +      // Capture tab identities before inserting tabs changes strip indices.
-+      tabs::TabInterface* context_tab = GetTabAtIndex(context_index);
-+      std::vector<tabs::TabInterface*> panes = {context_tab};
++      std::vector<tabs::TabInterface*> panes = {context_tab_ptr};
 +      split_tabs::SplitTabVisualData visual_data;
-+      if (const auto split = context_tab->GetSplit()) {
++      if (const auto split = context_tab_ptr->GetSplit()) {
 +        panes = GetSplitData(*split)->ListTabs();
 +        visual_data = *GetSplitData(*split)->visual_data();
 +      }
-+      const auto group = context_tab->GetGroup();
-+      const bool pinned = context_tab->IsPinned();
++      const auto group = context_tab_ptr->GetGroup();
++      const bool pinned = context_tab_ptr->IsPinned();
 +      while (panes.size() < 4) {
 +        // Insert outside the split, preserving its group and pinned state.
 +        const int insertion_index = GetIndexOfTab(panes.back()) + 1;
@@ -68,21 +67,21 @@
 +        }
 +        panes.push_back(GetTabAtIndex(insertion_index));
 +      }
-+      if (const auto split = context_tab->GetSplit()) {
++      if (const auto split = context_tab_ptr->GetSplit()) {
 +        RemoveSplit(*split);
 +      }
 +      std::vector<int> indices;
 +      for (auto* pane : panes) {
 +        indices.push_back(GetIndexOfTab(pane));
 +      }
-+      ActivateTabAt(GetIndexOfTab(context_tab));
++      ActivateTabAt(GetIndexOfTab(context_tab_ptr));
 +      AddToNewSplit(indices, visual_data,
 +                    split_tabs::SplitTabCreatedSource::kTabContextMenu);
 +      break;
 +    }
 +
      case CommandAddToSplit: {
-       ExecuteAddToNewSplitCommand(context_index,
+       ExecuteAddToNewSplitCommand(context_tab,
                                    split_tabs::SplitTabLayout::kSideBySide);
 --- a/chrome/browser/ui/views/tabs/tab/tab_accessibility.cc
 +++ b/chrome/browser/ui/views/tabs/tab/tab_accessibility.cc
@@ -132,7 +131,7 @@
        <message name="IDS_HELIUM_CREATE_PREVIEW_WORKSPACE" desc="Create a pinned tab group containing desktop and mobile copies of this page.">Create desktop/mobile workspace</message>
 --- a/tools/metrics/histograms/metadata/tab/histograms.xml
 +++ b/tools/metrics/histograms/metadata/tab/histograms.xml
-@@ -87,6 +87,7 @@ chromium-metrics-reviews@google.com.
+@@ -115,6 +115,7 @@ chromium-metrics-reviews@google.com.
    <variant name="CloseTabsToRight"
        summary="the Close Tabs to the Right command"/>
    <variant name="CopyURL" summary="the Copy URL command"/>
@@ -142,15 +141,15 @@
        summary="the Start New Chat with Gemini command"/>
 --- a/chrome/browser/ui/tabs/tab_menu_model_browsertest.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model_browsertest.cc
-@@ -39,6 +39,7 @@
+@@ -37,6 +37,7 @@
  #include "chrome/browser/ui/tabs/tab_utils.h"
  #include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
  #include "chrome/browser/ui/ui_features.h"
 +#include "chrome/browser/ui/views/tabs/tab/tab_accessibility.h"
  #include "chrome/browser/ui/views/send_tab_to_self/send_tab_to_self_bubble_controller.h"
+ #include "chrome/browser/ui/views/toolbar/pinned_action_test_accessor.h"
  #include "chrome/common/chrome_features.h"
- #include "chrome/grit/generated_resources.h"
-@@ -1174,3 +1175,52 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelSendT
+@@ -1070,3 +1071,52 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelSendT
    EXPECT_EQ(menu.GetTypeAt(*index), ui::MenuModel::TYPE_SUBMENU);
  }
  #endif

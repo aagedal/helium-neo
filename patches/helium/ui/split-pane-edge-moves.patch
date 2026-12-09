@@ -8,7 +8,7 @@
  #include "chrome/browser/ui/views/frame/multi_contents_view.h"
  #include "components/split_tabs/split_tab_visual_data.h"
  #include "components/tabs/public/split_tab_data.h"
-@@ -51,6 +52,9 @@
+@@ -51,6 +52,9 @@ constexpr int kCornerRadius = 8;
  // rather than placing the dragged one beside it.
  constexpr float kSwapAreaStart = 0.3f;
  constexpr float kSwapAreaEnd = 0.7f;
@@ -18,7 +18,7 @@
  constexpr int kModifiers = ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN |
                             ui::EF_ALT_DOWN | ui::EF_COMMAND_DOWN;
  #if BUILDFLAG(IS_MAC)
-@@ -326,8 +330,44 @@
+@@ -326,8 +330,44 @@ gfx::Rect SplitPaneMover::PaneBoundsInSc
        ->GetBoundsInScreen();
  }
  
@@ -63,7 +63,7 @@
    const std::optional<size_t> pane = PaneAt(point_in_screen);
    if (!pane || pane == handle_pane_) {
      return std::nullopt;
-@@ -346,7 +386,6 @@
+@@ -346,7 +386,6 @@ std::optional<SplitPaneMover::Target> Sp
    }
    // The nearest edge. Like the panes, left and right follow the text
    // direction.
@@ -71,7 +71,7 @@
    const std::pair<float, split_tabs::SplitEdge> edges[] = {
        {x, rtl ? split_tabs::SplitEdge::kRight : split_tabs::SplitEdge::kLeft},
        {1 - x, rtl ? split_tabs::SplitEdge::kLeft : split_tabs::SplitEdge::kRight},
-@@ -399,6 +438,28 @@
+@@ -399,6 +438,28 @@ void SplitPaneMover::OnDragged(const gfx
      HideIndicator();
      return;
    }
@@ -100,7 +100,7 @@
    gfx::Rect bounds = PaneBoundsInScreen(target_->pane);
    if (target_->edge) {
      const bool rtl = base::i18n::IsRTL();
-@@ -473,6 +534,67 @@
+@@ -473,6 +534,67 @@ void SplitPaneMover::HideIndicator() {
    }
  }
  
@@ -168,7 +168,7 @@
  void SplitPaneMover::Apply(tabs::TabHandle dragged_tab,
                             std::optional<split_tabs::SplitTabId> dragged_split,
                             size_t pane,
-@@ -483,25 +605,17 @@
+@@ -483,25 +605,17 @@ void SplitPaneMover::Apply(tabs::TabHand
      return;
    }
    const split_tabs::SplitTabId split = *active->GetSplit();
@@ -212,7 +212,7 @@
  
  #include "base/memory/raw_ptr.h"
  #include "base/memory/weak_ptr.h"
-@@ -30,7 +31,8 @@
+@@ -30,7 +31,8 @@ class Widget;
  // Lets the user rearrange the panes of a split with the pointer. While Cmd+Shift
  // is held, the pane under the pointer shows a handle in its top-left corner.
  // Dragging the handle onto the edge of another pane moves the pane to that side
@@ -222,7 +222,7 @@
  class SplitPaneMover : public ui::EventObserver, public views::WidgetObserver {
   public:
    SplitPaneMover(MultiContentsView* multi_contents_view,
-@@ -54,19 +56,30 @@
+@@ -54,19 +56,30 @@ class SplitPaneMover : public ui::EventO
    class Handle;
  
    // Where a dragged pane goes: beside `pane`, or in its place if `edge` is
@@ -254,7 +254,7 @@
    std::optional<Target> TargetAt(const gfx::Point& point_in_screen) const;
  
    // Called by the handle.
-@@ -76,6 +89,10 @@
+@@ -76,6 +89,10 @@ class SplitPaneMover : public ui::EventO
  
    void ShowIndicator(const gfx::Rect& bounds_in_screen);
    void HideIndicator();
@@ -267,7 +267,7 @@
               std::optional<split_tabs::SplitTabId> dragged_split,
 --- a/components/split_tabs/split_layout_tree.cc
 +++ b/components/split_tabs/split_layout_tree.cc
-@@ -447,7 +447,7 @@
+@@ -447,7 +447,7 @@ size_t SplitLayoutTree::InsertPane(size_
    return before ? pane : pane + 1;
  }
  
@@ -276,7 +276,7 @@
    const SplitAxis axis = edge == SplitEdge::kLeft || edge == SplitEdge::kRight
                               ? SplitAxis::kRow
                               : SplitAxis::kColumn;
-@@ -471,6 +471,12 @@
+@@ -471,6 +471,12 @@ size_t SplitLayoutTree::InsertPaneAtEdge
      }
      root_ = std::move(root);
    }
@@ -291,7 +291,7 @@
  }
 --- a/components/split_tabs/split_layout_tree.h
 +++ b/components/split_tabs/split_layout_tree.h
-@@ -128,9 +128,10 @@
+@@ -128,9 +128,10 @@ class SplitLayoutTree {
    size_t InsertPane(size_t pane, SplitEdge edge);
  
    // Places a new pane along `edge` of the whole layout, and returns its index:

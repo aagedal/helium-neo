@@ -123,7 +123,7 @@
  namespace content {
  class WebContents;
  }  // namespace content
-@@ -78,6 +84,8 @@ class SplitTabMenuModel : public ui::Sim
+@@ -84,6 +90,8 @@ class SplitTabMenuModel : public ui::Sim
    void ExecuteCommand(int command_id, int event_flags) override;
  
   private:
@@ -132,42 +132,41 @@
    // Returns the split id for the split tabs that this menu is acting on.
    split_tabs::SplitTabId GetSplitTabId() const;
    const gfx::VectorIcon& GetReversePositionIcon(
-@@ -91,9 +99,11 @@ class SplitTabMenuModel : public ui::Sim
+@@ -97,9 +105,11 @@ class SplitTabMenuModel : public ui::Sim
    // purposes.
    MenuSource menu_source_;
  
 -  // This represents the tab that this menu model should be operating on. If
 -  // nothing is provided, use the currently active tab.
--  std::optional<int> split_tab_index_;
 +  // Tab-specific menus retain identities across index changes. Toolbar menus
 +  // are created before tabs exist and reused, so resolve the active tab lazily.
+   tabs::TabHandle split_tab_ = tabs::TabHandle::Null();
 +  bool use_active_tab_ = false;
-+  base::WeakPtr<tabs::TabInterface> tab_;
 +  std::optional<split_tabs::SplitTabId> split_id_;
  };
  
  #endif  // CHROME_BROWSER_UI_TABS_SPLIT_TAB_MENU_MODEL_H_
 --- a/chrome/browser/ui/tabs/split_tab_menu_model.cc
 +++ b/chrome/browser/ui/tabs/split_tab_menu_model.cc
-@@ -100,7 +100,11 @@ SplitTabMenuModel::SplitTabMenuModel(Tab
+@@ -99,7 +99,11 @@ SplitTabMenuModel::SplitTabMenuModel(Tab
      : ui::SimpleMenuModel(this),
        tab_strip_model_(tab_strip_model),
        menu_source_(menu_source),
--      split_tab_index_(split_tab_index) {
-+      use_active_tab_(!split_tab_index.has_value()) {
-+  if (split_tab_index) {
-+    tab_ = tab_strip_model->GetTabAtIndex(*split_tab_index)->GetWeakPtr();
-+    split_id_ = tab_->GetSplit();
+-      split_tab_(split_tab) {
++      split_tab_(split_tab),
++      use_active_tab_(split_tab == tabs::TabHandle::Null()) {
++  if (tabs::TabInterface* tab = split_tab_.Get()) {
++    split_id_ = tab->GetSplit();
 +  }
    AddItemWithStringIdAndIcon(
        GetCommandIdInt(CommandId::kExitSplit), IDS_SPLIT_TAB_SEPARATE_VIEWS,
        ui::ImageModel::FromVectorIcon(
-@@ -158,7 +162,22 @@ SplitTabMenuModel::SplitTabMenuModel(Tab
+@@ -167,7 +171,22 @@ SplitTabMenuModel::SplitTabMenuModel(Tab
  
  SplitTabMenuModel::~SplitTabMenuModel() = default;
  
 +tabs::TabInterface* SplitTabMenuModel::GetTargetTab() const {
-+  return use_active_tab_ ? tab_strip_model_->GetActiveTab() : tab_.get();
++  return use_active_tab_ ? tab_strip_model_->GetActiveTab() : split_tab_.Get();
 +}
 +
 +bool SplitTabMenuModel::HasValidSplit() const {
@@ -185,7 +184,7 @@
    const auto id = GetCommandIdEnum(command_id);
    if (tab_strip_model_->GetSplitData(GetSplitTabId())->ListTabs().size() > 2) {
      return id != CommandId::kReversePosition && id != CommandId::kCloseStartTab &&
-@@ -174,6 +193,9 @@ bool SplitTabMenuModel::IsItemForCommand
+@@ -183,6 +202,9 @@ bool SplitTabMenuModel::IsItemForCommand
  }
  
  std::u16string SplitTabMenuModel::GetLabelForCommandId(int command_id) const {
@@ -195,7 +194,7 @@
    const CommandId id = GetCommandIdEnum(command_id);
  
    if (id == CommandId::kReversePosition) {
-@@ -200,6 +222,9 @@ std::u16string SplitTabMenuModel::GetLab
+@@ -209,6 +231,9 @@ std::u16string SplitTabMenuModel::GetLab
  }
  
  ui::ImageModel SplitTabMenuModel::GetIconForCommandId(int command_id) const {
@@ -205,25 +204,13 @@
    const split_tabs::SplitTabActiveLocation active_split_tab_location =
        split_tabs::GetLastActiveTabLocation(tab_strip_model_, GetSplitTabId());
  
-@@ -251,8 +276,7 @@ void SplitTabMenuModel::ExecuteCommand(i
-       tab_strip_model_->ReverseTabsInSplit(split_id);
-       break;
-     case CommandId::kCloseSpecifiedTab:
--      CloseWebContents(
--          tab_strip_model_->GetWebContentsAt(split_tab_index_.value()));
-+      CloseWebContents(tab_->GetContents());
-       break;
-     case CommandId::kCloseStartTab: {
-       int startIndex = reverse_close_indices ? 1 : 0;
-@@ -307,12 +331,7 @@ void SplitTabMenuModel::ExecuteCommand(i
+@@ -318,10 +343,7 @@ void SplitTabMenuModel::ExecuteCommand(i
  }
  
  split_tabs::SplitTabId SplitTabMenuModel::GetSplitTabId() const {
 -  tabs::TabInterface* const tab =
--      split_tab_index_.has_value()
--          ? tab_strip_model_->GetTabAtIndex(split_tab_index_.value())
--          : tab_strip_model_->GetActiveTab();
--  CHECK(tab->IsSplit());
+-      split_tab_.Get() ? split_tab_.Get() : tab_strip_model_->GetActiveTab();
+-  CHECK(tab && tab->IsSplit());
 -  return tab->GetSplit().value();
 +  return GetTargetTab()->GetSplit().value();
  }
@@ -231,15 +218,15 @@
  const gfx::VectorIcon& SplitTabMenuModel::GetReversePositionIcon(
 --- a/chrome/browser/ui/tabs/tab_menu_model_browsertest.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model_browsertest.cc
-@@ -36,6 +36,7 @@
- #include "chrome/browser/ui/tabs/split_view_layout_menu_model.h"
+@@ -34,6 +34,7 @@
+ #include "chrome/browser/ui/tabs/split_tab_swap_menu_model.h"
  #include "chrome/browser/ui/tabs/tab_menu_model_delegate.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
 +#include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
  #include "chrome/browser/ui/tabs/tab_utils.h"
  #include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
  #include "chrome/browser/ui/ui_features.h"
-@@ -1180,7 +1181,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelSendT
+@@ -1076,7 +1077,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelSendT
  IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest, FourPaneSplitAccessibleLabels) {
    auto* model = browser()->tab_strip_model();
    for (int i = 0; i < 3; ++i) {
@@ -248,7 +235,7 @@
    }
    for (auto layout : {split_tabs::SplitTabLayout::kSideBySide,
                        split_tabs::SplitTabLayout::kStacked}) {
-@@ -1275,3 +1276,61 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
+@@ -1171,3 +1172,61 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
              data->visual_data()->split_layout());
    EXPECT_FALSE(layouts->IsEnabledAt(*layouts->GetIndexOfCommandId(2050)));
  }

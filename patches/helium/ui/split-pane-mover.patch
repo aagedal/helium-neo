@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/views/frame/BUILD.gn
 +++ b/chrome/browser/ui/views/frame/BUILD.gn
-@@ -3230,7 +3230,11 @@
+@@ -3243,7 +3243,11 @@ source_set("multi_contents_view") {
  }
  
  source_set("multi_contents_view_impl") {
@@ -13,7 +13,7 @@
    public_deps = [ ":multi_contents_view" ]
    deps = [
      ":browser_view_header",
-@@ -3248,6 +3252,7 @@
+@@ -3261,6 +3265,7 @@ source_set("multi_contents_view_impl") {
      ":scrim_view",
      ":themed_background",
      "//base",
@@ -31,7 +31,7 @@
  #include "chrome/browser/ui/views/frame/safe_invoke/safe_invoke.h"
  #include "chrome/browser/ui/views/frame/scrim_view.h"
  #include "chrome/browser/ui/views/frame/themed_background.h"
-@@ -211,6 +212,7 @@
+@@ -211,6 +212,7 @@ MultiContentsView::MultiContentsView(
  }
  
  MultiContentsView::~MultiContentsView() {
@@ -39,7 +39,7 @@
    // Clear the map and vectors before `RemoveAllChildViews()` to avoid having
    // dangling pointers.
    container_focusable_map_.clear();
-@@ -334,6 +336,12 @@
+@@ -334,6 +336,12 @@ void MultiContentsView::ShowSplitView(
    layout_tree_ = visual_data.GetTree(pane_count_);
    resize_area_->SetVisible(true);
    UpdatePaneResizeAreas();
@@ -52,7 +52,7 @@
    UpdateContentsBorderAndOverlay();
    InvalidateLayout();
  }
-@@ -357,6 +365,9 @@
+@@ -357,6 +365,9 @@ void MultiContentsView::CloseSplitView()
    UpdatePaneResizeAreas();
    divider_resize_state_.reset();
    resize_area_->SetVisible(false);
@@ -64,7 +64,7 @@
    SafeInvoke(GetActiveContentsView()->web_contents())
 --- a/chrome/browser/ui/views/frame/multi_contents_view.h
 +++ b/chrome/browser/ui/views/frame/multi_contents_view.h
-@@ -31,6 +31,7 @@
+@@ -31,6 +31,7 @@ class MultiContentsDropTargetView;
  class MultiContentsResizeArea;
  class MultiContentsViewDelegate;
  class MultiContentsViewDropTargetController;
@@ -72,7 +72,7 @@
  
  namespace content {
  class WebContents;
-@@ -380,6 +381,10 @@
+@@ -380,6 +381,10 @@ class MultiContentsView
    // `visual_data_` for `pane_count_` panes.
    split_tabs::SplitLayoutTree layout_tree_;
  

@@ -1,8 +1,8 @@
 --- a/chrome/app/profiles_strings.grdp
 +++ b/chrome/app/profiles_strings.grdp
-@@ -1074,6 +1074,15 @@
-     <message name="IDS_PROFILE_PICKER_PROFILE_MENU_CUSTOMIZE_TEXT" desc="Text of the customize button in profile card menu">
-       Edit
+@@ -1041,6 +1041,15 @@
+     <message name="IDS_PROFILE_PICKER_PROFILE_MENU_MOVE_RIGHT_TEXT" desc="Text of the move right button in the profile card menu in the Profile Picker. Clicking this button reorders the profiles list by moving the profile one position to the right.">
+       Move right
      </message>
 +    <message name="IDS_PROFILE_PICKER_PROFILE_MENU_EXTERNAL_LINKS_TEXT" desc="Text of the profile card menu button that makes links from other apps open in this profile.">
 +      Open links from other apps here
@@ -18,7 +18,7 @@
      </message>
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -4706,6 +4706,14 @@
+@@ -4657,6 +4657,14 @@
        Use Ctrl+S to toggle vertical tabs in Vertical layout
      </message>
    </if>
@@ -35,7 +35,7 @@
    <message name="IDS_SETTINGS_AI_PAGE_MAIN_TITLE" desc="This string is the title of a card that sets the context for the ‘AI innovations’ section of Chrome’s settings. Here, the user can see settings related to AI (artificial intelligence) in this section; these settings include Help me write and more. This title is before the ‘Things to consider’ subheading and bullet points. We want users to read this card and understand the considerations that apply to all Chrome’s AI features. The tone should be motivating." formatter_data="android_java">
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -1867,6 +1867,8 @@
+@@ -1867,6 +1867,8 @@ source_set("core") {
        "browser_process_platform_part_mac.mm",
        "chrome_browser_application_mac.mm",
        "chrome_browser_main_mac.mm",
@@ -56,7 +56,7 @@
  #include "chrome/browser/global_keyboard_shortcuts_mac.h"
  #include "chrome/browser/lifetime/application_lifetime.h"
  #include "chrome/browser/lifetime/application_lifetime_desktop.h"
-@@ -435,6 +437,119 @@
+@@ -436,6 +438,119 @@ base::FilePath GetStartupProfilePathMac(
  
  void OpenStartupTabsInBrowserWithProfile(const StartupTabs& tabs,
                                           Profile* profile);
@@ -176,7 +176,7 @@
  
  void OpenStartupTabsInBrowser(StartupTabs tabs) {
    StartupTabs regular_tabs;
-@@ -514,9 +629,26 @@
+@@ -515,9 +630,26 @@ void OpenStartupTabsInBrowser(StartupTab
    }
  
    if (!regular_tabs.empty()) {
@@ -206,7 +206,7 @@
    }
  }
  
-@@ -907,6 +1039,11 @@
+@@ -908,6 +1040,11 @@ class AppControllerProfileObserver : pub
           selector:@selector(windowDidBecomeMain:)
               name:NSWindowDidBecomeMainNotification
             object:nil];
@@ -218,7 +218,7 @@
  
    [NSWorkspace.sharedWorkspace.notificationCenter
        addObserver:self
-@@ -1122,7 +1259,32 @@
+@@ -1124,7 +1261,32 @@ class AppControllerProfileObserver : pub
               afterDelay:0.0];
  }
  
@@ -251,7 +251,7 @@
    BrowserWindowInterface* browser =
        GlobalBrowserCollection::GetInstance()->FindBrowserWithWindow(
            gfx::NativeWindow([notify object]));
-@@ -1259,6 +1421,7 @@
+@@ -1261,6 +1423,7 @@ class AppControllerProfileObserver : pub
    }
  
    if (!_startupComplete) {
@@ -259,7 +259,7 @@
      for (auto& tab : tabs) {
        _startupTabs.push_back(std::move(tab));
      }
-@@ -2058,6 +2221,27 @@
+@@ -2061,6 +2224,27 @@ class AppControllerProfileObserver : pub
  }
  
  - (void)application:(NSApplication*)sender openURLs:(NSArray<NSURL*>*)urls {
@@ -287,7 +287,7 @@
    StartupTabs startupTabs;
    for (NSURL* url in urls) {
      // Handle the google-chrome:// scheme (and chromium://).
-@@ -2214,6 +2398,13 @@
+@@ -2217,6 +2401,13 @@ class AppControllerProfileObserver : pub
    if (profile == _lastProfile)
      return;
  
@@ -301,7 +301,7 @@
    // If _lastProfile becomes null, remember the last state of Cmd+Shift+T so the
    // command can continue working (or stay disabled). This is primarily meant
    // for the zero-profile state.
-@@ -2634,6 +2825,22 @@
+@@ -2637,6 +2828,22 @@ class AppControllerProfileObserver : pub
  
  namespace {
  
@@ -324,7 +324,7 @@
  void UpdateProfileInUse(Profile* profile) {
    if (!profile) {
      return;
-@@ -2654,6 +2861,15 @@
+@@ -2657,6 +2864,15 @@ void OpenStartupTabsInBrowserWithProfile
    // window, not in PWA/app windows which cannot accept new tabs.
    BrowserWindowInterface* browser =
        ProfileBrowserCollection::GetForProfile(profile)->FindTabbedBrowser();
@@ -342,7 +342,7 @@
    if (browser && browser->GetTabStripModel()->count() == 1) {
 --- a/chrome/browser/prefs/browser_prefs.cc
 +++ b/chrome/browser/prefs/browser_prefs.cc
-@@ -516,6 +516,7 @@
+@@ -518,6 +518,7 @@
  #endif  // BUILDFLAG(IS_CHROMEOS)
  
  #if BUILDFLAG(IS_MAC)
@@ -350,7 +350,7 @@
  #include "chrome/browser/media/webrtc/system_media_capture_permissions_stats_mac.h"
  #include "chrome/browser/ui/cocoa/apps/quit_with_apps_controller_mac.h"
  #include "chrome/browser/ui/cocoa/confirm_quit.h"
-@@ -1946,6 +1947,7 @@
+@@ -2012,6 +2013,7 @@ void RegisterLocalState(PrefRegistrySimp
  
  #if BUILDFLAG(IS_MAC)
    confirm_quit::RegisterLocalState(registry);
@@ -360,7 +360,7 @@
    AppShimRegistry::Get()->RegisterLocalPrefs(registry);
 --- a/chrome/browser/resources/settings/appearance_page/appearance_browser_proxy.ts
 +++ b/chrome/browser/resources/settings/appearance_page/appearance_browser_proxy.ts
-@@ -29,6 +29,12 @@
+@@ -29,6 +29,12 @@ export interface AppearanceBrowserProxy
    useQtTheme(): void;
    // </if>
  
@@ -373,7 +373,7 @@
    validateStartupPage(url: string): Promise<boolean>;
    pinnedToolbarActionsAreDefault(): Promise<boolean>;
  }
-@@ -90,6 +96,16 @@
+@@ -90,6 +96,16 @@ export class AppearanceBrowserProxyImpl
    }
    // </if>
  
@@ -392,7 +392,7 @@
    }
 --- a/chrome/browser/resources/signin/profile_picker/manage_profiles_browser_proxy.ts
 +++ b/chrome/browser/resources/signin/profile_picker/manage_profiles_browser_proxy.ts
-@@ -22,6 +22,8 @@
+@@ -22,6 +22,8 @@ export interface ProfileState {
    avatarBadge: string;
    hasEnterpriseLabel: boolean;
    hasAvatarRing: boolean;
@@ -401,7 +401,7 @@
  }
  
  /**
-@@ -164,6 +166,14 @@
+@@ -174,6 +176,14 @@ export interface ManageProfilesBrowserPr
     * Chrome" Help center page. Does not close the Picker.
     */
    onLearnMoreClicked(): void;
@@ -416,7 +416,7 @@
  }
  
  /** @implements {ManageProfilesBrowserProxy} */
-@@ -250,6 +260,12 @@
+@@ -261,6 +271,12 @@ export class ManageProfilesBrowserProxyI
      chrome.send('onLearnMoreClicked');
    }
  
@@ -431,7 +431,7 @@
    }
 --- a/chrome/browser/resources/signin/profile_picker/profile_card.html.ts
 +++ b/chrome/browser/resources/signin/profile_picker/profile_card.html.ts
-@@ -25,7 +25,9 @@
+@@ -25,7 +25,9 @@ export function getHtml(this: ProfileCar
      </div>
      <div id="gaiaName" class="profile-card-info secondary-text"
          ?hidden="${this.profileState.needsSignin}">
@@ -444,7 +444,7 @@
          ?hidden="${!this.profileState.needsSignin}">
 --- a/chrome/browser/resources/signin/profile_picker/profile_card_menu.html.ts
 +++ b/chrome/browser/resources/signin/profile_picker/profile_card_menu.html.ts
-@@ -18,6 +18,15 @@
+@@ -18,6 +18,15 @@ export function getHtml(this: ProfileCar
      <cr-icon icon="cr:edit-filled" aria-hidden="true"></cr-icon>
      $i18n{profileMenuCustomizeText}
    </button>
@@ -462,7 +462,7 @@
      $i18n{profileMenuRemoveText}
 --- a/chrome/browser/resources/signin/profile_picker/profile_card_menu.ts
 +++ b/chrome/browser/resources/signin/profile_picker/profile_card_menu.ts
-@@ -230,6 +230,14 @@
+@@ -236,6 +236,14 @@ export class ProfileCardMenuElement exte
      }
    }
  
@@ -479,7 +479,7 @@
          this.profileState.profilePath);
 --- a/chrome/browser/resources/signin/profile_picker/profile_picker_util.ts
 +++ b/chrome/browser/resources/signin/profile_picker/profile_picker_util.ts
-@@ -17,6 +17,7 @@
+@@ -17,6 +17,7 @@ export function createDummyProfileState(
      profileCardButtonLabel: '',
      hasEnterpriseLabel: false,
      hasAvatarRing: false,
@@ -501,7 +501,7 @@
  namespace settings {
  
  AppearanceHandler::AppearanceHandler(content::WebUI* webui)
-@@ -31,8 +36,23 @@
+@@ -31,8 +36,23 @@ AppearanceHandler::AppearanceHandler(con
  
  AppearanceHandler::~AppearanceHandler() = default;
  
@@ -527,7 +527,7 @@
  
  void AppearanceHandler::RegisterMessages() {
    web_ui()->RegisterMessageCallback(
-@@ -71,6 +91,16 @@
+@@ -71,6 +91,16 @@ void AppearanceHandler::RegisterMessages
        base::BindRepeating(
            &AppearanceHandler::HandleRecordVerticalTabStripModeChanged,
            base::Unretained(this)));
@@ -544,7 +544,7 @@
  }
  
  void AppearanceHandler::HandleUseTheme(ui::SystemTheme system_theme,
-@@ -122,4 +152,37 @@
+@@ -123,4 +153,37 @@ void AppearanceHandler::HandleRecordVert
        is_vertical, tabs::VerticalTabStripEntryPoint::kSettings);
  }
  
@@ -595,7 +595,7 @@
  namespace content {
  class WebUI;
  }
-@@ -49,6 +53,16 @@
+@@ -49,6 +53,16 @@ class AppearanceHandler : public Setting
    // Records the vertical tab strip mode change.
    void HandleRecordVerticalTabStripModeChanged(const base::ListValue& args);
  
@@ -614,7 +614,7 @@
    base::WeakPtrFactory<AppearanceHandler> weak_ptr_factory_{this};
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -655,6 +655,12 @@
+@@ -616,6 +616,12 @@ void AddAppearanceStrings(content::WebUI
        {"zenModePinToolbar", IDS_SETTINGS_ZEN_PIN_TOP_TOOLBAR},
        {"centeredLocationBar", IDS_SETTINGS_CENTERED_LOCATION_BAR},
        {"verticalCollapseShortcut", IDS_SETTINGS_VERTICAL_COLLAPSE_SHORTCUT},
@@ -629,7 +629,7 @@
        {"shiftRightClickContextMenu",
 --- a/chrome/browser/ui/webui/signin/profile_picker_handler.cc
 +++ b/chrome/browser/ui/webui/signin/profile_picker_handler.cc
-@@ -85,6 +85,10 @@
+@@ -84,6 +84,10 @@
  #include "ui/gfx/image/image_skia_rep.h"
  #include "ui/webui/webui_util.h"
  
@@ -640,7 +640,7 @@
  namespace {
  const size_t kProfileCardAvatarSize = 74;
  const size_t kProfileCreationAvatarSize = 100;
-@@ -239,6 +243,12 @@
+@@ -238,6 +242,12 @@ base::DictValue CreateProfileState(const
    profile_entry.Set("profileCardButtonLabel", profileCardButtonLabel);
    profile_entry.Set("hasAvatarRing", has_gradient_ring);
    profile_entry.Set("avatarIcon", icon_url);
@@ -653,7 +653,7 @@
    return profile_entry;
  }
  
-@@ -367,6 +377,12 @@
+@@ -366,6 +376,12 @@ void ProfilePickerHandler::RegisterMessa
        "onLearnMoreClicked",
        base::BindRepeating(&ProfilePickerHandler::HandleOnLearnMoreClicked,
                            base::Unretained(this)));
@@ -666,7 +666,7 @@
    Profile* profile = Profile::FromWebUI(web_ui());
    content::URLDataSource::Add(profile, std::make_unique<ThemeSource>(profile));
  }
-@@ -375,9 +391,21 @@
+@@ -374,9 +390,21 @@ void ProfilePickerHandler::OnJavascriptA
    ProfileManager* profile_manager = g_browser_process->profile_manager();
    profile_attributes_storage_observation_.Observe(
        &profile_manager->GetProfileAttributesStorage());
@@ -688,7 +688,7 @@
    weak_factory_.InvalidateWeakPtrs();
  }
  
-@@ -542,6 +570,20 @@
+@@ -540,6 +568,20 @@ void ProfilePickerHandler::HandleLaunchG
                       weak_factory_.GetWeakPtr()));
  }
  
@@ -719,7 +719,7 @@
  #include "content/public/browser/web_contents_observer.h"
  #include "content/public/browser/web_ui_message_handler.h"
  
-@@ -126,6 +127,9 @@
+@@ -137,6 +138,9 @@ class ProfilePickerHandler : public cont
  
    // |args| is unused.
    void HandleRecordSignInPromoImpression(const base::ListValue& args);
@@ -729,7 +729,7 @@
  
    void OnLoadSigninFinished(bool success);
    void OnResetPickerButtons(bool success);
-@@ -192,6 +196,9 @@
+@@ -207,6 +211,9 @@ class ProfilePickerHandler : public cont
                            ProfileAttributesStorage::Observer>
        profile_attributes_storage_observation_{this};
  
@@ -741,7 +741,7 @@
    base::TimeTicks creation_time_on_startup_;
 --- a/chrome/browser/ui/webui/signin/profile_picker_ui.cc
 +++ b/chrome/browser/ui/webui/signin/profile_picker_ui.cc
-@@ -138,6 +138,12 @@
+@@ -137,6 +137,12 @@ void AddStrings(content::WebUIDataSource
        {"profileMenuRemoveText", IDS_PROFILE_PICKER_PROFILE_MENU_REMOVE_TEXT},
        {"profileMenuCustomizeText",
         IDS_PROFILE_PICKER_PROFILE_MENU_CUSTOMIZE_TEXT},
@@ -751,9 +751,9 @@
 +       IDS_PROFILE_PICKER_PROFILE_MENU_STOP_EXTERNAL_LINKS_TEXT},
 +      {"profileCardOpensExternalLinks",
 +       IDS_PROFILE_PICKER_PROFILE_CARD_OPENS_EXTERNAL_LINKS},
-       {"removeWarningLocalProfileTitle",
-        IDS_PROFILE_PICKER_REMOVE_WARNING_LOCAL_PROFILE_TITLE},
-       {"removeWarningSignedInProfileTitle",
+       {"profileMenuMoveLeftText",
+        IDS_PROFILE_PICKER_PROFILE_MENU_MOVE_LEFT_TEXT},
+       {"profileMenuMoveRightText",
 --- /dev/null
 +++ b/chrome/browser/external_links_profile_mac.cc
 @@ -0,0 +1,144 @@

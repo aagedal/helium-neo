@@ -1,6 +1,6 @@
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -1850,6 +1850,8 @@
+@@ -1850,6 +1850,8 @@ source_set("core") {
        "file_select_helper_mac.mm",
        "fullscreen_mac.mm",
        "global_keyboard_shortcuts_mac.mm",
@@ -9,7 +9,7 @@
        "icon_loader_mac.mm",
        "memory_details_mac.cc",
        "platform_util_mac.mm",
-@@ -1918,6 +1920,7 @@
+@@ -1918,6 +1920,7 @@ source_set("core") {
        "UserNotifications.framework",
        "UniformTypeIdentifiers.framework",
        "VideoToolbox.framework",
@@ -19,7 +19,7 @@
      if (enable_sparkle) {
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -861,6 +861,10 @@
+@@ -869,6 +869,10 @@ using plugins::ChromeContentBrowserClien
  using web_app::ChromeContentBrowserClientIsolatedWebAppsPart;
  #endif
  
@@ -30,7 +30,7 @@
  namespace {
  
  const char kAIManagerUserDataKey[] = "ai_manager";
-@@ -5805,6 +5809,9 @@
+@@ -5831,6 +5835,9 @@ void ChromeContentBrowserClient::RemoveP
  void ChromeContentBrowserClient::CreateThrottlesForNavigation(
      content::NavigationThrottleRegistry& registry) {
    CreateAndAddChromeThrottlesForNavigation(registry);

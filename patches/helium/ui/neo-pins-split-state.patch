@@ -14,7 +14,7 @@
  constexpr char kMobileKey[] = "helium.mobile_preview";
  constexpr char kRefreshKey[] = "helium.auto_refresh_seconds";
  constexpr char kJitterKey[] = "helium.refresh_jitter";
-@@ -326,10 +333,17 @@
+@@ -326,10 +333,17 @@ void PaneSettings::RefreshImpl(bool from
    }
  }
  
@@ -34,7 +34,7 @@
      return;
 --- a/chrome/browser/ui/tabs/pane_settings.h
 +++ b/chrome/browser/ui/tabs/pane_settings.h
-@@ -37,6 +37,9 @@
+@@ -37,6 +37,9 @@ class PaneSettings : public content::Web
    static void RestoreFromExtraData(
        content::WebContents* contents,
        const std::map<std::string, std::string>& data);
@@ -62,7 +62,7 @@
  #include "chrome/browser/ui/tabs/helium_pins_tab_controller.h"
  #include "chrome/browser/ui/tabs/helium_pins_util.h"
  #include "chrome/browser/ui/tabs/pane_settings.h"
-@@ -123,40 +125,10 @@
+@@ -123,40 +125,10 @@ std::optional<StartupTab> DecodeTab(cons
        }
      }
    }
@@ -107,7 +107,7 @@
    }
    return tab;
  }
-@@ -229,7 +201,26 @@
+@@ -229,7 +201,26 @@ StartupTabs PinnedTabCodec::ReadPinnedTa
  
    StartupTabs results;
  

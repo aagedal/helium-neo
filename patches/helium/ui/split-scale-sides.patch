@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/views/frame/multi_contents_resize_area.cc
 +++ b/chrome/browser/ui/views/frame/multi_contents_resize_area.cc
-@@ -109,12 +109,19 @@
+@@ -109,12 +109,19 @@ MultiContentsResizeArea::~MultiContentsR
  }
  
  void MultiContentsResizeArea::OnResize(int resize_amount, bool done_resizing) {
@@ -26,7 +26,7 @@
  }
  
  void MultiContentsResizeArea::OnTabStripModelChanged(
-@@ -146,10 +153,12 @@
+@@ -146,10 +153,12 @@ void MultiContentsResizeArea::OnGestureE
        event->details().tap_count() == 2) {
      multi_contents_view_->OnSwap();
    }
@@ -39,7 +39,7 @@
    // If the mouse event was a left double click and was not part of a resizing
    // event, swap the contents views.
    if (!is_resizing() && event.IsOnlyLeftMouseButton() &&
-@@ -160,6 +169,7 @@
+@@ -160,6 +169,7 @@ void MultiContentsResizeArea::OnMouseRel
  }
  
  bool MultiContentsResizeArea::OnKeyPressed(const ui::KeyEvent& event) {
@@ -49,7 +49,7 @@
      resize_amount = -kResizeIncrement;
 --- a/chrome/browser/ui/views/frame/multi_contents_resize_area.h
 +++ b/chrome/browser/ui/views/frame/multi_contents_resize_area.h
-@@ -86,6 +86,8 @@
+@@ -86,6 +86,8 @@ class MultiContentsResizeArea : public v
  
    // views::ResizeArea:
    void OnGestureEvent(ui::GestureEvent* event) override;
@@ -58,7 +58,7 @@
    void OnMouseReleased(const ui::MouseEvent& event) override;
    bool OnKeyPressed(const ui::KeyEvent& event) override;
    void OnMouseMoved(const ui::MouseEvent& event) override;
-@@ -113,6 +115,9 @@
+@@ -113,6 +115,9 @@ class MultiContentsResizeArea : public v
    const std::optional<size_t> pane_boundary_;
    raw_ptr<MultiContentsView> multi_contents_view_;
    raw_ptr<MultiContentsResizeHandle> resize_handle_;
@@ -70,7 +70,7 @@
  
 --- a/chrome/browser/ui/views/frame/multi_contents_view.cc
 +++ b/chrome/browser/ui/views/frame/multi_contents_view.cc
-@@ -529,17 +529,28 @@
+@@ -529,17 +529,28 @@ double MultiContentsView::GetPaneResizeR
  void MultiContentsView::OnPaneResize(size_t boundary,
                                      int resize_amount,
                                      bool done_resizing) {
@@ -102,7 +102,7 @@
    if (!IsInSplitView()) {
      return;
    }
-@@ -557,12 +568,20 @@
+@@ -557,12 +568,20 @@ void MultiContentsView::ResizeDivider(si
          start.index,
          start.first_size,
          start.first_size + start.second_size,
@@ -126,7 +126,7 @@
        first_size = std::round(
 --- a/chrome/browser/ui/views/frame/multi_contents_view.h
 +++ b/chrome/browser/ui/views/frame/multi_contents_view.h
-@@ -174,6 +174,13 @@
+@@ -174,6 +174,13 @@ class MultiContentsView
    // views::ResizeAreaDelegate:
    void OnResize(int resize_amount, bool done_resizing) override;
    void OnPaneResize(size_t boundary, int resize_amount, bool done_resizing);
@@ -140,7 +140,7 @@
    // Share of the first side of divider `divider`; 0 is the main handle.
    double GetPaneResizeRatio(size_t divider) const;
  
-@@ -342,6 +349,9 @@
+@@ -342,6 +349,9 @@ class MultiContentsView
      size_t index;
      int initial_size;
      int total_size;
@@ -150,7 +150,7 @@
      int minimum_size;
    };
    std::optional<DividerResizeState> divider_resize_state_;
-@@ -354,7 +364,8 @@
+@@ -354,7 +364,8 @@ class MultiContentsView
    void ResizeDivider(size_t divider,
                       int resize_amount,
                       bool done_resizing,
@@ -162,7 +162,7 @@
    // the user drags a link to the edge of the contents view.
 --- a/components/split_tabs/split_layout_tree.cc
 +++ b/components/split_tabs/split_layout_tree.cc
-@@ -182,6 +182,10 @@
+@@ -182,6 +182,10 @@ void LayoutNode(const SplitLayoutNode& n
      SplitDivider divider{.node = id,
                           .index = static_cast<size_t>(i),
                           .axis = node.axis};
@@ -173,7 +173,7 @@
      if (row) {
        divider.bounds = {a.x + a.width, rect.y, b.x - a.x - a.width,
                          rect.height};
-@@ -534,6 +538,48 @@
+@@ -534,6 +538,48 @@ void SplitLayoutTree::ResizeDivider(size
    second.weight = pair * (1 - ratio);
  }
  
@@ -224,7 +224,7 @@
    root_.weight = 1;
 --- a/components/split_tabs/split_layout_tree.h
 +++ b/components/split_tabs/split_layout_tree.h
-@@ -64,6 +64,9 @@
+@@ -64,6 +64,9 @@ struct SplitDivider {
    // Sizes of the two children along `axis`, for resizing.
    int first_size = 0;
    int second_size = 0;
@@ -234,7 +234,7 @@
  };
  
  // Number of panes in and below `node`.
-@@ -147,6 +150,16 @@
+@@ -147,6 +150,16 @@ class SplitLayoutTree {
    // the next child.
    double DividerFraction(size_t node, size_t index) const;
  

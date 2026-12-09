@@ -1,6 +1,6 @@
 --- a/chrome/browser/helium_webkit_streaming_mac.mm
 +++ b/chrome/browser/helium_webkit_streaming_mac.mm
-@@ -1187,17 +1187,53 @@
+@@ -1187,17 +1187,53 @@ class WebKitStreamingThrottle : public c
    explicit WebKitStreamingThrottle(
        content::NavigationThrottleRegistry& registry)
        : NavigationThrottle(registry) {}
