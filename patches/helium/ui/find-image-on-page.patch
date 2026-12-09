@@ -1,8 +1,8 @@
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -21346,6 +21346,60 @@
-     <message name="IDS_OSCRYPTASYNC_AVAILABILITY_INFOBAR_BUTTON" desc="The text of the button to proceed with relaunching the entire browser to resolve keychain permission issues.">
-       Relaunch
+@@ -19756,6 +19756,60 @@ Please help our engineers fix this probl
+     <message name="IDS_ON_DEVICE_MODEL_CATEGORY_LIVE_TRANSCRIPTION_DESCRIPTION" translateable="false" desc="Short description for the live transcription on-device AI capability in Settings.">
+       Transcribes speech to text in real time
      </message>
 +    <message name="IDS_NEO_IMAGE_MATCH_FIND_BAR" desc="Tooltip and accessible name of the find bar button that searches the page for an image.">
 +      Find an image on this page
@@ -63,7 +63,7 @@
      </message>
 --- a/chrome/browser/actor/execution_engine_unittest.cc
 +++ b/chrome/browser/actor/execution_engine_unittest.cc
-@@ -160,6 +160,8 @@
+@@ -172,6 +172,8 @@ class FakeChromeRenderFrame : public chr
        RequestBitmapForContextNodeWithBoundsHintCallback callback) override {}
    void RequestBoundsHintForAllImages(
        RequestBoundsHintForAllImagesCallback callback) override {}
@@ -74,7 +74,7 @@
        const gfx::Size& image_max_size_pixels,
 --- a/chrome/browser/password_manager/actor_login/internal/actor_login_siwg_controller_unittest.cc
 +++ b/chrome/browser/password_manager/actor_login/internal/actor_login_siwg_controller_unittest.cc
-@@ -99,6 +99,10 @@
+@@ -99,6 +99,10 @@ class MockChromeRenderFrame : public chr
                (RequestBoundsHintForAllImagesCallback),
                (override));
    MOCK_METHOD(void,
@@ -87,7 +87,7 @@
                 const gfx::Size&,
 --- a/chrome/browser/ui/tabs/BUILD.gn
 +++ b/chrome/browser/ui/tabs/BUILD.gn
-@@ -103,6 +103,24 @@
+@@ -101,6 +101,24 @@ source_set("page_context_eligibility_hel
  }
  
  if (!is_android) {
@@ -114,7 +114,7 @@
      public_deps = [
 --- a/chrome/browser/ui/views/BUILD.gn
 +++ b/chrome/browser/ui/views/BUILD.gn
-@@ -1529,9 +1529,13 @@
+@@ -1538,9 +1538,13 @@ source_set("find_bar_views") {
      "//chrome/browser/ui/browser_window",
      "//chrome/browser/ui/color:color_headers",
      "//chrome/browser/ui/find_bar",
@@ -130,7 +130,7 @@
      "//content/public/browser",
 --- a/chrome/browser/ui/views/find_bar_host.cc
 +++ b/chrome/browser/ui/views/find_bar_host.cc
-@@ -309,6 +309,8 @@
+@@ -309,6 +309,8 @@ void FindBarHost::Show(bool animate, boo
  }
  
  void FindBarHost::Hide(bool animate) {
@@ -158,10 +158,10 @@
  #include "chrome/browser/ui/find_bar/find_bar_state_factory.h"
 +#include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
 +#include "chrome/browser/ui/tabs/image_match_finder.h"
+ #include "chrome/browser/ui/ui_features.h"
  #include "chrome/browser/ui/view_ids.h"
  #include "chrome/browser/ui/views/chrome_layout_provider.h"
- #include "chrome/browser/ui/views/find_bar_host.h"
-@@ -33,6 +38,9 @@
+@@ -34,6 +39,9 @@
  #include "components/strings/grit/components_strings.h"
  #include "components/vector_icons/vector_icons.h"
  #include "content/public/browser/clipboard_types.h"
@@ -171,7 +171,7 @@
  #include "ui/accessibility/ax_enums.mojom.h"
  #include "ui/accessibility/ax_node_data.h"
  #include "ui/base/data_transfer_policy/data_transfer_endpoint.h"
-@@ -40,12 +48,22 @@
+@@ -41,12 +49,22 @@
  #include "ui/base/ime/text_input_flags.h"
  #include "ui/base/l10n/l10n_util.h"
  #include "ui/base/metadata/metadata_impl_macros.h"
@@ -194,7 +194,7 @@
  #include "ui/gfx/paint_vector_icon.h"
  #include "ui/views/accessibility/view_accessibility.h"
  #include "ui/views/background.h"
-@@ -54,7 +72,10 @@
+@@ -55,7 +73,10 @@
  #include "ui/views/controls/button/image_button_factory.h"
  #include "ui/views/controls/button/md_text_button.h"
  #include "ui/views/controls/highlight_path_generator.h"
@@ -205,7 +205,7 @@
  #include "ui/views/controls/separator.h"
  #include "ui/views/layout/box_layout.h"
  #include "ui/views/layout/box_layout_view.h"
-@@ -74,6 +95,26 @@
+@@ -82,6 +103,26 @@ void SetCommonButtonAttributes(views::Im
  constexpr int kBasePadding = 4;
  constexpr int kHorizontalGap = 6;
  
@@ -232,7 +232,7 @@
  }  // namespace
  
  DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(FindBarView, kElementId);
-@@ -204,6 +245,12 @@
+@@ -217,6 +258,12 @@ FindBarView::FindBarView(FindBarHost* ho
            .SetInsideBorderInsets(
                gfx::Insets::VH(0, kBasePadding * 2))
            .AddChildren(
@@ -245,7 +245,7 @@
                views::Builder<views::Textfield>()
                    .CopyAddressTo(&find_text_)
                    .SetAccessibleName(
-@@ -235,6 +282,15 @@
+@@ -248,6 +295,15 @@ FindBarView::FindBarView(FindBarHost* ho
                        gfx::Insets(horizontal_margin +
                                    chrome_refresh_separator_vertical_margin)),
                views::Builder<views::ImageButton>()
@@ -261,26 +261,11 @@
                    .CopyAddressTo(&find_previous_button_)
                    .SetAccessibleName(
                        l10n_util::GetStringUTF16(IDS_ACCNAME_PREVIOUS))
-@@ -314,6 +370,14 @@
-           kColorFindBarButtonIconHovered));
- 
-   views::SetImageFromVectorIconWithColor(
-+      image_button_, kImageIcon,
-+      {kColorFindBarButtonIcon, kColorFindBarButtonIconDisabled});
-+  image_button_->SetImageModel(
-+      views::Button::STATE_HOVERED,
-+      ui::ImageModel::FromVectorIcon(kImageIcon,
-+                                     kColorFindBarButtonIconHovered));
-+
-+  views::SetImageFromVectorIconWithColor(
-       close_button_,
-       features::IsRoundedIconsEnabled() ? kCloseSmallIcon
-                                         : kCloseChromeRefreshOldIcon,
-@@ -356,9 +420,14 @@
-   SetCommonButtonAttributes(find_previous_button_);
-   SetCommonButtonAttributes(find_next_button_);
-   SetCommonButtonAttributes(close_button_);
-+  SetCommonButtonAttributes(image_button_);
+@@ -388,9 +444,14 @@ FindBarView::FindBarView(FindBarHost* ho
+   SetCommonButtonAttributes(close_button_, features::IsRoundedIconsEnabled()
+                                                ? kCloseSmallIcon
+                                                : kCloseChromeRefreshOldIcon);
++  SetCommonButtonAttributes(image_button_, kImageIcon);
  }
  
 -FindBarView::~FindBarView() = default;
@@ -292,7 +277,7 @@
  
  void FindBarView::SetHost(FindBarHost* host) {
    find_bar_host_ = host;
-@@ -369,6 +438,8 @@
+@@ -401,6 +462,8 @@ void FindBarView::SetHost(FindBarHost* h
  void FindBarView::SetFindTextAndSelectedRange(
      const std::u16string& find_text,
      const gfx::Range& selected_range) {
@@ -301,7 +286,7 @@
    find_text_->SetText(find_text);
    find_text_->SetSelectedRange(selected_range);
    last_searched_text_ = find_text;
-@@ -393,6 +464,9 @@
+@@ -450,6 +513,9 @@ void FindBarView::SetMatchCase(bool matc
  void FindBarView::UpdateForResult(
      const find_in_page::FindNotificationDetails& result,
      const std::u16string& find_text) {
@@ -311,17 +296,17 @@
    bool have_valid_range =
        result.number_of_matches() != -1 && result.active_match_ordinal() != -1;
  
-@@ -438,7 +512,8 @@
- 
- bool FindBarView::ContainsFocus() const {
-   return find_text_->HasFocus() || find_previous_button_->HasFocus() ||
--         find_next_button_->HasFocus() || close_button_->HasFocus();
-+         find_next_button_->HasFocus() || close_button_->HasFocus() ||
+@@ -498,7 +564,8 @@ bool FindBarView::ContainsFocus() const
+          find_next_button_->HasFocus() ||
+          find_previous_outside_viewport_button_->HasFocus() ||
+          find_next_outside_viewport_button_->HasFocus() ||
+-         match_case_button_->HasFocus() || close_button_->HasFocus();
++         match_case_button_->HasFocus() || close_button_->HasFocus() ||
 +         image_button_->HasFocus();
  }
  
  ///////////////////////////////////////////////////////////////////////////////
-@@ -476,6 +551,26 @@
+@@ -536,6 +603,26 @@ gfx::Size FindBarView::CalculatePreferre
    return size;
  }
  
@@ -348,7 +333,7 @@
  ////////////////////////////////////////////////////////////////////////////////
  // FindBarView, DropdownBarHostDelegate implementation:
  
-@@ -503,6 +598,12 @@
+@@ -563,6 +650,12 @@ bool FindBarView::HandleKeyEvent(views::
      return true;  // Handled, we are done!
    }
  
@@ -360,8 +345,8 @@
 +
    if (key_event.key_code() == ui::VKEY_RETURN &&
        key_event.type() == ui::EventType::kKeyPressed) {
-     // Pressing Return/Enter starts the search (unless text box is empty).
-@@ -541,6 +642,9 @@
+     // Pressing Return/Enter searches forwards, or backwards for Shift+Enter.
+@@ -596,6 +689,9 @@ bool FindBarView::HandleMouseEvent(views
  void FindBarView::OnAfterUserAction(views::Textfield* sender) {
    // The composition text wouldn't be what the user is really looking for.
    // We delay the search until the user commits the composition text.
@@ -371,7 +356,7 @@
    if (!sender->IsIMEComposing() && sender->GetText() != last_searched_text_) {
      Find(sender->GetText());
    }
-@@ -566,9 +670,39 @@
+@@ -621,9 +717,39 @@ bool FindBarView::OnBeforeCutOrCopy(view
  void FindBarView::OnBeforePaste(
      views::Textfield* sender,
      base::OnceCallback<void(std::optional<std::u16string>)> callback) {
@@ -414,7 +399,7 @@
  }
  
  std::unique_ptr<ui::ScopedClipboardWriter>
-@@ -621,6 +755,10 @@
+@@ -676,6 +802,10 @@ void FindBarView::FindNext(bool reverse,
    if (!find_bar_host_) {
      return;
    }
@@ -425,7 +410,7 @@
    if (!find_text_->GetText().empty()) {
      find_in_page::FindTabHelper* find_tab_helper =
          find_in_page::FindTabHelper::FromWebContents(
-@@ -641,10 +779,283 @@
+@@ -696,12 +826,285 @@ void FindBarView::EndFindSession() {
  }
  
  void FindBarView::UpdateMatchCountAppearance(bool no_match) {
@@ -435,6 +420,8 @@
 +      !no_match;
    find_previous_button_->SetEnabled(enable_buttons);
    find_next_button_->SetEnabled(enable_buttons);
+   find_previous_outside_viewport_button_->SetEnabled(enable_buttons);
+   find_next_outside_viewport_button_->SetEnabled(enable_buttons);
  }
  
 +content::WebContents* FindBarView::GetWebContents() const {
@@ -748,7 +735,7 @@
  
  namespace find_in_page {
  class FindNotificationDetails;
-@@ -32,6 +46,8 @@
+@@ -32,6 +46,8 @@ class Range;
  }
  
  namespace views {
@@ -757,7 +744,7 @@
  class Painter;
  class Separator;
  class Textfield;
-@@ -45,7 +61,9 @@
+@@ -45,7 +61,9 @@ class Textfield;
  //
  ////////////////////////////////////////////////////////////////////////////////
  class FindBarView : public views::BoxLayoutView,
@@ -768,7 +755,7 @@
    METADATA_HEADER(FindBarView, views::BoxLayoutView)
  
   public:
-@@ -98,6 +116,12 @@
+@@ -106,6 +124,12 @@ class FindBarView : public views::BoxLay
    bool OnMousePressed(const ui::MouseEvent& event) override;
    gfx::Size CalculatePreferredSize(
        const views::SizeBounds& available_size) const override;
@@ -781,7 +768,7 @@
  
    // views::TextfieldController:
    bool HandleKeyEvent(views::Textfield* sender,
-@@ -112,8 +136,45 @@
+@@ -120,8 +144,45 @@ class FindBarView : public views::BoxLay
                       base::OnceCallback<void(std::optional<std::u16string>)>
                           callback) override;
    std::unique_ptr<ui::ScopedClipboardWriter> CreateClipboardWriter() override;
@@ -827,9 +814,9 @@
    FRIEND_TEST_ALL_PREFIXES(LegacyFindInPageTest, AccessibleName);
    const views::ViewAccessibility&
    GetFindBarMatchCountLabelViewAccessibilityForTesting();
-@@ -149,6 +210,19 @@
-   raw_ptr<views::ImageButton> find_previous_button_;
-   raw_ptr<views::ImageButton> find_next_button_;
+@@ -161,6 +222,19 @@ class FindBarView : public views::BoxLay
+   raw_ptr<views::ImageButton> find_next_outside_viewport_button_;
+   raw_ptr<views::ToggleImageButton> match_case_button_;
    raw_ptr<views::ImageButton> close_button_;
 +
 +  // Helium Neo image search.
@@ -849,7 +836,7 @@
  BEGIN_VIEW_BUILDER(/* no export */, FindBarView, views::BoxLayoutView)
 --- a/chrome/common/BUILD.gn
 +++ b/chrome/common/BUILD.gn
-@@ -150,6 +150,8 @@
+@@ -150,6 +150,8 @@ static_library("common_lib") {
      "crash_keys.h",
      "google_url_loader_throttle.cc",
      "google_url_loader_throttle.h",
@@ -860,7 +847,7 @@
      "media/cdm_registration.cc",
 --- a/chrome/common/chrome_render_frame.mojom
 +++ b/chrome/common/chrome_render_frame.mojom
-@@ -28,6 +28,19 @@
+@@ -28,6 +28,19 @@ enum ImageFormat {
  };
  
  // Messages sent from chrome to the render frame.
@@ -880,7 +867,7 @@
  interface ChromeRenderFrame {
    // Updates the window features of the main frame's render view.
    SetWindowFeatures(blink.mojom.WindowFeatures window_features);
-@@ -59,6 +72,12 @@
+@@ -59,6 +72,12 @@ interface ChromeRenderFrame {
    // image.
    RequestBoundsHintForAllImages() => (array<gfx.mojom.Rect> all_bounds);
  
@@ -919,7 +906,7 @@
  #include "third_party/blink/public/web/web_frame_content_dumper.h"
  #include "third_party/blink/public/web/web_local_frame.h"
  #include "third_party/blink/public/web/web_local_frame_client.h"
-@@ -617,6 +620,52 @@
+@@ -617,6 +620,52 @@ void ChromeRenderFrameObserver::RequestB
    std::move(callback).Run(all_bounds);
  }
  
@@ -974,7 +961,7 @@
  void ChromeRenderFrameObserver::FindImageElements(
 --- a/chrome/renderer/chrome_render_frame_observer.h
 +++ b/chrome/renderer/chrome_render_frame_observer.h
-@@ -124,6 +124,7 @@
+@@ -124,6 +124,7 @@ class ChromeRenderFrameObserver : public
        RequestBitmapForContextNodeWithBoundsHintCallback callback) override;
    void RequestBoundsHintForAllImages(
        RequestBoundsHintForAllImagesCallback callback) override;
@@ -2266,7 +2253,7 @@
 +#endif  // CHROME_COMMON_IMAGE_MATCH_THUMBNAIL_H_
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -3012,7 +3012,10 @@
+@@ -3017,7 +3017,10 @@ source_set("browser") {
        "//url",
      ]
    } else {

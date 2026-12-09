@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/startup/startup_browser_creator_impl.cc
 +++ b/chrome/browser/ui/startup/startup_browser_creator_impl.cc
-@@ -52,7 +52,12 @@
+@@ -54,7 +54,12 @@
  #include "chrome/browser/ui/startup/startup_tab_provider.h"
  #include "chrome/browser/ui/startup/startup_types.h"
  #include "chrome/browser/ui/tabs/pane_settings.h"
@@ -13,7 +13,7 @@
  #include "chrome/browser/ui/tabs/shared_tab_group_version_upgrade_modal.h"
  #include "chrome/browser/ui/tabs/tab_enums.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
-@@ -711,6 +716,30 @@ StartupBrowserCreatorImpl::DetermineStar
+@@ -715,6 +720,30 @@ StartupBrowserCreatorImpl::DetermineStar
      whats_new::LogStartupType(whats_new::StartupType::kIneligible);
    }
  
@@ -44,7 +44,7 @@
    // Only the New Tab Page or command line URLs may be shown in incognito mode.
    // A similar policy exists for crash recovery launches, to prevent getting the
    // user stuck in a crash loop.
-@@ -723,7 +752,12 @@ StartupBrowserCreatorImpl::DetermineStar
+@@ -727,7 +756,12 @@ StartupBrowserCreatorImpl::DetermineStar
      // doesn't crash it again on launch. Restoring the crashed session replaces
      // them with its own.
      if (!is_incognito_or_guest && !HasTabbedBrowserForProfile(profile_)) {
@@ -58,7 +58,7 @@
      }
      return {std::move(tabs), launch_result};
    }
-@@ -736,7 +770,13 @@ StartupBrowserCreatorImpl::DetermineStar
+@@ -740,7 +774,13 @@ StartupBrowserCreatorImpl::DetermineStar
    // URLs passed on the command line supersede all others, except pinned tabs.
    PrependTabs(reset_tabs, &tabs);
  

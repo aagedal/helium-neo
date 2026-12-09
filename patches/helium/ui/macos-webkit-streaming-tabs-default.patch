@@ -1,6 +1,6 @@
 --- a/chrome/browser/about_flags.cc
 +++ b/chrome/browser/about_flags.cc
-@@ -350,6 +350,7 @@
+@@ -353,6 +353,7 @@
  #endif  // BUILDFLAG(IS_CHROMEOS)
  
  #if BUILDFLAG(IS_MAC)
@@ -18,7 +18,7 @@
  #include "base/functional/callback_forward.h"
  #include "ui/gfx/native_ui_types.h"
  
-@@ -18,6 +19,11 @@
+@@ -18,6 +19,11 @@ class NavigationThrottleRegistry;
  }
  
  namespace helium {
@@ -32,7 +32,7 @@
  // URL is for display only; it does not fabricate Chromium navigation/security.
 --- a/chrome/browser/helium_webkit_streaming_mac.mm
 +++ b/chrome/browser/helium_webkit_streaming_mac.mm
-@@ -32,7 +32,6 @@
+@@ -32,7 +32,6 @@ namespace {
  // view.
  NSMutableDictionary<NSString*, NSWindowController*>* g_streaming_windows;
  constexpr char kStreamingSwitch[] = "helium-webkit-streaming";
@@ -40,7 +40,7 @@
  const void* const kStreamingTabKey = &kStreamingTabKey;
  
  bool IsWebKitPageURL(const GURL& url) {
-@@ -657,7 +656,7 @@
+@@ -657,7 +656,7 @@ gfx::NativeView GetWebKitStreamingTabVie
  }
  base::CallbackListSubscription ObserveWebKitStreamingTab(
      content::WebContents* contents, base::RepeatingClosure callback) {
@@ -49,7 +49,7 @@
      return {};
    auto* tab = GetStreamingTab(contents);
    if (!tab) {
-@@ -672,9 +671,11 @@
+@@ -672,9 +671,11 @@ void PauseWebKitStreamingTab(content::We
      tab->Pause();
  }
  
@@ -62,7 +62,7 @@
    }
    return false;
  }
-@@ -707,7 +708,7 @@
+@@ -707,7 +708,7 @@ void MaybeAddWebKitStreamingThrottle(
      return;
    if (@available(macOS 14.0, *)) {
      if (base::CommandLine::ForCurrentProcess()->HasSwitch(kStreamingSwitch) ||

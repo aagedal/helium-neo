@@ -1,6 +1,6 @@
 --- a/components/performance_manager/features.cc
 +++ b/components/performance_manager/features.cc
-@@ -235,13 +235,13 @@ BASE_FEATURE(kFreezingFollowsDiscardOptO
+@@ -238,13 +238,13 @@ BASE_FEATURE(kFreezingFollowsDiscardOptO
  
  BASE_FEATURE(kRecordFreezingEligibilityUKM, base::FEATURE_ENABLED_BY_DEFAULT);
  
@@ -29,7 +29,7 @@
        static_cast<int>(BatterySaverModeState::kEnabledBelowThreshold));
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -1259,10 +1259,10 @@
+@@ -1267,10 +1267,10 @@
        Choose time range
      </message>
      <message name="IDS_SETTINGS_PERFORMANCE_MEMORY_SAVER_MODE_CONSERVATIVE_LABEL" desc="Label for the conservative memory saver aggressiveness option">

@@ -1,6 +1,6 @@
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -363,6 +363,7 @@
+@@ -360,6 +360,7 @@ if (is_mac) {
      ]
      deps = [
        "//content/public/browser",
@@ -10,7 +10,7 @@
      frameworks = [
 --- a/chrome/browser/helium_webkit_streaming_mac.h
 +++ b/chrome/browser/helium_webkit_streaming_mac.h
-@@ -29,6 +29,10 @@
+@@ -29,6 +29,10 @@ BASE_DECLARE_FEATURE(kHeliumWebKitStream
  // URL is for display only; it does not fabricate Chromium navigation/security.
  COMPONENT_EXPORT(HELIUM_WEBKIT_STREAMING)
  GURL GetWebKitStreamingTabURL(content::WebContents* contents);
@@ -63,7 +63,7 @@
  #include "url/gurl.h"
  
  namespace {
-@@ -58,6 +73,119 @@
+@@ -58,6 +73,119 @@ const char* StreamingService(const GURL&
  bool IsStreamingURL(const GURL& url) {
    return StreamingService(url) != nullptr;
  }
@@ -183,7 +183,7 @@
  }  // namespace
  
  // NativeViewHost hides the view on tab/pane changes. Pause rather than
-@@ -112,8 +240,14 @@
+@@ -112,8 +240,14 @@ bool IsStreamingURL(const GURL& url) {
      : NSWindowController <WKNavigationDelegate, WKUIDelegate, NSWindowDelegate>
  - (instancetype)initWithURL:(NSURL*)url
                   identifier:(NSUUID*)identifier
@@ -199,7 +199,7 @@
  - (NSView*)streamingView;
  - (NSURL*)pageURL;
  - (WKWebView*)webView;
-@@ -130,11 +264,14 @@
+@@ -130,11 +264,14 @@ bool IsStreamingURL(const GURL& url) {
    NSURL* _committedURL;
    NSString* _windowKey;
    base::RepeatingClosure _navigationChanged;
@@ -215,7 +215,7 @@
    // A nil key creates a view-only controller for a Helium tab.
    NSWindow* window = windowKey ? [[NSWindow alloc]
        initWithContentRect:NSMakeRect(0, 0, 1200, 800)
-@@ -147,6 +284,7 @@
+@@ -147,6 +284,7 @@ bool IsStreamingURL(const GURL& url) {
    if (!self)
      return nil;
    _windowKey = [windowKey copy];
@@ -223,7 +223,7 @@
    window.title = @"Helium — Streaming (WebKit)";
    window.releasedWhenClosed = NO;
    window.delegate = self;
-@@ -161,6 +299,9 @@
+@@ -161,6 +299,9 @@ bool IsStreamingURL(const GURL& url) {
      return nil;
    }
    config.preferences.elementFullscreenEnabled = YES;
@@ -233,7 +233,7 @@
    _webView = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:config];
    _webView.navigationDelegate = self;
    _webView.UIDelegate = self;
-@@ -237,14 +378,16 @@
+@@ -237,14 +378,16 @@ bool IsStreamingURL(const GURL& url) {
    }
    // KVO includes redirects, history traversal and same-document changes such
    // as pushState, which do not necessarily finish a WKNavigation.
@@ -252,7 +252,7 @@
      [_webView removeObserver:self forKeyPath:key];
  }
  - (WKWebView*)webView {
-@@ -253,6 +396,13 @@
+@@ -253,6 +396,13 @@ bool IsStreamingURL(const GURL& url) {
  - (void)setNavigationCallback:(base::RepeatingClosure)callback {
    _navigationChanged = std::move(callback);
  }
@@ -266,7 +266,7 @@
  - (void)observeValueForKeyPath:(NSString*)keyPath
                        ofObject:(id)object
                          change:(NSDictionary<NSKeyValueChangeKey, id>*)change
-@@ -290,6 +440,7 @@
+@@ -290,6 +440,7 @@ bool IsStreamingURL(const GURL& url) {
  }
  - (void)shutdown {
    _navigationChanged.Reset();
@@ -274,7 +274,7 @@
    [_root setActivateCallback:base::RepeatingClosure()];
    [self pauseMedia];
    [_webView stopLoading];
-@@ -327,12 +478,30 @@
+@@ -327,12 +478,30 @@ bool IsStreamingURL(const GURL& url) {
                      decisionHandler:
                          (void (^)(WKNavigationActionPolicy))handler {
    NSString* scheme = action.request.URL.scheme.lowercaseString;
@@ -310,7 +310,7 @@
  }
  - (WKWebView*)webView:(WKWebView*)webView
      createWebViewWithConfiguration:(WKWebViewConfiguration*)configuration
-@@ -341,10 +510,29 @@
+@@ -341,10 +510,29 @@ bool IsStreamingURL(const GURL& url) {
    if (!action.targetFrame &&
        ([action.request.URL.scheme isEqualToString:@"https"] ||
         [action.request.URL.scheme isEqualToString:@"http"])) {
@@ -341,7 +341,7 @@
  - (void)webView:(WKWebView*)webView
      didFinishNavigation:(WKNavigation*)navigation {
    VLOG(1) << "WebKit streaming navigation finished";
-@@ -391,15 +579,34 @@
+@@ -391,15 +579,34 @@ class StreamingTab : public base::Suppor
  
    void Open(const GURL& url) {
      last_requested_url_ = url;
@@ -384,7 +384,7 @@
        if (!controller_)
          return;
        [(HeliumStreamingRootView*)[controller_ streamingView]
-@@ -408,6 +615,9 @@
+@@ -408,6 +615,9 @@ class StreamingTab : public base::Suppor
        [controller_ setNavigationCallback:base::BindRepeating(
                                               &StreamingTab::NavigationChanged,
                                               activation_factory_.GetWeakPtr())];
@@ -394,7 +394,7 @@
        // Keep Chromium's document and security state blank. The location bar
        // reads the WK URL explicitly rather than inventing a Chromium commit.
        preparing_shell_ = true;
-@@ -415,12 +625,36 @@
+@@ -415,12 +625,36 @@ class StreamingTab : public base::Suppor
        web_contents()->GetController().LoadURLWithParams(params);
        changed_.Notify();
        VLOG(1) << "WebKit streaming tab opened";
@@ -434,7 +434,7 @@
    GURL url() const {
      if (!controller_)
        return GURL();
-@@ -571,12 +805,12 @@
+@@ -571,12 +805,12 @@ bool OpenStreamingTab(content::WebConten
    return true;
  }
  
@@ -453,7 +453,7 @@
    NSString* service = base::SysUTF8ToNSString(StreamingService(url));
    NSString* key =
        [NSString stringWithFormat:@"%@/%@", identifier.UUIDString, service];
-@@ -590,14 +824,20 @@
+@@ -590,14 +824,20 @@ bool OpenStreamingWindow(content::Browse
    } else {
      controller = [[HeliumStreamingWindow alloc] initWithURL:native_url
                                                   identifier:identifier
@@ -476,7 +476,7 @@
    return true;
  }
  
-@@ -636,6 +876,10 @@
+@@ -636,6 +876,10 @@ GURL GetWebKitStreamingTabURL(content::W
    auto* tab = GetStreamingTab(contents);
    return tab ? tab->url() : GURL();
  }
@@ -489,7 +489,7 @@
    return tab && tab->CanGoBack();
 --- a/chrome/browser/ui/toolbar/chrome_location_bar_model_delegate.cc
 +++ b/chrome/browser/ui/toolbar/chrome_location_bar_model_delegate.cc
-@@ -161,9 +161,13 @@
+@@ -159,9 +159,13 @@ security_state::SecurityLevel ChromeLoca
      const {
    content::WebContents* web_contents = GetActiveWebContents();
  #if BUILDFLAG(IS_MAC)

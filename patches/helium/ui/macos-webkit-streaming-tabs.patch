@@ -1,6 +1,6 @@
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -352,6 +352,26 @@
+@@ -349,6 +349,26 @@ source_set("chrome_content_browser_clien
    ]
  }
  
@@ -27,7 +27,7 @@
  source_set("helium_noise_settings_headers") {
    public = [ "helium_noise/helium_noise_settings.h" ]
  }
-@@ -1850,8 +1870,6 @@
+@@ -1850,8 +1870,6 @@ source_set("core") {
        "file_select_helper_mac.mm",
        "fullscreen_mac.mm",
        "global_keyboard_shortcuts_mac.mm",
@@ -36,7 +36,7 @@
        "icon_loader_mac.mm",
        "memory_details_mac.cc",
        "platform_util_mac.mm",
-@@ -1901,6 +1919,7 @@
+@@ -1901,6 +1919,7 @@ source_set("core") {
        "//sandbox/policy",
        "//services/video_capture/public/mojom:constants",
        "//third_party/crashpad/crashpad/client",
@@ -44,7 +44,7 @@
      ]
  
      frameworks = [
-@@ -1920,7 +1939,6 @@
+@@ -1920,7 +1939,6 @@ source_set("core") {
        "UserNotifications.framework",
        "UniformTypeIdentifiers.framework",
        "VideoToolbox.framework",
@@ -54,7 +54,7 @@
      if (enable_sparkle) {
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -5810,7 +5810,11 @@
+@@ -5836,7 +5836,11 @@ void ChromeContentBrowserClient::CreateT
      content::NavigationThrottleRegistry& registry) {
    CreateAndAddChromeThrottlesForNavigation(registry);
  #if BUILDFLAG(IS_MAC)
@@ -126,7 +126,7 @@
  #include "url/gurl.h"
  
  namespace {
-@@ -25,6 +32,8 @@
+@@ -25,6 +32,8 @@ namespace {
  // view.
  NSMutableDictionary<NSString*, NSWindowController*>* g_streaming_windows;
  constexpr char kStreamingSwitch[] = "helium-webkit-streaming";
@@ -135,7 +135,7 @@
  
  bool IsStreamingURL(const GURL& url) {
    return url.SchemeIs("https") && !url.has_username() && !url.has_password() &&
-@@ -32,16 +41,68 @@
+@@ -32,16 +41,68 @@ bool IsStreamingURL(const GURL& url) {
  }
  }  // namespace
  
@@ -204,7 +204,7 @@
    NSTextField* _address;
    NSTextField* _status;
    NSString* _windowKey;
-@@ -50,13 +111,14 @@
+@@ -50,13 +111,14 @@ bool IsStreamingURL(const GURL& url) {
  - (instancetype)initWithURL:(NSURL*)url
                   identifier:(NSUUID*)identifier
                    windowKey:(NSString*)windowKey {
@@ -221,7 +221,7 @@
    self = [super initWithWindow:window];
    if (!self)
      return nil;
-@@ -108,7 +170,13 @@
+@@ -108,7 +170,13 @@ bool IsStreamingURL(const GURL& url) {
    _status.font = [NSFont systemFontOfSize:11];
    _status.lineBreakMode = NSLineBreakByTruncatingTail;
  
@@ -236,7 +236,7 @@
    for (NSView* view in @[ toolbar, _webView, _status ]) {
      view.translatesAutoresizingMaskIntoConstraints = NO;
      [root addSubview:view];
-@@ -137,6 +205,20 @@
+@@ -137,6 +205,20 @@ bool IsStreamingURL(const GURL& url) {
    return self;
  }
  
@@ -257,7 +257,7 @@
  - (void)loadURL:(NSURL*)url {
    _address.stringValue = url.absoluteString;
    [_webView loadRequest:[NSURLRequest requestWithURL:url]];
-@@ -195,7 +277,8 @@
+@@ -195,7 +277,8 @@ bool IsStreamingURL(const GURL& url) {
      didFinishNavigation:(WKNavigation*)navigation {
    VLOG(1) << "WebKit streaming navigation finished";
    _address.stringValue = webView.URL.absoluteString ?: @"";
@@ -267,7 +267,7 @@
        [NSString stringWithFormat:@"%@ — Helium Streaming (WebKit)",
                                   webView.title ?: @"Streaming"];
    _status.stringValue =
-@@ -218,17 +301,122 @@
+@@ -218,17 +301,122 @@ bool IsStreamingURL(const GURL& url) {
  }
  - (void)windowWillClose:(NSNotification*)notification {
    VLOG(1) << "WebKit streaming window closed";
@@ -395,7 +395,7 @@
    // A stable store per profile; never access or copy Chromium cookies. The hash
    // is used only as an identifier, not for any security decision.
    std::string digest = base::SHA1HashString(profile->GetPath().value());
-@@ -276,20 +464,46 @@
+@@ -276,20 +464,46 @@ class WebKitStreamingThrottle : public c
          (handle->IsRendererInitiated() && !handle->HasUserGesture())) {
        return PROCEED;
      }
@@ -450,7 +450,7 @@
    }
 --- a/chrome/browser/ui/views/frame/BUILD.gn
 +++ b/chrome/browser/ui/views/frame/BUILD.gn
-@@ -1415,6 +1415,9 @@
+@@ -1415,6 +1415,9 @@ source_set("contents_web_view") {
      "//ui/compositor",
      "//ui/views",
    ]
@@ -475,7 +475,7 @@
  #if defined(USE_AURA)
  #include "ui/aura/window.h"
  #include "ui/wm/core/window_util.h"
-@@ -50,7 +56,13 @@
+@@ -50,7 +56,13 @@ ContentsWebView::ContentsWebView(content
    web_contents_close_handler_ = std::make_unique<WebContentsCloseHandler>(this);
  }
  
@@ -490,7 +490,7 @@
  
  StatusBubbleViews* ContentsWebView::GetStatusBubble() const {
    if (status_bubble_) {
-@@ -157,7 +169,31 @@
+@@ -157,7 +169,31 @@ void ContentsWebView::OnLetterboxingChan
  }
  
  void ContentsWebView::SetWebContents(content::WebContents* web_contents) {
@@ -522,7 +522,7 @@
    if (web_contents == nullptr) {
      status_bubble_.reset();
      holder()->SetProperty(views::kIsBlockedByModalKey, false);
-@@ -181,6 +217,56 @@
+@@ -181,6 +217,56 @@ void ContentsWebView::SetWebContents(con
        .Then(&web_modal::WebContentsModalDialogManager::UpdateDialogHost);
  }
  
@@ -600,7 +600,7 @@
  class StatusBubbleViews;
  class WebContentsCloseHandler;
  
-@@ -58,6 +63,12 @@
+@@ -58,6 +63,12 @@ class ContentsWebView : public views::We
    void OnLetterboxingChanged() override;
    void SetWebContents(content::WebContents* web_contents) override;
  
@@ -613,7 +613,7 @@
    // content::WebContentsObserver overrides:
    // Overridden to track physical interactions (mouse/touch) on the WebContents.
    // This allows the browser to force focus synchronization in split view even
-@@ -76,6 +87,11 @@
+@@ -76,6 +87,11 @@ class ContentsWebView : public views::We
  
   private:
    void UpdateBackgroundColor();

@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.cc
 +++ b/chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.cc
-@@ -311,7 +311,10 @@ void TabStripCollectionController::Selec
+@@ -331,7 +331,10 @@ void TabStripCollectionController::Selec
    }
  
    std::optional<split_tabs::SplitTabId> split_id = tab_interface->GetSplit();
@@ -14,7 +14,7 @@
  
 --- a/chrome/browser/ui/views/tabs/common/tab_view.cc
 +++ b/chrome/browser/ui/views/tabs/common/tab_view.cc
-@@ -157,9 +157,15 @@ class TabStyleViewDelegateImpl : public
+@@ -156,9 +156,15 @@ class TabStyleViewDelegateImpl : public
  
    const views::View* GetView() const override { return tab_view_; }
  
@@ -31,13 +31,13 @@
      return tab_view_->GetSelectionState() ==
             TabStyle::TabSelectionState::kSelected;
    }
-@@ -845,12 +851,8 @@ void TabView::PaintChildren(const views:
+@@ -891,12 +897,8 @@ void TabView::PaintChildren(const views:
  }
  
  void TabView::OnPaint(gfx::Canvas* canvas) {
 -  // Split pinned tabs have a merged background that is rendered in
 -  // `SplitTabView`.
--  if (pinned_ && split_) {
+-  if (orientation_ == TabStripOrientation::kVertical && pinned_ && split_) {
 -    return;
 -  }
 -
@@ -48,23 +48,18 @@
    views::View::OnPaint(canvas);
 --- a/chrome/browser/ui/views/tabs/common/split_tab_view_browsertest.cc
 +++ b/chrome/browser/ui/views/tabs/common/split_tab_view_browsertest.cc
-@@ -5,8 +5,12 @@
- 
- #include "chrome/browser/ui/views/tabs/common/split_tab_view.h"
- 
-+#include "base/test/run_until.h"
+@@ -7,6 +7,7 @@
+ #include "base/check.h"
+ #include "base/test/run_until.h"
  #include "build/build_config.h"
- #include "chrome/browser/ui/tabs/features.h"
 +#include "chrome/browser/ui/layout_constants.h"
-+#include "chrome/browser/ui/views/tabs/common/tab_view.h"
-+#include "chrome/browser/ui/views/tabs/tab_style_views.h"
+ #include "chrome/browser/ui/tabs/features.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
- #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
- #include "chrome/browser/ui/views/tabs/common/tab_group_line_view.h"
-@@ -229,3 +233,72 @@ INSTANTIATE_TEST_SUITE_P(All,
-                          SplitTabViewParameterizedTest,
-                          testing::Values(TabStripOrientation::kVertical,
-                                          TabStripOrientation::kHorizontal));
+ #include "chrome/browser/ui/tabs/tab_style.h"
+@@ -751,3 +752,78 @@ IN_PROC_BROWSER_TEST_P(HorizontalSplitTa
+ INSTANTIATE_TEST_SUITE_P(All,
+                          HorizontalSplitTabViewPinnedStylingTest,
+                          testing::Bool());
 +
 +class PinnedSplitTabViewTest
 +    : public VerticalTabsBrowserTestMixin<InProcessBrowserTest>,
@@ -91,7 +86,8 @@
 +    return !vertical_tab_strip_state_controller()->IsCollapsed();
 +  }));
 +  for (int width : {36, 65, 100, 180, 300}) {
-+    const auto layout = split->CalculateProposedLayout(views::SizeBounds(width, {}));
++    const auto layout =
++        split->CalculateProposedLayout(views::SizeBounds(width, {}));
 +    for (size_t i = 0; i < children.size(); ++i) {
 +      const auto& bounds = layout.GetLayoutFor(children[i])->bounds;
 +      EXPECT_GT(bounds.width(), 0);
@@ -99,7 +95,8 @@
 +                GetLayoutConstant(LayoutConstant::kVerticalTabPinnedHeight));
 +      EXPECT_TRUE(gfx::Rect(layout.host_size).Contains(bounds));
 +      for (size_t j = 0; j < i; ++j) {
-+        EXPECT_FALSE(bounds.Intersects(layout.GetLayoutFor(children[j])->bounds));
++        EXPECT_FALSE(
++            bounds.Intersects(layout.GetLayoutFor(children[j])->bounds));
 +      }
 +    }
 +    if (width == 300) {
@@ -112,19 +109,23 @@
 +    ASSERT_TRUE(tab);
 +    vertical_tab_strip_controller()->SelectTab(
 +        tab->GetTabInterface(),
-+        TabStripUserGestureDetails(TabStripUserGestureDetails::GestureType::kOther));
++        TabStripUserGestureDetails(
++            TabStripUserGestureDetails::GestureType::kOther));
 +    EXPECT_TRUE(tab->GetTabInterface()->IsActivated());
 +    for (auto* sibling : children) {
 +      auto* sibling_tab = views::AsViewClass<TabView>(sibling);
-+      EXPECT_EQ(sibling == child, sibling_tab->tab_styling()->delegate()->IsActive());
-+      EXPECT_EQ(sibling == child, sibling_tab->tab_styling()->delegate()->IsSelected());
++      EXPECT_EQ(sibling == child,
++                sibling_tab->tab_styling()->delegate()->IsActive());
++      EXPECT_EQ(sibling == child,
++                sibling_tab->tab_styling()->delegate()->IsSelected());
 +    }
 +  }
 +  vertical_tab_strip_state_controller()->RequestCollapse(true);
 +  ASSERT_TRUE(base::test::RunUntil([&] {
 +    return vertical_tab_strip_state_controller()->IsCollapsed();
 +  }));
-+  const auto collapsed = split->CalculateProposedLayout(views::SizeBounds(36, {}));
++  const auto collapsed =
++      split->CalculateProposedLayout(views::SizeBounds(36, {}));
 +  for (size_t i = 1; i < children.size(); ++i) {
 +    EXPECT_GT(collapsed.GetLayoutFor(children[i])->bounds.y(),
 +              collapsed.GetLayoutFor(children[i - 1])->bounds.y());
@@ -136,11 +137,11 @@
 +                         testing::Values(2, 3, 4, 5, 6));
 --- a/chrome/browser/ui/views/tabs/common/split_tab_view.cc
 +++ b/chrome/browser/ui/views/tabs/common/split_tab_view.cc
-@@ -98,25 +98,6 @@ void SplitTabView::OnMouseMoved(const ui
+@@ -106,25 +106,6 @@ void SplitTabView::OnMouseMoved(const ui
  }
  
  void SplitTabView::OnPaint(gfx::Canvas* canvas) {
--  if (pinned_) {
+-  if (orientation_ == TabStripOrientation::kVertical && pinned_) {
 -    const auto children = collection_node_
 -                              ? collection_node_->GetDirectChildren()
 -                              : TabCollectionNode::ChildViews();
@@ -162,7 +163,7 @@
    views::View::OnPaint(canvas);
  }
  
-@@ -306,6 +287,41 @@ views::ProposedLayout SplitTabView::Calc
+@@ -339,6 +320,41 @@ views::ProposedLayout SplitTabView::Calc
            ? GetLayoutConstant(LayoutConstant::kVerticalTabPinnedBorderThickness)
            : 0;
  

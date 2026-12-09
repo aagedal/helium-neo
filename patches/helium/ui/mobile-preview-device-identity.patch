@@ -8,7 +8,7 @@
  #include "components/sessions/content/session_tab_helper.h"
  #include "content/public/browser/devtools_agent_host.h"
  #include "content/public/browser/navigation_controller.h"
-@@ -60,8 +61,14 @@
+@@ -60,8 +61,14 @@ void PaneSettings::RestoreFromExtraData(
    }
    auto* settings = GetOrCreate(contents);
    if (auto it = data.find(kMobileKey); it != data.end()) {
@@ -24,7 +24,7 @@
    }
    int seconds = 0;
    if (auto it = data.find(kRefreshKey);
-@@ -71,21 +78,34 @@
+@@ -71,21 +78,34 @@ void PaneSettings::RestoreFromExtraData(
    }
  }
  
@@ -61,7 +61,7 @@
  }
  
  void PaneSettings::SetRefreshSeconds(int seconds) {
-@@ -156,8 +176,7 @@
+@@ -156,8 +176,7 @@ void PaneSettings::SetPreviewBounds(int
  }
  
  void PaneSettings::ApplyMobileEmulation(bool metrics_only) {
@@ -71,7 +71,7 @@
      return;
    }
    if (!agent_host_) {
-@@ -172,6 +191,35 @@
+@@ -172,6 +191,35 @@ void PaneSettings::ApplyMobileEmulation(
      agent_host_ = std::move(host);
      metrics_only = false;
    }
@@ -107,7 +107,7 @@
    base::DictValue metrics;
    metrics.Set("width", kMobilePreviewWidth);
    metrics.Set("height",
-@@ -218,7 +266,7 @@
+@@ -218,7 +266,7 @@ void PaneSettings::DispatchProtocolMessa
    if (response && response->contains("error")) {
      // Failed/policy-blocked emulation must not leave a checked mobile menu
      // item.
@@ -118,7 +118,7 @@
  
 --- a/chrome/browser/ui/tabs/pane_settings.h
 +++ b/chrome/browser/ui/tabs/pane_settings.h
-@@ -39,7 +39,8 @@
+@@ -39,7 +39,8 @@ class PaneSettings : public content::Web
    bool mobile_enabled() const { return mobile_enabled_; }
    bool mobile_full_height() const { return mobile_full_height_; }
    int refresh_seconds() const { return refresh_seconds_; }
@@ -130,7 +130,7 @@
    base::CallbackListSubscription RegisterChanged(
 --- a/chrome/browser/ui/tabs/BUILD.gn
 +++ b/chrome/browser/ui/tabs/BUILD.gn
-@@ -116,6 +116,7 @@
+@@ -114,6 +114,7 @@ if (!is_android) {
      deps = [
        "//chrome/browser/profiles:profile",
        "//chrome/browser/sessions",
@@ -140,15 +140,15 @@
    }
 --- a/chrome/browser/ui/tabs/tab_menu_model_browsertest.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model_browsertest.cc
-@@ -28,6 +28,7 @@
+@@ -27,6 +27,7 @@
+ #include "chrome/browser/ui/browser_commands.h"
  #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
  #include "chrome/browser/ui/tabs/existing_base_sub_menu_model.h"
- #include "chrome/browser/ui/tabs/features.h"
 +#include "chrome/browser/ui/tabs/pane_settings.h"
  #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
  #include "chrome/browser/ui/tabs/split_tab_menu_model.h"
  #include "chrome/browser/ui/tabs/split_tab_metrics.h"
-@@ -66,7 +67,10 @@
+@@ -65,7 +66,10 @@
  #include "components/tabs/public/split_tab_data.h"
  #include "content/public/browser/web_contents.h"
  #include "content/public/test/browser_test.h"
@@ -159,7 +159,7 @@
  #include "testing/gtest/include/gtest/gtest.h"
  #include "ui/base/l10n/l10n_util.h"
  #include "ui/base/models/menu_model.h"
-@@ -1334,3 +1338,48 @@
+@@ -1230,3 +1234,48 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
    EXPECT_FALSE(menu.IsCommandIdEnabled(exit_command));
    menu.ExecuteCommand(exit_command, 0);
  }

@@ -1,6 +1,6 @@
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -297,6 +297,7 @@
+@@ -297,6 +297,7 @@ are declared in tools/grit/grit_args.gni
        <message name="IDS_HELIUM_CREATE_FOUR_PANE_SPLIT" desc="Tab context menu action creating a grid with this tab and three new tabs.">Create Four-Way Split</message>
        <message name="IDS_HELIUM_EXPAND_FOUR_PANE_SPLIT" desc="Tab context menu action adding new tabs to fill an existing split to four panes.">Expand to Four-Way Split</message>
        <message name="IDS_HELIUM_TAB_VIEW" desc="Tab menu submenu for individual tab preview and refresh settings.">Tab view</message>
@@ -10,7 +10,7 @@
        <message name="IDS_HELIUM_PREVIEW_WORKSPACE_TITLE" desc="Default name for a desktop and mobile preview tab group.">Desktop + mobile</message>
 --- a/chrome/browser/ui/browser_commands.cc
 +++ b/chrome/browser/ui/browser_commands.cc
-@@ -751,15 +751,14 @@
+@@ -749,15 +749,14 @@ void ReloadInternal(BrowserWindowInterfa
  
    std::vector<tabs::TabInterface*> tabs_to_reload;
  
@@ -36,7 +36,7 @@
      // Reloading a tab may change the selection (see crbug.com/339061099), so
 --- a/chrome/browser/ui/browser_commands_browsertest.cc
 +++ b/chrome/browser/ui/browser_commands_browsertest.cc
-@@ -160,6 +160,34 @@
+@@ -169,6 +169,34 @@ IN_PROC_BROWSER_TEST_F(BrowserCommandsTe
    EXPECT_EQ(kTabCount, load_sum);
  }
  
@@ -73,7 +73,7 @@
    constexpr int kTabCount = 5;
 --- a/chrome/browser/ui/startup/BUILD.gn
 +++ b/chrome/browser/ui/startup/BUILD.gn
-@@ -28,6 +28,7 @@
+@@ -29,6 +29,7 @@ source_set("startup_tab") {
    ]
  
    public_deps = [
@@ -81,7 +81,7 @@
      "//content/public/browser",
      "//url",
    ]
-@@ -220,6 +221,7 @@
+@@ -221,6 +222,7 @@ source_set("impl") {
      ]
      deps += [
        ":startup_tab",
@@ -91,15 +91,15 @@
        "//brave/components/containers/core/browser",
 --- a/chrome/browser/ui/startup/startup_browser_creator_impl.cc
 +++ b/chrome/browser/ui/startup/startup_browser_creator_impl.cc
-@@ -8,6 +8,7 @@
+@@ -5,6 +5,7 @@
+ #include "chrome/browser/ui/startup/startup_browser_creator_impl.h"
  
  #include <algorithm>
- #include <iterator>
 +#include <map>
  #include <memory>
- #include <utility>
- #include <vector>
-@@ -50,6 +51,7 @@
+ #include <string>
+ #include <string_view>
+@@ -52,6 +53,7 @@
  #include "chrome/browser/ui/startup/startup_tab.h"
  #include "chrome/browser/ui/startup/startup_tab_provider.h"
  #include "chrome/browser/ui/startup/startup_types.h"
@@ -107,15 +107,15 @@
  #include "chrome/browser/ui/tabs/shared_tab_group_version_upgrade_modal.h"
  #include "chrome/browser/ui/tabs/tab_enums.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
-@@ -66,6 +68,7 @@
+@@ -67,6 +69,7 @@
+ #include "components/custom_handlers/protocol_handler_registry.h"
  #include "components/helium_services/pref_names.h"
  #include "components/prefs/pref_service.h"
- #include "components/signin/public/base/signin_switches.h"
 +#include "components/split_tabs/split_tab_id.h"
- #include "components/tab_groups/tab_group_id.h"
- #include "content/public/browser/child_process_security_policy.h"
- #include "content/public/browser/dom_storage_context.h"
-@@ -368,6 +371,20 @@
+ #include "content/public/browser/storage_partition.h"
+ #include "content/public/common/content_switches.h"
+ #include "ui/base/mojom/window_open_disposition.mojom.h"
+@@ -371,6 +374,20 @@ BrowserWindowInterface* StartupBrowserCr
    }
    CHECK(profile_);
  
@@ -136,20 +136,20 @@
    bool first_tab = true;
    bool process_headless_commands = headless::ShouldProcessHeadlessCommands();
    custom_handlers::ProtocolHandlerRegistry* registry =
-@@ -438,10 +455,11 @@
+@@ -441,10 +458,11 @@ BrowserWindowInterface* StartupBrowserCr
      // Pinned tabs from the startup-tab provider do not pass through the session
      // restore tab loader, so add background ones without loading them.
      if (!first_tab && tab.type == StartupTab::Type::kPinned) {
 -      chrome::AddDeferredTab(
 +      content::WebContents* const contents = chrome::AddDeferredTab(
            browser, tab.url, /*title=*/std::u16string(),
-           browser->tab_strip_model()->IndexOfFirstNonPinnedTab(),
+           browser->GetTabStripModel()->IndexOfFirstNonPinnedTab(),
            /*pin=*/true);
 +      restore_pane(tab, contents);
        continue;
      }
  
-@@ -477,8 +495,25 @@
+@@ -481,8 +499,25 @@ BrowserWindowInterface* StartupBrowserCr
  #endif  // BUILDFLAG(ENABLE_RLZ)
  
      Navigate(&params);
@@ -190,7 +190,7 @@
  #include "content/public/browser/storage_partition_config.h"
  #include "url/gurl.h"
  
-@@ -34,6 +37,11 @@
+@@ -34,6 +37,11 @@ struct StartupTab {
  
    Type type = Type::kNormal;
  
@@ -204,7 +204,7 @@
    bool is_untrusted_launch = false;
 --- a/chrome/browser/ui/tabs/BUILD.gn
 +++ b/chrome/browser/ui/tabs/BUILD.gn
-@@ -581,6 +581,7 @@
+@@ -574,6 +574,7 @@ if (!is_android) {
      }
  
      deps = [
@@ -212,7 +212,7 @@
        ":tab_group",
        ":tab_model",
        ":tab_strip",
-@@ -1003,6 +1004,7 @@
+@@ -1002,6 +1003,7 @@ if (!is_android) {
      ]
  
      deps = [
@@ -222,7 +222,7 @@
        ":tab_menu",
 --- a/chrome/browser/ui/tabs/pane_settings.cc
 +++ b/chrome/browser/ui/tabs/pane_settings.cc
-@@ -45,7 +45,9 @@
+@@ -45,7 +45,9 @@ PaneSettings* PaneSettings::GetOrCreate(
  void PaneSettings::PopulateExtraData(content::WebContents* contents,
                                       std::map<std::string, std::string>* data) {
    if (auto* settings = FromWebContents(contents)) {
@@ -233,7 +233,7 @@
      (*data)[kRefreshKey] = base::NumberToString(settings->refresh_seconds());
    }
  }
-@@ -58,7 +60,8 @@
+@@ -58,7 +60,8 @@ void PaneSettings::RestoreFromExtraData(
    }
    auto* settings = GetOrCreate(contents);
    if (auto it = data.find(kMobileKey); it != data.end()) {
@@ -243,7 +243,7 @@
    }
    int seconds = 0;
    if (auto it = data.find(kRefreshKey);
-@@ -68,11 +71,13 @@
+@@ -68,11 +71,13 @@ void PaneSettings::RestoreFromExtraData(
    }
  }
  
@@ -259,7 +259,7 @@
    if (enabled) {
      ApplyMobileEmulation();
    } else {
-@@ -121,8 +126,9 @@
+@@ -121,8 +126,9 @@ void PaneSettings::Save() {
    if (!service) {
      return;
    }
@@ -271,7 +271,7 @@
    service->AddTabExtraData(helper->window_id(), helper->session_id(),
                             kRefreshKey, base::NumberToString(refresh_seconds_));
  }
-@@ -132,11 +138,20 @@
+@@ -132,11 +138,20 @@ base::CallbackListSubscription PaneSetti
    return changed_callbacks_.Add(std::move(callback));
  }
  
@@ -295,7 +295,7 @@
    ApplyMobileEmulation(/*metrics_only=*/true);
  }
  
-@@ -159,9 +174,11 @@
+@@ -159,9 +174,11 @@ void PaneSettings::ApplyMobileEmulation(
    }
    base::DictValue metrics;
    metrics.Set("width", kMobilePreviewWidth);
@@ -311,7 +311,7 @@
    metrics.Set("scale", preview_scale_);
 --- a/chrome/browser/ui/tabs/pane_settings.h
 +++ b/chrome/browser/ui/tabs/pane_settings.h
-@@ -37,10 +37,11 @@
+@@ -37,10 +37,11 @@ class PaneSettings : public content::Web
        const std::map<std::string, std::string>& data);
  
    bool mobile_enabled() const { return mobile_enabled_; }
@@ -325,7 +325,7 @@
    base::CallbackListSubscription RegisterChanged(
        base::RepeatingClosure callback);
  
-@@ -62,6 +63,8 @@
+@@ -62,6 +63,8 @@ class PaneSettings : public content::Web
    void Detach();
  
    bool mobile_enabled_ = false;
@@ -336,7 +336,7 @@
    int next_command_id_ = 0;
 --- a/chrome/browser/ui/tabs/pane_settings_geometry.h
 +++ b/chrome/browser/ui/tabs/pane_settings_geometry.h
-@@ -29,10 +29,18 @@
+@@ -29,10 +29,18 @@ struct MobilePreviewBounds {
  };
  
  // Fit the entire fixed CSS viewport, without stretching or upscaling it.
@@ -358,7 +358,7 @@
                  static_cast<double>(height) / kMobilePreviewHeight});
 --- a/chrome/browser/ui/tabs/pane_settings_menu_model.cc
 +++ b/chrome/browser/ui/tabs/pane_settings_menu_model.cc
-@@ -39,6 +39,9 @@
+@@ -39,6 +39,9 @@ PaneSettingsMenuModel::PaneSettingsMenuM
      : ui::SimpleMenuModel(this), model_(model), tab_(tab->GetWeakPtr()) {
    AddCheckItem(kMobileCommandId,
                 l10n_util::GetStringUTF16(IDS_HELIUM_MOBILE_PREVIEW));
@@ -368,7 +368,7 @@
    AddItemWithStringId(kWorkspaceCommandId, IDS_HELIUM_CREATE_PREVIEW_WORKSPACE);
    AddSeparator(ui::MenuSeparatorType::NORMAL_SEPARATOR);
    refresh_menu_ = std::make_unique<ui::SimpleMenuModel>(this);
-@@ -64,7 +67,12 @@
+@@ -64,7 +67,12 @@ bool PaneSettingsMenuModel::IsCommandIdC
    }
    auto* settings = PaneSettings::FromWebContents(tab_->GetContents());
    if (command_id == kMobileCommandId) {
@@ -382,7 +382,7 @@
    }
    const int seconds =
        (command_id - kRefreshFirstCommandId) * kAutoRefreshStepSeconds;
-@@ -86,7 +94,9 @@
+@@ -86,7 +94,9 @@ bool PaneSettingsMenuModel::IsCommandIdE
    }
    // Off always remains available, even after navigating to a browser page.
    if (command_id == kRefreshFirstCommandId ||
@@ -393,7 +393,7 @@
      return true;
    }
    return tab_->GetContents()->GetVisibleURL().SchemeIsHTTPOrHTTPS();
-@@ -101,8 +111,10 @@
+@@ -101,8 +111,10 @@ void PaneSettingsMenuModel::ExecuteComma
      return;
    }
    auto* settings = PaneSettings::GetOrCreate(tab_->GetContents());
@@ -408,7 +408,7 @@
          (command_id - kRefreshFirstCommandId) * kAutoRefreshStepSeconds;
 --- a/chrome/browser/ui/tabs/pane_settings_menu_model.h
 +++ b/chrome/browser/ui/tabs/pane_settings_menu_model.h
-@@ -21,6 +21,7 @@
+@@ -21,6 +21,7 @@ class PaneSettingsMenuModel : public ui:
    // Separate from Chromium's tab context command enum and other submenus.
    static constexpr int kParentCommandId = 2000;
    static constexpr int kMobileCommandId = 2001;
@@ -418,7 +418,7 @@
    static constexpr int kRefreshFirstCommandId = 2010;
 --- a/chrome/browser/ui/tabs/pane_settings_unittest.cc
 +++ b/chrome/browser/ui/tabs/pane_settings_unittest.cc
-@@ -163,4 +163,24 @@
+@@ -163,4 +163,24 @@ TEST_F(PaneSettingsTest, RestoreRejectsI
      EXPECT_EQ(settings->refresh_seconds(), seconds);
    }
  }
@@ -467,7 +467,7 @@
  #include "content/public/browser/navigation_controller.h"
  #include "content/public/browser/navigation_entry.h"
  #include "content/public/browser/web_contents.h"
-@@ -35,9 +38,28 @@
+@@ -35,9 +38,28 @@ namespace {
  const char kURL[] = "url";
  
  // Returns a base::DictValue representing the supplied StartupTab.
@@ -498,7 +498,7 @@
    return dict;
  }
  
-@@ -63,8 +85,16 @@
+@@ -63,8 +85,16 @@ void EncodePinnedTabs(BrowserWindowInter
      NavigationEntry* entry =
          web_contents->GetController().GetLastCommittedEntry();
      if (entry) {
@@ -517,7 +517,7 @@
        containers::SerializeContainerSpecifier(web_contents,
                                                serialized_tabs.back());
      }
-@@ -75,9 +105,47 @@
+@@ -75,9 +105,47 @@ void EncodePinnedTabs(BrowserWindowInter
  // on success.
  std::optional<StartupTab> DecodeTab(const base::DictValue& value) {
    const std::string* const url_string = value.FindString(kURL);
@@ -568,7 +568,7 @@
  }
  
  }  // namespace
-@@ -121,7 +189,7 @@
+@@ -121,7 +189,7 @@ void PinnedTabCodec::WritePinnedTabs(Pro
    base::ListValue& values = update.Get();
    values.clear();
    for (const auto& tab : tabs) {
@@ -599,8 +599,8 @@
 +#include "components/tabs/public/split_tab_data.h"
  #include "content/public/test/browser_test.h"
  #include "testing/gtest/include/gtest/gtest.h"
- #include "ui/base/page_transition_types.h"
-@@ -76,3 +82,70 @@
+ #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+@@ -76,3 +82,70 @@ IN_PROC_BROWSER_TEST_F(PinnedTabCodecBro
        PinnedTabCodec::ReadPinnedTabs(browser()->GetProfile()));
    EXPECT_EQ("https://www.google.com/:pinned", result);
  }
@@ -673,7 +673,7 @@
 +}
 --- a/chrome/browser/ui/views/frame/contents_container_view.cc
 +++ b/chrome/browser/ui/views/frame/contents_container_view.cc
-@@ -395,9 +395,8 @@
+@@ -395,9 +395,8 @@ void ContentsContainerView::Layout(PassK
    if (contents) {
      auto* settings = tabs::PaneSettings::FromWebContents(contents);
      if (settings && settings->mobile_enabled()) {
@@ -685,7 +685,7 @@
      }
    }
  
-@@ -606,8 +605,9 @@
+@@ -606,8 +605,9 @@ views::ProposedLayout ContentsContainerV
    if (auto* contents = contents_view_->web_contents()) {
      auto* settings = tabs::PaneSettings::FromWebContents(contents);
      if (settings && settings->mobile_enabled()) {

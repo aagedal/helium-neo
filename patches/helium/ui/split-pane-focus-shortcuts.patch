@@ -1,6 +1,6 @@
 --- a/chrome/app/chrome_command_ids.h
 +++ b/chrome/app/chrome_command_ids.h
-@@ -311,6 +311,10 @@
+@@ -312,6 +312,10 @@
  // Helium Neo
  #define IDC_HELIUM_ARCHIVE_PAGE 40751
  #define IDC_HELIUM_NEW_SPLIT_PANE_ON_RIGHT 40752
@@ -13,7 +13,7 @@
  #define IDC_WRITING_DIRECTION_LTR        41122
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -286,6 +286,10 @@
+@@ -286,6 +286,10 @@ are declared in tools/grit/grit_args.gni
        <message name="IDS_HELIUM_CREATE_FOUR_PANE_SPLIT" desc="Tab context menu action creating a grid with this tab and three new tabs.">Create Four-Way Split</message>
        <message name="IDS_HELIUM_EXPAND_FOUR_PANE_SPLIT" desc="Tab context menu action adding new tabs to fill an existing split to four panes.">Expand to Four-Way Split</message>
        <message name="IDS_HELIUM_TAB_VIEW" desc="Tab menu submenu for individual tab preview and refresh settings.">Tab view</message>
@@ -26,7 +26,7 @@
        <message name="IDS_HELIUM_REMOVE_FROM_SPLIT" desc="Tab context menu action taking this tab out of its split view without closing it; the other panes fill its space.">Remove from Split</message>
 --- a/chrome/browser/global_keyboard_shortcuts_mac.mm
 +++ b/chrome/browser/global_keyboard_shortcuts_mac.mm
-@@ -154,6 +154,10 @@
+@@ -154,6 +154,10 @@ const std::vector<KeyboardShortcutData>&
        {true,  false, false, true,  kVK_ANSI_C,            IDC_DEV_TOOLS_INSPECT},
        {true,  false, false, true,  kVK_DownArrow,         IDC_FOCUS_NEXT_PANE},
        {true,  false, false, true,  kVK_UpArrow,           IDC_FOCUS_PREVIOUS_PANE},
@@ -39,7 +39,7 @@
      });
 --- a/chrome/browser/ui/browser_command_controller.cc
 +++ b/chrome/browser/ui/browser_command_controller.cc
-@@ -923,6 +923,18 @@
+@@ -925,6 +925,18 @@ void BrowserCommandController::HandleCom
                    split_tabs::SplitTabCreatedSource::kKeyboardShortcut,
                    /*along_split_end=*/true);
        break;
@@ -58,7 +58,7 @@
      case IDC_NAME_WINDOW:
        PromptToNameWindow(browser_);
        break;
-@@ -3035,6 +3047,16 @@
+@@ -3089,6 +3101,16 @@ void BrowserCommandController::UpdateCom
    command_updater_->UpdateCommandEnabled(
        IDC_HELIUM_NEW_SPLIT_PANE_ON_RIGHT,
        browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL);
@@ -77,7 +77,7 @@
  
 --- a/chrome/browser/ui/browser_commands.cc
 +++ b/chrome/browser/ui/browser_commands.cc
-@@ -1938,6 +1938,33 @@
+@@ -1942,6 +1942,33 @@ void NewSplitTab(BrowserWindowInterface*
    tab_strip_model->ActivateTabAt(active_index + 1);
  }
  
@@ -113,7 +113,7 @@
      return;
 --- a/chrome/browser/ui/browser_commands.h
 +++ b/chrome/browser/ui/browser_commands.h
-@@ -51,6 +51,7 @@
+@@ -51,6 +51,7 @@ enum ChromeAimEntryPoint : int;
  }  // namespace omnibox
  
  namespace split_tabs {
@@ -121,7 +121,7 @@
  enum class SplitTabCreatedSource;
  }
  
-@@ -206,6 +207,11 @@
+@@ -210,6 +211,11 @@ void NewSplitTab(BrowserWindowInterface*
                   split_tabs::SplitTabCreatedSource source,
                   bool along_split_end = false);
  
@@ -135,7 +135,7 @@
  // and  numeric values should never be reused.
 --- a/components/split_tabs/split_layout_tree.cc
 +++ b/components/split_tabs/split_layout_tree.cc
-@@ -553,6 +553,51 @@
+@@ -553,6 +553,51 @@ SplitLayoutBounds SplitLayoutTree::Calcu
    return result;
  }
  
@@ -189,7 +189,7 @@
    const SplitLayoutNode* container = FindNode(root_, remaining);
 --- a/components/split_tabs/split_layout_tree.h
 +++ b/components/split_tabs/split_layout_tree.h
-@@ -158,6 +158,10 @@
+@@ -158,6 +158,10 @@ class SplitLayoutTree {
    // is the gap left between neighbouring children.
    SplitLayoutBounds Calculate(SplitRect bounds, int divider_size) const;
  

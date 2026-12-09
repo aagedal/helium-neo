@@ -1,6 +1,6 @@
 --- a/chrome/browser/helium_webkit_streaming_mac.mm
 +++ b/chrome/browser/helium_webkit_streaming_mac.mm
-@@ -970,22 +970,32 @@
+@@ -970,22 +970,32 @@ class StreamingTab : public base::Suppor
      web_contents()->NotifyNavigationStateChanged(content::INVALIDATE_TYPE_ALL);
    }
  
@@ -44,7 +44,7 @@
      }
      if (!favicon_.IsEmpty()) {
        entry.GetFavicon().valid = true;
-@@ -993,13 +1003,84 @@
+@@ -993,13 +1003,84 @@ class StreamingTab : public base::Suppor
        entry.GetFavicon().image = favicon_;
      }
    }
@@ -130,7 +130,7 @@
      // The smallest bitmap that is sharp at 2x, else the largest one.
      const SkBitmap* best = nullptr;
      for (const SkBitmap& bitmap : bitmaps) {
-@@ -1109,6 +1190,13 @@
+@@ -1109,6 +1190,13 @@ class StreamingTab : public base::Suppor
      changed_.Notify();
      [old shutdown];
      preparing_shell_ = false;
@@ -144,7 +144,7 @@
      if (web_contents() && !web_contents()->IsBeingDestroyed()) {
        web_contents()->NotifyNavigationStateChanged(content::INVALIDATE_TYPE_ALL);
      }
-@@ -1118,7 +1206,12 @@
+@@ -1118,7 +1206,12 @@ class StreamingTab : public base::Suppor
    bool manual_webkit_ = false;
    bool prefer_chromium_ = false;
    GURL last_requested_url_;

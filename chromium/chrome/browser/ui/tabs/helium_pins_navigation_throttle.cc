@@ -20,6 +20,7 @@
 #include "content/public/browser/reload_type.h"
 #include "content/public/browser/restore_type.h"
 #include "content/public/browser/web_contents.h"
+#include "ui/base/page_transition_types.h"
 #include "ui/base/window_open_disposition.h"
 #include "url/gurl.h"
 
@@ -51,9 +52,30 @@ bool ShouldOpenOutsidePin(content::NavigationHandle& handle,
     return false;
   }
 
+  // Explicit address-bar navigations (e.g. Command+L / Command Bar) stay in
+  // the pinned tab so the user can change its URL directly.
+  if (!handle.IsRendererInitiated() &&
+      (handle.GetPageTransition() & ui::PAGE_TRANSITION_FROM_ADDRESS_BAR)) {
+    return false;
+  }
+
   // Without a user gesture, the new tab would be blocked as a popup, so e.g.
   // script redirects stay in the pin.
   if (!handle.HasUserGesture()) {
+    return false;
+  }
+
+  // If the pin has already left its pinned origin (for example after a login
+  // redirect or an explicit address-bar navigation), keep follow-up steps in
+  // the same tab instead of splitting a multi-hop login flow across tabs.
+  const GURL current_url = GetPinnableUrl(handle.GetWebContents());
+  if (current_url.is_valid() && IsOutsidePin(&controller.tab(), current_url)) {
+    return false;
+  }
+
+  // Keep SSO / OAuth / SAML login navigations inside the pinned tab so
+  // authentication redirects return to the pinned tab instead of a new tab.
+  if (IsAuthNavigationForPin(controller.pinned_url(), handle.GetURL())) {
     return false;
   }
 

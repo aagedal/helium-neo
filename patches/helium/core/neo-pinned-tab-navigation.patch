@@ -1,0 +1,170 @@
+--- a/chrome/app/chrome_command_ids.h
++++ b/chrome/app/chrome_command_ids.h
+@@ -331,6 +331,8 @@
+ #define IDC_HELIUM_SWITCH_SPACE_9 40769
+ #define IDC_HELIUM_RENAME_SPACE 40770
+ #define IDC_HELIUM_SPACES_MENU 40771
++#define IDC_HELIUM_RETURN_TO_PINNED_URL 40772
++#define IDC_HELIUM_USE_CURRENT_URL_AS_PINNED_URL 40773
+ 
+ // Writing direction
+ #define IDC_WRITING_DIRECTION_LTR        41122
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -90,6 +90,7 @@
+ #include "chrome/browser/ui/startup/default_browser_prompt/default_browser_prompt_manager.h"
+ #include "chrome/browser/ui/startup/default_browser_prompt/default_browser_prompt_prefs.h"
+ #include "chrome/browser/ui/tabs/features.h"
++#include "chrome/browser/ui/tabs/helium_pins_util.h"
+ #include "chrome/browser/ui/tabs/helium_spaces_service.h"
+ #include "chrome/browser/ui/tabs/helium_spaces_service_factory.h"
+ #include "chrome/browser/ui/tabs/split_tab_metrics.h"
+@@ -1549,6 +1550,15 @@ void BrowserCommandController::HandleCom
+     case IDC_WINDOW_PIN_TAB:
+       PinTab(browser_);
+       break;
++    case IDC_HELIUM_RETURN_TO_PINNED_URL:
++      helium_pins::ReturnToPinnedUrl(
++          browser_->GetTabStripModel()->GetActiveTab());
++      break;
++    case IDC_HELIUM_USE_CURRENT_URL_AS_PINNED_URL:
++      helium_pins::UseCurrentUrlAsPinnedUrl(
++          browser_->GetTabStripModel()->GetActiveTab());
++      UpdateCommandsForTabState();
++      break;
+     case IDC_WINDOW_GROUP_TAB:
+       GroupTab(browser_);
+       break;
+@@ -2251,6 +2261,10 @@ void BrowserCommandController::InitComma
+ 
+   command_updater_->UpdateCommandEnabled(IDC_WINDOW_MUTE_SITE, normal_window);
+   command_updater_->UpdateCommandEnabled(IDC_WINDOW_PIN_TAB, normal_window);
++  command_updater_->UpdateCommandEnabled(IDC_HELIUM_RETURN_TO_PINNED_URL,
++                                         false);
++  command_updater_->UpdateCommandEnabled(
++      IDC_HELIUM_USE_CURRENT_URL_AS_PINNED_URL, false);
+   command_updater_->UpdateCommandEnabled(IDC_WINDOW_GROUP_TAB, normal_window);
+   command_updater_->UpdateCommandEnabled(IDC_WINDOW_CLOSE_TABS_TO_RIGHT,
+                                          normal_window);
+@@ -2452,6 +2466,14 @@ void BrowserCommandController::UpdateCom
+                                          !is_app && CanDuplicateTab(browser_));
+   command_updater_->UpdateCommandEnabled(IDC_WINDOW_MUTE_SITE, !is_app);
+   command_updater_->UpdateCommandEnabled(IDC_WINDOW_PIN_TAB, is_normal);
++  tabs::TabInterface* const active_pin_tab =
++      browser_->GetTabStripModel()->GetActiveTab();
++  command_updater_->UpdateCommandEnabled(
++      IDC_HELIUM_RETURN_TO_PINNED_URL,
++      is_normal && helium_pins::CanReturnToPinnedUrl(active_pin_tab));
++  command_updater_->UpdateCommandEnabled(
++      IDC_HELIUM_USE_CURRENT_URL_AS_PINNED_URL,
++      is_normal && helium_pins::CanUseCurrentUrlAsPinnedUrl(active_pin_tab));
+   command_updater_->UpdateCommandEnabled(IDC_WINDOW_GROUP_TAB, is_normal);
+ 
+   // Page-related commands
+@@ -3143,6 +3165,17 @@ void BrowserCommandController::UpdateCom
+         IDC_HELIUM_FOCUS_SPLIT_PANE_UP, IDC_HELIUM_FOCUS_SPLIT_PANE_DOWN}) {
+     command_updater_->UpdateCommandEnabled(command, in_normal_split);
+   }
++  tabs::TabInterface* const pinned_active_tab =
++      browser_->GetTabStripModel()->GetActiveTab();
++  const bool is_normal_window =
++      browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL;
++  command_updater_->UpdateCommandEnabled(
++      IDC_HELIUM_RETURN_TO_PINNED_URL,
++      is_normal_window && helium_pins::CanReturnToPinnedUrl(pinned_active_tab));
++  command_updater_->UpdateCommandEnabled(
++      IDC_HELIUM_USE_CURRENT_URL_AS_PINNED_URL,
++      is_normal_window &&
++          helium_pins::CanUseCurrentUrlAsPinnedUrl(pinned_active_tab));
+   UpdateCommandsForSpaces();
+   command_updater_->UpdateCommandEnabled(IDC_GROUP_UNGROUPED_TABS,
+                                          CanGroupAllUngroupedTabs(browser_));
+--- a/chrome/browser/ui/browser_commands.cc
++++ b/chrome/browser/ui/browser_commands.cc
+@@ -1337,12 +1337,6 @@ base::WeakPtr<content::NavigationHandle>
+   NavigateParams params(browser, url,
+                         location_bar->navigation_params().transition);
+   params.disposition = location_bar->navigation_params().disposition;
+-  // Leaving a pin opens a new tab. Choosing it here rather than in the pin's
+-  // navigation throttle keeps what was typed, e.g. an explicit http:// scheme.
+-  if (params.disposition == WindowOpenDisposition::kCurrentTab &&
+-      helium_pins::IsOutsidePin(browser->GetActiveTabInterface(), url)) {
+-    params.disposition = WindowOpenDisposition::kNewForegroundTab;
+-  }
+   // Use ADD_INHERIT_OPENER so that all pages opened by the omnibox at least
+   // inherit the opener. In some cases the tabstrip will determine the group
+   // should be inherited, in which case the group is inherited instead of the
+--- a/chrome/browser/ui/cocoa/main_menu_builder.mm
++++ b/chrome/browser/ui/cocoa/main_menu_builder.mm
+@@ -542,6 +542,10 @@ NSMenuItem* BuildTabMenu(NSApplication*
+                   .command_id(IDC_PIN_TARGET_TAB)
+                   .is_alternate()
+                   .key_equivalent(@"", NSEventModifierFlagOption),
++              Item(IDS_TAB_CXMENU_RETURN_TO_PINNED_URL)
++                  .command_id(IDC_HELIUM_RETURN_TO_PINNED_URL),
++              Item(IDS_TAB_CXMENU_USE_CURRENT_URL_AS_PINNED_URL)
++                  .command_id(IDC_HELIUM_USE_CURRENT_URL_AS_PINNED_URL),
+               Item(IDS_GROUP_TAB_MAC)
+                   .command_id(IDC_WINDOW_GROUP_TAB),
+               Item(IDS_GROUP_TARGET_TAB_MAC)
+--- a/chrome/browser/ui/views/helium/command_bar_commands.cc
++++ b/chrome/browser/ui/views/helium/command_bar_commands.cc
+@@ -55,6 +55,14 @@ constexpr CommandBarCommand kCommands[]
+      .active_label_id = IDS_HELIUM_COMMAND_BAR_CMD_UNPIN_TAB,
+      .state = State::kTabPinned,
+      .icon = &kKeepIcon},
++    {.command_id = IDC_HELIUM_RETURN_TO_PINNED_URL,
++     .label_id = IDS_TAB_CXMENU_RETURN_TO_PINNED_URL,
++     .keywords = "pin reset home back url",
++     .icon = &kKeepIcon},
++    {.command_id = IDC_HELIUM_USE_CURRENT_URL_AS_PINNED_URL,
++     .label_id = IDS_TAB_CXMENU_USE_CURRENT_URL_AS_PINNED_URL,
++     .keywords = "pin update save set url",
++     .icon = &kKeepIcon},
+     {.command_id = IDC_WINDOW_MUTE_SITE,
+      .label_id = IDS_HELIUM_COMMAND_BAR_CMD_MUTE_SITE,
+      .active_label_id = IDS_HELIUM_COMMAND_BAR_CMD_UNMUTE_SITE,
+--- a/chrome/browser/ui/views/tabs/common/tab_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_view.cc
+@@ -29,6 +29,7 @@
+ #include "chrome/browser/ui/tabs/tab_data.h"
+ #include "chrome/browser/ui/tabs/tab_enums.h"
+ #include "chrome/browser/ui/tabs/tab_muted_utils.h"
++#include "chrome/browser/ui/tabs/helium_pins_util.h"
+ #include "chrome/browser/ui/tabs/helium_spaces_util.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/tabs/tab_style.h"
+@@ -775,6 +776,12 @@ void TabView::OnMouseReleased(const ui::
+              !(event.IsShiftDown() || shift_pressed_on_mouse_down_) &&
+              !IsSelectionModifierDown(event)) {
+     controller->SelectTab(GetTabInterface(), GetGestureDetail(event));
++    if (self && !was_dragging && event.GetClickCount() == 2 &&
++        HitTestPoint(event.location())) {
++      if (const tabs::TabInterface* tab = GetTabInterface()) {
++        helium_pins::ReturnToPinnedUrl(tab->GetHandle().Get());
++      }
++    }
+   }
+   // Cancel the initialized drag (noop if not started). This is considered
+   // a cancel because the drag handler assumes mouse capture when the drag
+--- a/chrome/browser/ui/views/tabs/tab.cc
++++ b/chrome/browser/ui/views/tabs/tab.cc
+@@ -36,6 +36,7 @@
+ #include "chrome/browser/ui/tabs/tab_change_type.h"
+ #include "chrome/browser/ui/tabs/tab_data.h"
+ #include "chrome/browser/ui/tabs/tab_enums.h"
++#include "chrome/browser/ui/tabs/helium_pins_util.h"
+ #include "chrome/browser/ui/tabs/helium_spaces_util.h"
+ #include "chrome/browser/ui/tabs/tab_style.h"
+ #include "chrome/browser/ui/thumbnails/thumbnail_image.h"
+@@ -850,6 +851,10 @@ void Tab::OnMouseReleased(const ui::Mous
+     // selection. Reset it now to handle the case where multiple tabs were
+     // selected.
+     controller_->SelectTab(this, event);
++    if (self && !was_dragging && event.GetClickCount() == 2 &&
++        HitTestPoint(event.location())) {
++      helium_pins::ReturnToPinnedUrl(tab_handle_.Get());
++    }
+   }
+   // If the tab was closed with the animation disabled, the tab may have
+   // already been destroyed.

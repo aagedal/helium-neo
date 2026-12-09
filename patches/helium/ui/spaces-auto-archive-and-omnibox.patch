@@ -8,7 +8,7 @@
  #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
  #include "components/keyed_service/core/keyed_service.h"
  #include "components/prefs/pref_change_registrar.h"
-@@ -43,7 +44,8 @@
+@@ -43,7 +44,8 @@ class WebContents;
  class ArchivedTabsService : public KeyedService,
                              public base::PowerSuspendObserver,
                              public BrowserCollectionObserver,
@@ -18,7 +18,7 @@
   public:
    struct ArchivedTab {
      ArchivedTab();
-@@ -56,6 +58,8 @@
+@@ -56,6 +58,8 @@ class ArchivedTabsService : public Keyed
      int32_t id = 0;
      GURL url;
      std::u16string title;
@@ -27,7 +27,7 @@
      base::Time archived_time;
      base::Time last_active_time;
    };
-@@ -116,6 +120,11 @@
+@@ -116,6 +120,11 @@ class ArchivedTabsService : public Keyed
        const TabStripSelectionChange& selection) override;
    void OnTabStripModelDestroyed(TabStripModel* tab_strip_model) override;
  
@@ -39,7 +39,7 @@
    bool IsTrackedBrowser(BrowserWindowInterface* browser) const;
    void TrackExistingBrowsers();
    void TrackBrowser(BrowserWindowInterface* browser);
-@@ -137,6 +146,8 @@
+@@ -137,6 +146,8 @@ class ArchivedTabsService : public Keyed
    struct PendingArchive {
      GURL url;
      std::u16string title;
@@ -48,7 +48,7 @@
      base::Time archived_time;
      base::Time last_active_time;
      base::TimeTicks pending_since;
-@@ -148,7 +159,9 @@
+@@ -148,7 +159,9 @@ class ArchivedTabsService : public Keyed
    void AddArchivedEntry(const GURL& url,
                          const std::u16string& title,
                          base::Time archived_time,
@@ -59,7 +59,7 @@
  
    // base::PowerSuspendObserver:
    void OnResume() override;
-@@ -175,6 +188,9 @@
+@@ -175,6 +188,9 @@ class ArchivedTabsService : public Keyed
  
    base::ScopedObservation<ProfileBrowserCollection, BrowserCollectionObserver>
        browser_collection_observation_{this};
@@ -91,7 +91,7 @@
  #include "chrome/browser/ui/tabs/pane_settings.h"
  #include "chrome/browser/ui/tabs/tab_enums.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
-@@ -55,6 +61,8 @@
+@@ -55,6 +61,8 @@ constexpr base::TimeDelta kPeriodicCheck
  constexpr char kKeyId[] = "id";
  constexpr char kKeyUrl[] = "url";
  constexpr char kKeyTitle[] = "title";
@@ -100,7 +100,7 @@
  constexpr char kKeyArchivedTime[] = "archived_time";
  constexpr char kKeyLastActiveTime[] = "last_active_time";
  
-@@ -155,6 +163,11 @@
+@@ -155,6 +163,11 @@ ArchivedTabsService::ArchivedTabsService
              ProfileBrowserCollection::GetForProfile(profile_)) {
        browser_collection_observation_.Observe(collection);
      }
@@ -112,7 +112,7 @@
      TrackExistingBrowsers();
    }
  
-@@ -195,6 +208,8 @@
+@@ -195,6 +208,8 @@ bool ArchivedTabsService::RestoreArchive
    }
  
    const GURL url = it->url;
@@ -121,7 +121,7 @@
    if (!url.is_valid()) {
      archived_tabs_.erase(it);
      SaveToPrefs();
-@@ -223,8 +238,63 @@
+@@ -223,8 +238,63 @@ bool ArchivedTabsService::RestoreArchive
    SaveToPrefs();
    NotifyObservers();
  
@@ -185,7 +185,7 @@
    params.window_action =
        disposition == WindowOpenDisposition::kNewBackgroundTab
            ? NavigateParams::WindowAction::kNoAction
-@@ -297,9 +367,51 @@
+@@ -297,9 +367,51 @@ size_t ArchivedTabsService::ArchiveInact
            return true;
          }
  
@@ -238,7 +238,7 @@
            }
          }
          return true;
-@@ -327,6 +439,34 @@
+@@ -327,6 +439,34 @@ size_t ArchivedTabsService::ArchiveInact
        continue;
      }
  
@@ -273,7 +273,7 @@
      std::vector<tabs::TabInterface*> unit_tabs;
      if (const std::optional<split_tabs::SplitTabId> split_id =
              tab->GetSplit();
-@@ -350,6 +490,8 @@
+@@ -350,6 +490,8 @@ size_t ArchivedTabsService::ArchiveInact
      unit_handles.reserve(unit_tabs.size());
      for (tabs::TabInterface* unit_tab : unit_tabs) {
        content::WebContents* contents = unit_tab->GetContents();
@@ -282,7 +282,7 @@
        const GURL url = GetArchivableUrl(contents);
        std::u16string title = contents->GetTitle();
        if (title.empty()) {
-@@ -359,6 +501,8 @@
+@@ -359,6 +501,8 @@ size_t ArchivedTabsService::ArchiveInact
        pending_archives_[contents] = PendingArchive{
            .url = url,
            .title = std::move(title),
@@ -291,7 +291,7 @@
            .archived_time = now,
            .last_active_time = last_active,
            .pending_since = now_ticks,
-@@ -392,6 +536,7 @@
+@@ -392,6 +536,7 @@ void ArchivedTabsService::Shutdown() {
    periodic_check_timer_.Stop();
    pref_change_registrar_.Reset();
    browser_collection_observation_.Reset();
@@ -299,7 +299,7 @@
    TabStripModelObserver::StopObservingAll(this);
    observed_tab_strips_.clear();
    fallback_active_times_.clear();
-@@ -452,7 +597,8 @@
+@@ -452,7 +597,8 @@ void ArchivedTabsService::OnTabStripMode
                contents.remove_reason ==
                    TabRemovedReason::kDeletedAndExpandSidePanel) {
              AddArchivedEntry(pending.url, pending.title, pending.archived_time,
@@ -309,7 +309,7 @@
              if (archiving_batch_) {
                ++batch_archived_count_;
              } else {
-@@ -505,6 +651,48 @@
+@@ -505,6 +651,48 @@ void ArchivedTabsService::OnTabStripMode
    }
  }
  
@@ -358,7 +358,7 @@
  bool ArchivedTabsService::IsTrackedBrowser(
      BrowserWindowInterface* browser) const {
    return browser && browser->GetProfile() == profile_ &&
-@@ -663,6 +851,12 @@
+@@ -663,6 +851,12 @@ void ArchivedTabsService::LoadFromPrefs(
      if (tab.title.empty()) {
        tab.title = base::UTF8ToUTF16(tab.url.spec());
      }
@@ -371,7 +371,7 @@
      if (const std::optional<double> archived_sec =
              dict->FindDouble(kKeyArchivedTime)) {
        tab.archived_time =
-@@ -693,6 +887,12 @@
+@@ -693,6 +887,12 @@ void ArchivedTabsService::SaveToPrefs()
      dict.Set(kKeyId, tab.id);
      dict.Set(kKeyUrl, tab.url.spec());
      dict.Set(kKeyTitle, base::UTF16ToUTF8(tab.title));
@@ -384,7 +384,7 @@
      dict.Set(kKeyArchivedTime, tab.archived_time.InSecondsFSinceUnixEpoch());
      dict.Set(kKeyLastActiveTime,
               tab.last_active_time.InSecondsFSinceUnixEpoch());
-@@ -709,17 +909,23 @@
+@@ -709,17 +909,23 @@ void ArchivedTabsService::NotifyObserver
  void ArchivedTabsService::AddArchivedEntry(const GURL& url,
                                             const std::u16string& title,
                                             base::Time archived_time,
@@ -414,7 +414,7 @@
    archived_tabs_.insert(archived_tabs_.begin(), std::move(entry));
 --- a/chrome/browser/autocomplete/BUILD.gn
 +++ b/chrome/browser/autocomplete/BUILD.gn
-@@ -138,6 +138,7 @@
+@@ -135,6 +135,7 @@ source_set("impl") {
        "//chrome/browser/ui:browser_commands",
        "//chrome/browser/ui/browser_window",
        "//chrome/browser/ui/lens",
@@ -433,7 +433,7 @@
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
  #include "components/omnibox/browser/autocomplete_match.h"
  #include "components/omnibox/common/omnibox_features.h"
-@@ -99,11 +101,42 @@
+@@ -99,11 +101,42 @@ std::vector<TabMatcher::TabWrapper> TabM
  std::vector<content::WebContents*> TabMatcherDesktop::GetOpenWebContents(
      bool exclude_active_tab) const {
    content::WebContents* active_tab = nullptr;
@@ -479,7 +479,7 @@
    std::vector<content::WebContents*> all_tabs;
    for (BrowserWindowInterface* bwi : GetAllBrowserWindowInterfaces()) {
      if (profile_ != bwi->GetProfile()) {
-@@ -114,6 +147,17 @@
+@@ -114,6 +147,17 @@ std::vector<content::WebContents*> TabMa
      TabStripModel* const tab_strip_model = bwi->GetTabStripModel();
      for (int i = 0; i < tab_strip_model->count(); ++i) {
        auto* web_contents = tab_strip_model->GetWebContentsAt(i);
@@ -510,7 +510,7 @@
  #endif
  
  content::NavigationController::LoadURLParams LoadURLParamsFromNavigateParams(
-@@ -149,55 +153,110 @@
+@@ -149,55 +153,110 @@ int GetIndexOfExistingTabMatchingURL(Bro
      return -1;
    }
  
@@ -674,7 +674,7 @@
  
  // static
  ArchivedTabsService* ArchivedTabsServiceFactory::GetForProfile(
-@@ -31,6 +32,7 @@
+@@ -31,6 +32,7 @@ ArchivedTabsServiceFactory::ArchivedTabs
                .WithAshInternals(ProfileSelection::kNone)
                .Build()) {
    DependsOn(BrowserManagerServiceFactory::GetInstance());

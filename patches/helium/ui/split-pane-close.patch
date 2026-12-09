@@ -1,6 +1,6 @@
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -297,6 +297,7 @@
+@@ -297,6 +297,7 @@ are declared in tools/grit/grit_args.gni
        <message name="IDS_HELIUM_CREATE_FOUR_PANE_SPLIT" desc="Tab context menu action creating a grid with this tab and three new tabs.">Create Four-Way Split</message>
        <message name="IDS_HELIUM_EXPAND_FOUR_PANE_SPLIT" desc="Tab context menu action adding new tabs to fill an existing split to four panes.">Expand to Four-Way Split</message>
        <message name="IDS_HELIUM_TAB_VIEW" desc="Tab menu submenu for individual tab preview and refresh settings.">Tab view</message>
@@ -10,7 +10,7 @@
        <message name="IDS_HELIUM_SAVE_SPLIT_LAYOUT_TITLE" desc="Title of the dialog naming a split layout to save.">Save Split Layout</message>
 --- a/chrome/browser/ui/tabs/tab_menu_model.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model.cc
-@@ -640,6 +640,8 @@
+@@ -614,6 +614,8 @@ void TabMenuModel::Build(tabs::TabHandle
                                             : kSplitSceneOldIcon,
                                         ui::kColorMenuIcon, kTabMenuIconSize));
      SetElementIdentifierAt(GetItemCount() - 1, kArrangeSplitTabsMenuItem);
@@ -21,24 +21,24 @@
    pane_layout_submenu_ = std::make_unique<PaneLayoutMenuModel>(
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
-@@ -2913,6 +2913,9 @@
-               GetGroupsDestroyedFromRemovingIndices({context_index}).empty());
+@@ -3113,6 +3113,9 @@ bool TabStripModel::IsContextMenuCommand
+               GetGroupsDestroyedFromRemovingTabs({context_tab_ptr}).empty());
      }
  
 +    case CommandRemoveFromSplit:
-+      return GetTabAtIndex(context_index)->IsSplit();
++      return context_tab_ptr->IsSplit();
 +
      case CommandAddToSplit:
      case CommandSwapWithActiveSplit:
      case CommandArrangeSplit:
-@@ -3122,6 +3125,26 @@
+@@ -3346,6 +3349,26 @@ void TabStripModel::ExecuteContextMenuCo
                                     selection_model_.size());
        base::RecordAction(UserMetricsAction("TabContextMenu_CloseTab"));
  
 +      // A tab of a split stands for the whole split in commands, but closing
 +      // it closes only its pane, unless other tabs are selected too.
 +      const std::optional<split_tabs::SplitTabId> split =
-+          GetSplitForTab(context_index);
++          context_tab_ptr->GetSplit();
 +      if (split && std::ranges::is_permutation(
 +                       GetTabsForCommand(context_tab),
 +                       GetSplitData(*split)->ListTabs(), {}, {},
@@ -58,19 +58,19 @@
        ExecuteCloseTabsCommand(
            base::BindRepeating(&TabStripModel::GetTabsForCommand,
                                base::Unretained(this), context_tab),
-@@ -3320,6 +3343,11 @@
+@@ -3562,6 +3585,11 @@ void TabStripModel::ExecuteContextMenuCo
        break;
      }
  
 +    case CommandRemoveFromSplit: {
-+      RemoveTabFromSplit(context_index);
++      RemoveTabFromSplit(GetIndexOfTab(context_tab_ptr));
 +      break;
 +    }
 +
      case CommandAddToActiveSplit: {
-       if (!IsContextMenuCommandEnabled(context_index, command_id)) {
+       if (!IsContextMenuCommandEnabled(context_tab, command_id)) {
          break;
-@@ -3778,6 +3806,37 @@
+@@ -4039,6 +4067,37 @@ bool TabStripModel::InsertTabIntoSplit(s
    return SetSplitPanes(split_id, tabs, std::move(tree));
  }
  
@@ -110,7 +110,7 @@
      size_t pane_count,
 --- a/chrome/browser/ui/tabs/tab_strip_model.h
 +++ b/chrome/browser/ui/tabs/tab_strip_model.h
-@@ -760,6 +760,11 @@
+@@ -758,6 +758,11 @@ class TabStripModel {
                            std::optional<size_t> pane,
                            split_tabs::SplitEdge edge);
  
@@ -124,7 +124,7 @@
    bool SupportsTabGroups() const { return group_model_.get() != nullptr; }
 --- a/components/tabs/public/tab_context_menu_command.h
 +++ b/components/tabs/public/tab_context_menu_command.h
-@@ -49,6 +49,7 @@
+@@ -49,6 +49,7 @@ enum TabContextMenuCommand {
    CommandUseCurrentUrlAsPinnedUrl,
    CommandCreateFourPaneSplit,
    CommandAddToActiveSplit,

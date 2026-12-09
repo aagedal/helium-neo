@@ -24,7 +24,7 @@
        <message name="IDS_HELIUM_TAB_VIEW" desc="Tab menu submenu for individual tab preview and refresh settings.">Tab view</message>
 --- a/chrome/browser/sessions/session_service_unittest.cc
 +++ b/chrome/browser/sessions/session_service_unittest.cc
-@@ -1303,6 +1303,28 @@ TEST_F(SessionServiceTest, SplitTabSaved
+@@ -1324,6 +1324,28 @@ TEST_F(SessionServiceTest, SplitTabSaved
    }
  }
  
@@ -55,7 +55,7 @@
    const std::array<split_tabs::SplitTabId, kNumSplitTabs> split_ids = {
 --- a/chrome/browser/ui/tabs/split_tab_menu_model.cc
 +++ b/chrome/browser/ui/tabs/split_tab_menu_model.cc
-@@ -284,7 +284,13 @@ void SplitTabMenuModel::ExecuteCommand(i
+@@ -295,7 +295,13 @@ void SplitTabMenuModel::ExecuteCommand(i
            NOTREACHED() << "Unknown menu source";
        }
        tab_strip_model_->UpdateSplitLayout(split_id, new_layout, source);
@@ -92,15 +92,15 @@
  #include <memory>
  #include <optional>
  
-@@ -67,6 +68,7 @@
+@@ -66,6 +67,7 @@
  #include "content/public/browser/web_contents.h"
  #include "extensions/buildflags/buildflags.h"
  #include "ui/base/l10n/l10n_util.h"
 +#include "ui/base/models/menu_separator_types.h"
  #include "ui/base/ui_base_features.h"
- #include "ui/base/window_open_disposition.h"
  #include "ui/views/vector_icons.h"
-@@ -81,6 +83,99 @@ using base::UserMetricsAction;
+ 
+@@ -79,6 +81,99 @@ using base::UserMetricsAction;
  
  namespace {
  constexpr int kTabMenuIconSize = 16;
@@ -200,11 +200,11 @@
  }
  
  DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(TabMenuModel, kAddANoteTabMenuItem);
-@@ -427,14 +522,10 @@ void TabMenuModel::Build(int index) {
+@@ -401,14 +496,10 @@ void TabMenuModel::Build(tabs::TabHandle
      SetElementIdentifierAt(GetItemCount() - 1, kArrangeSplitTabsMenuItem);
    }
  
--  const auto context_split = tab_strip_->GetSplitForTab(index);
+-  const auto context_split = context_tab_ptr->GetSplit();
 -  if (!context_split ||
 -      tab_strip_->GetSplitData(*context_split)->ListTabs().size() < 4) {
 -    AddItemWithStringId(
@@ -213,7 +213,7 @@
 -                      : IDS_HELIUM_CREATE_FOUR_PANE_SPLIT);
 -  }
 +  pane_layout_submenu_ = std::make_unique<PaneLayoutMenuModel>(
-+      tab_strip_, tab_strip_->GetTabAtIndex(index));
++      tab_strip_, context_tab_ptr);
 +  AddSubMenuWithStringId(TabStripModel::CommandCreateFourPaneSplit,
 +                         IDS_HELIUM_SPLIT_LAYOUTS, pane_layout_submenu_.get());
  
@@ -221,17 +221,17 @@
        base::FeatureList::IsEnabled(features::kTabGroupsFocusing) &&
 --- a/chrome/browser/ui/tabs/tab_menu_model.h
 +++ b/chrome/browser/ui/tabs/tab_menu_model.h
-@@ -101,6 +101,7 @@ class TabMenuModel : public ui::SimpleMe
+@@ -104,6 +104,7 @@ class TabMenuModel : public ui::SimpleMe
        add_to_existing_comparison_table_submenu_;
    std::unique_ptr<ui::SimpleMenuModel> swap_with_split_submenu_;
    std::unique_ptr<ui::SimpleMenuModel> pane_settings_submenu_;
 +  std::unique_ptr<ui::SimpleMenuModel> pane_layout_submenu_;
-   std::unique_ptr<ui::SimpleMenuModel> split_layout_submenu_;
    std::unique_ptr<ui::SimpleMenuModel> arrange_split_view_submenu_;
    std::unique_ptr<ui::SimpleMenuModel> split_mute_submenu_;
+   std::unique_ptr<ui::SimpleMenuModel> glic_tab_sub_menu_model_;
 --- a/chrome/browser/ui/tabs/tab_menu_model_browsertest.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model_browsertest.cc
-@@ -1203,7 +1203,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
+@@ -1099,7 +1099,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
    EXPECT_EQ(original, model->GetActiveTab());
    auto split = original->GetSplit().value();
    EXPECT_EQ(4u, model->GetSplitData(split)->ListTabs().size());
@@ -240,7 +240,7 @@
        model->active_index(), TabStripModel::CommandCreateFourPaneSplit));
    model->RemoveSplit(split);
    split = model->AddToNewSplit(
-@@ -1224,3 +1224,54 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
+@@ -1120,3 +1120,54 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
              data->visual_data()->split_layout());
    EXPECT_DOUBLE_EQ(0.65, data->visual_data()->split_ratio());
  }
@@ -297,30 +297,29 @@
 +}
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
-@@ -2875,8 +2875,7 @@ bool TabStripModel::IsContextMenuCommand
+@@ -3075,8 +3075,7 @@ bool TabStripModel::IsContextMenuCommand
        return SupportsTabGroups();
  
      case CommandCreateFourPaneSplit: {
--      const auto split = GetSplitForTab(context_index);
+-      const auto split = context_tab_ptr->GetSplit();
 -      return !split || GetSplitData(*split)->ListTabs().size() < 4;
 +      return true;
      }
  
      case CommandAddToSplit:
-@@ -3272,36 +3271,11 @@ void TabStripModel::ExecuteContextMenuCo
-       if (!IsContextMenuCommandEnabled(context_index, command_id)) {
+@@ -3514,35 +3513,11 @@ void TabStripModel::ExecuteContextMenuCo
+       if (!IsContextMenuCommandEnabled(context_tab, command_id)) {
          break;
        }
 -      // Capture tab identities before inserting tabs changes strip indices.
--      tabs::TabInterface* context_tab = GetTabAtIndex(context_index);
--      std::vector<tabs::TabInterface*> panes = {context_tab};
+-      std::vector<tabs::TabInterface*> panes = {context_tab_ptr};
 -      split_tabs::SplitTabVisualData visual_data;
--      if (const auto split = context_tab->GetSplit()) {
+-      if (const auto split = context_tab_ptr->GetSplit()) {
 -        panes = GetSplitData(*split)->ListTabs();
 -        visual_data = *GetSplitData(*split)->visual_data();
 -      }
--      const auto group = context_tab->GetGroup();
--      const bool pinned = context_tab->IsPinned();
+-      const auto group = context_tab_ptr->GetGroup();
+-      const bool pinned = context_tab_ptr->IsPinned();
 -      while (panes.size() < 4) {
 -        // Insert outside the split, preserving its group and pinned state.
 -        const int insertion_index = GetIndexOfTab(panes.back()) + 1;
@@ -331,26 +330,26 @@
 -        }
 -        panes.push_back(GetTabAtIndex(insertion_index));
 -      }
--      if (const auto split = context_tab->GetSplit()) {
+-      if (const auto split = context_tab_ptr->GetSplit()) {
 -        RemoveSplit(*split);
 -      }
 -      std::vector<int> indices;
 -      for (auto* pane : panes) {
 -        indices.push_back(GetIndexOfTab(pane));
 -      }
--      ActivateTabAt(GetIndexOfTab(context_tab));
+-      ActivateTabAt(GetIndexOfTab(context_tab_ptr));
 -      AddToNewSplit(indices, visual_data,
 -                    split_tabs::SplitTabCreatedSource::kTabContextMenu);
-+      const auto split = GetSplitForTab(context_index);
++      const auto split = context_tab_ptr->GetSplit();
 +      CreateOrUpdatePaneSplit(
-+          context_index, 4,
++          GetIndexOfTab(context_tab_ptr), 4,
 +          split ? *GetSplitData(*split)->visual_data()
 +                : split_tabs::SplitTabVisualData());
        break;
      }
  
-@@ -3645,6 +3619,80 @@ void TabStripModel::ExecuteAddToExisting
-                                    browser_index);
+@@ -3906,6 +3881,80 @@ void TabStripModel::ExecuteAddToExisting
+       GetSortedIndicesForTabs(GetTabsForCommand(context_tab)), browser_index);
  }
  
 +void TabStripModel::CreateOrUpdatePaneSplit(
@@ -428,11 +427,11 @@
 +}
 +
  void TabStripModel::ExecuteAddToNewSplitCommand(
-     int context_index,
+     tabs::TabHandle context_tab,
      split_tabs::SplitTabLayout layout) {
 --- a/chrome/browser/ui/tabs/tab_strip_model.h
 +++ b/chrome/browser/ui/tabs/tab_strip_model.h
-@@ -721,6 +721,12 @@ class TabStripModel {
+@@ -719,6 +719,12 @@ class TabStripModel {
    // maintain their group and pin properties.
    void RemoveSplit(split_tabs::SplitTabId split_id);
  

@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/views/frame/multi_contents_view.cc
 +++ b/chrome/browser/ui/views/frame/multi_contents_view.cc
-@@ -1179,6 +1179,11 @@
+@@ -1179,6 +1179,11 @@ bool MultiContentsView::IsDragAndDropEna
      return true;
    }
  

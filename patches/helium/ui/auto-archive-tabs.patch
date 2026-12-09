@@ -1058,7 +1058,7 @@
 +}
 --- a/chrome/browser/ui/tabs/tab_strip_prefs.h
 +++ b/chrome/browser/ui/tabs/tab_strip_prefs.h
-@@ -33,4 +33,17 @@
+@@ -33,4 +33,17 @@ TabSearchPosition GetTabSearchPosition(
  
  }  // namespace tabs
  
@@ -1078,7 +1078,7 @@
  #endif  // CHROME_BROWSER_UI_TABS_TAB_STRIP_PREFS_H_
 --- a/chrome/browser/ui/tabs/tab_strip_prefs.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_prefs.cc
-@@ -42,6 +42,8 @@
+@@ -42,6 +42,8 @@ void RegisterProfilePrefs(user_prefs::Pr
    registry->RegisterBooleanPref(prefs::kHeliumZenModeSidebarPinned, false);
    registry->RegisterBooleanPref(prefs::kHeliumZenModeTopChromePinned, false);
    registry->RegisterListPref(prefs::kHeliumSplitLayoutTemplates);
@@ -1089,7 +1089,7 @@
  void MigrateHoverCardMemoryPref(PrefService* local_prefs) {
 --- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
 +++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
-@@ -330,6 +330,8 @@
+@@ -330,6 +330,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
        settings_api::PrefType::kBoolean;
    (*s_allowlist)[::prefs::kHeliumPersistentPins] =
        settings_api::PrefType::kBoolean;
@@ -1100,7 +1100,7 @@
    (*s_allowlist)[::prefs::kShowZoomIndicator] =
 --- a/chrome/browser/ui/tabs/BUILD.gn
 +++ b/chrome/browser/ui/tabs/BUILD.gn
-@@ -517,6 +517,8 @@
+@@ -512,6 +512,8 @@ if (!is_android) {
  
    source_set("tabs") {
      sources = [
@@ -1109,7 +1109,7 @@
        "features.h",
        "helium_pins_navigation_throttle.h",
        "helium_pins_drag_tracker.h",
-@@ -597,6 +599,8 @@
+@@ -590,6 +592,8 @@ if (!is_android) {
      ]
  
      sources = [
@@ -1118,7 +1118,7 @@
        "helium_pins_navigation_throttle.cc",
        "helium_pins_drag_tracker.cc",
        "helium_pins_list.cc",
-@@ -755,6 +759,7 @@
+@@ -751,6 +755,7 @@ if (!is_android) {
        "//chrome/browser/ui/interaction",
        "//chrome/browser/ui/javascript_dialogs",
        "//chrome/browser/ui/lens",
@@ -1126,7 +1126,7 @@
        "//chrome/browser/ui/passwords",
        "//chrome/browser/ui/performance_controls",
        "//chrome/browser/ui/prefs",
-@@ -899,6 +904,10 @@
+@@ -894,6 +899,10 @@ if (!is_android) {
        ]
      }
  
@@ -1147,7 +1147,7 @@
  #include "chrome/browser/ui/tabs/pinned_tab_service_factory.h"
  #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model_factory.h"
  #include "chrome/browser/ui/toolbar/toolbar_actions_model_factory.h"
-@@ -1292,6 +1293,7 @@
+@@ -1295,6 +1296,7 @@ void ChromeBrowserMainExtraPartsProfiles
    PersonalContextFirstRunServiceFactory::GetInstance();
    PersonalContextServiceFactory::GetInstance();
  #if !BUILDFLAG(IS_ANDROID)
@@ -1157,7 +1157,7 @@
  #endif
 --- a/chrome/browser/ui/webui/tab_search/tab_search.mojom
 +++ b/chrome/browser/ui/webui/tab_search/tab_search.mojom
-@@ -27,6 +27,8 @@
+@@ -27,6 +27,8 @@ struct ProfileData {
    array<RecentlyClosedTabGroup> recently_closed_tab_groups;
    array<RecentlyClosedSplitView> recently_closed_split_views;
    bool recently_closed_section_expanded;
@@ -1166,7 +1166,7 @@
  };
  
  struct TokenRange {
-@@ -131,6 +133,24 @@
+@@ -131,6 +133,24 @@ struct RecentlyClosedTab {
    string last_active_elapsed_text;
  };
  
@@ -1191,7 +1191,7 @@
  // Information about a tab group.
  struct TabGroup {
    // The unique identifier of the tab group.
-@@ -274,6 +294,16 @@
+@@ -274,6 +294,16 @@ interface PageHandler {
    // list section.
    SaveRecentlyClosedExpandedPref(bool expanded);
  
@@ -1210,7 +1210,7 @@
  
 --- a/chrome/browser/ui/webui/tab_search/tab_search_prefs.h
 +++ b/chrome/browser/ui/webui/tab_search/tab_search_prefs.h
-@@ -16,6 +16,7 @@
+@@ -16,6 +16,7 @@ class PrefRegistrySyncable;
  namespace tab_search_prefs {
  
  extern const char kTabSearchRecentlyClosedSectionExpanded[];
@@ -1220,7 +1220,7 @@
  
 --- a/chrome/browser/ui/webui/tab_search/tab_search_prefs.cc
 +++ b/chrome/browser/ui/webui/tab_search/tab_search_prefs.cc
-@@ -17,8 +17,14 @@
+@@ -17,8 +17,14 @@ namespace tab_search_prefs {
  const char kTabSearchRecentlyClosedSectionExpanded[] =
      "tab_search.recently_closed_expanded";
  
@@ -1248,7 +1248,7 @@
  #include "chrome/browser/ui/tabs/tab_group_model.h"
  #include "chrome/browser/ui/tabs/tab_group_theme.h"
  #include "chrome/browser/ui/webui/tab_search/tab_search.mojom.h"
-@@ -69,6 +71,7 @@
+@@ -69,6 +71,7 @@ enum class TabSearchRecentlyClosedToggle
  class TabSearchPageHandler
      : public tab_search::mojom::PageHandler,
        public tabs_api::observation::TabStripApiBatchedObserver,
@@ -1256,7 +1256,7 @@
        public content::WebContentsObserver {
   public:
    TabSearchPageHandler(
-@@ -92,9 +95,15 @@
+@@ -93,9 +96,15 @@ class TabSearchPageHandler
    void OpenRecentlyClosedEntry(int32_t session_id) override;
    void ReplaceActiveSplitTab(int32_t replacement_tab_id) override;
    void SaveRecentlyClosedExpandedPref(bool expanded) override;
@@ -1272,7 +1272,7 @@
    // TabStripApiBatchedObserver:
    void OnTabEvents(
        const std::vector<tabs_api::mojom::TabsEventPtr>& events) override;
-@@ -223,6 +232,9 @@
+@@ -225,6 +234,9 @@ class TabSearchPageHandler
    base::CallbackListSubscription browser_window_changed_subscription_;
  
    std::unique_ptr<tabs_api::TabStripServiceAggregator> aggregator_;
@@ -1284,7 +1284,7 @@
  #endif  // CHROME_BROWSER_UI_WEBUI_TAB_SEARCH_TAB_SEARCH_PAGE_HANDLER_H_
 --- a/chrome/browser/ui/webui/tab_search/tab_search_page_handler.cc
 +++ b/chrome/browser/ui/webui/tab_search/tab_search_page_handler.cc
-@@ -36,6 +36,7 @@
+@@ -37,6 +37,7 @@
  #include "chrome/browser/ui/navigator/browser_navigator.h"
  #include "chrome/browser/ui/tab_ui_helper.h"
  #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
@@ -1292,7 +1292,7 @@
  #include "chrome/browser/ui/tabs/features.h"
  #include "chrome/browser/ui/tabs/tab_data.h"
  #include "chrome/browser/ui/tabs/tab_enums.h"
-@@ -203,6 +204,10 @@
+@@ -206,6 +207,10 @@ TabSearchPageHandler::TabSearchPageHandl
    if (IsWebContentsVisible()) {
      bubble_showing_ = true;
    }
@@ -1303,8 +1303,8 @@
    BrowserWindowInterfaceChanged();
  }
  
-@@ -426,6 +431,37 @@
-                : TabSearchRecentlyClosedToggleAction::kCollapse);
+@@ -433,6 +438,37 @@ void TabSearchPageHandler::SaveRecentlyC
+   }
  }
  
 +void TabSearchPageHandler::RestoreArchivedTab(int32_t tab_id) {
@@ -1341,7 +1341,7 @@
  void TabSearchPageHandler::StartTabGroupTutorial() {
    // Close the tab search bubble if showing.
    auto embedder = webui_controller_->embedder();
-@@ -497,6 +533,27 @@
+@@ -504,6 +540,27 @@ tab_search::mojom::ProfileDataPtr TabSea
    profile_data->recently_closed_section_expanded =
        profile_->GetPrefs()->GetBoolean(
            tab_search_prefs::kTabSearchRecentlyClosedSectionExpanded);
@@ -1371,7 +1371,7 @@
  
 --- a/chrome/browser/ui/webui/tab_search/tab_search_ui.cc
 +++ b/chrome/browser/ui/webui/tab_search/tab_search_ui.cc
-@@ -79,7 +79,15 @@
+@@ -80,7 +80,15 @@ TabSearchUI::TabSearchUI(content::WebUI*
        {"a11yRecentlyClosedTab", IDS_TAB_SEARCH_A11Y_RECENTLY_CLOSED_TAB},
        {"a11yRecentlyClosedTabGroup",
         IDS_TAB_SEARCH_A11Y_RECENTLY_CLOSED_TAB_GROUP},
@@ -1389,17 +1389,17 @@
        {"blobUrlSource", IDS_HOVER_CARD_BLOB_URL_SOURCE},
 --- a/chrome/browser/ui/webui/tab_search/BUILD.gn
 +++ b/chrome/browser/ui/webui/tab_search/BUILD.gn
-@@ -53,6 +53,7 @@
+@@ -54,6 +54,7 @@ source_set("tab_search") {
      "//chrome/browser/ui:ui_features",
      "//chrome/browser/ui/interaction",
      "//chrome/browser/ui/navigator",
 +    "//chrome/browser/ui/tabs",
      "//chrome/browser/ui/tabs:tab_strip",
      "//chrome/browser/ui/tabs/alert:tab_alert",
-     "//chrome/browser/ui/tabs/tab_strip_api",
+     "//chrome/browser/ui/tabs/organizer",
 --- a/chrome/browser/resources/tab_search/title_item.ts
 +++ b/chrome/browser/resources/tab_search/title_item.ts
-@@ -6,11 +6,19 @@
+@@ -6,11 +6,19 @@ export class TitleItem {
    title: string;
    expandable: boolean;
    expanded: boolean;
@@ -1422,7 +1422,7 @@
  }
 --- a/chrome/browser/resources/tab_search/tab_data.ts
 +++ b/chrome/browser/resources/tab_search/tab_data.ts
-@@ -6,7 +6,7 @@
+@@ -6,7 +6,7 @@ import type {Range} from '/tab_group_sha
  import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
  import type {Token} from 'chrome://resources/mojo/mojo/public/mojom/base/token.mojom-webui.js';
  
@@ -1431,7 +1431,7 @@
  import {SplitTabLayout} from './tab_search.mojom-webui.js';
  import {tabHasMediaAlerts} from './tab_search_utils.js';
  import {TabAlertState} from './tabs.mojom-webui.js';
-@@ -17,6 +17,7 @@
+@@ -17,6 +17,7 @@ export enum TabItemType {
    RECENTLY_CLOSED_TAB_GROUP = 3,
    OPEN_SPLIT = 4,
    RECENTLY_CLOSED_SPLIT = 5,
@@ -1439,7 +1439,7 @@
  }
  
  export class ItemData {
-@@ -33,10 +34,12 @@
+@@ -33,10 +34,12 @@ export class ItemData {
   * checking.
   */
  export class TabData extends ItemData {
@@ -1454,43 +1454,9 @@
      super();
      this.tab = tab;
      this.type = type;
---- a/chrome/browser/resources/tab_search/tab_search_api_proxy.ts
-+++ b/chrome/browser/resources/tab_search/tab_search_api_proxy.ts
-@@ -41,6 +41,12 @@
- 
-   saveRecentlyClosedExpandedPref(expanded: boolean): void;
- 
-+  restoreArchivedTab(tabId: number): void;
-+
-+  removeArchivedTab(tabId: number): void;
-+
-+  saveArchivedSectionExpandedPref(expanded: boolean): void;
-+
-   maybeShowUi(): void;
- 
-   redirectToNtp(): void;
-@@ -103,6 +109,18 @@
-     this.handler.saveRecentlyClosedExpandedPref(expanded);
-   }
- 
-+  restoreArchivedTab(tabId: number) {
-+    this.handler.restoreArchivedTab(tabId);
-+  }
-+
-+  removeArchivedTab(tabId: number) {
-+    this.handler.removeArchivedTab(tabId);
-+  }
-+
-+  saveArchivedSectionExpandedPref(expanded: boolean) {
-+    this.handler.saveArchivedSectionExpandedPref(expanded);
-+  }
-+
-   maybeShowUi() {
-     this.handler.maybeShowUI();
-   }
 --- a/chrome/browser/resources/tab_search/tab_search_item.ts
 +++ b/chrome/browser/resources/tab_search/tab_search_item.ts
-@@ -132,7 +132,9 @@
+@@ -132,7 +132,9 @@ export class TabSearchItemElement extend
     * @return Whether a close action can be performed on the item.
     */
    protected isCloseable_(): boolean {
@@ -1501,7 +1467,7 @@
    }
  
    /**
-@@ -225,14 +227,20 @@
+@@ -225,14 +227,20 @@ export class TabSearchItemElement extend
      if (this.closeButtonAriaLabel) {
        return this.closeButtonAriaLabel;
      }
@@ -1526,16 +1492,16 @@
  
 --- a/chrome/browser/resources/tab_search/tab_search_page.ts
 +++ b/chrome/browser/resources/tab_search/tab_search_page.ts
-@@ -29,7 +29,7 @@
+@@ -29,7 +29,7 @@ import type {SelectableLazyListElement}
  import {NO_SELECTION, selectorNavigationKeys} from './selectable_lazy_list.js';
  import {ariaLabel, getDisplayHostnameForUrl, getHostname, getTabGroupTitle, getTitle, normalizeURL, SplitViewData, TabData, TabGroupData, TabItemType, tokenEquals, tokenToString} from './tab_data.js';
  import type {ItemData} from './tab_data.js';
--import type {ProfileData, RecentlyClosedTab, Tab, TabGroup, TabsRemovedInfo, TabUpdateInfo} from './tab_search.mojom-webui.js';
-+import type {ArchivedTab, ProfileData, RecentlyClosedTab, Tab, TabGroup, TabsRemovedInfo, TabUpdateInfo} from './tab_search.mojom-webui.js';
+-import type {BrowserProxy, ProfileData, RecentlyClosedTab, Tab, TabGroup, TabsRemovedInfo, TabUpdateInfo} from './tab_search.mojom-webui.js';
++import type {ArchivedTab, BrowserProxy, ProfileData, RecentlyClosedTab, Tab, TabGroup, TabsRemovedInfo, TabUpdateInfo} from './tab_search.mojom-webui.js';
+ import {browserProxyFactory} from './tab_search.mojom-webui.js';
  import type {TabSearchApiProxy} from './tab_search_api_proxy.js';
  import {TabSearchApiProxyImpl} from './tab_search_api_proxy.js';
- import type {TabSearchGroupItemElement} from './tab_search_group_item.js';
-@@ -180,10 +180,12 @@
+@@ -183,10 +183,12 @@ export class TabSearchPageElement extend
    private recentlyClosedTabGroups_: TabGroupData[] = [];
    private openTabs_: Array<TabData|SplitViewData> = [];
    private recentlyClosedTabs_: Array<TabData|SplitViewData> = [];
@@ -1548,7 +1514,7 @@
    private filteredOpenTabsCount_: number = 0;
    private filteredOpenHeaderIndices_: number[] = [];
    private initiallySelectedIndex_: number = NO_SELECTION;
-@@ -217,7 +219,17 @@
+@@ -220,7 +222,17 @@ export class TabSearchPageElement extend
  
      this.recentlyClosedTitleItem_ = new TitleItem(
          loadTimeData.getString('recentlyClosed'), true /*expandable*/,
@@ -1567,7 +1533,7 @@
    }
  
    get metricsReporter(): MetricsReporter {
-@@ -395,8 +407,8 @@
+@@ -398,8 +410,8 @@ export class TabSearchPageElement extend
        const matchingIndices: number[] = [];
        for (let i = 0; i < this.openTabs_.length; ++i) {
          const item = this.openTabs_[i]!;
@@ -1578,30 +1544,30 @@
            matchingIndices.push(i);
          }
        }
-@@ -630,6 +642,9 @@
-             (itemData as SplitViewData).sessionId, !!this.searchText_, false);
+@@ -632,6 +644,9 @@ export class TabSearchPageElement extend
+             (itemData as SplitViewData).sessionId, false);
          action = 'OpenRecentlyClosedEntry';
          break;
 +      case TabItemType.ARCHIVED_TAB:
-+        this.apiProxy_.restoreArchivedTab((itemData as TabData).tab.tabId);
++        this.apiProxy_.handler.restoreArchivedTab((itemData as TabData).tab.tabId);
 +        return;
        default:
          throw new Error('ItemData is of invalid type.');
      }
-@@ -643,6 +658,12 @@
+@@ -651,6 +666,12 @@ export class TabSearchPageElement extend
      const target =
          e.currentTarget as TabSearchItemElement | TabSearchSplitItemElement;
      const tabItem = target.data;
 +    if (tabItem instanceof TabData &&
 +        tabItem.type === TabItemType.ARCHIVED_TAB) {
-+      this.apiProxy_.removeArchivedTab(tabItem.tab.tabId);
++      this.apiProxy_.handler.removeArchivedTab(tabItem.tab.tabId);
 +      this.announceA11y_(loadTimeData.getString('a11yArchivedTabRemoved'));
 +      return;
 +    }
      const tabIndex = this.itemIndexToTabIndex_(Number(target.dataset['index']));
      this.recordMetricsForAction('CloseTab', tabIndex);
      if (tabItem instanceof SplitViewData && tabItem.tabs) {
-@@ -744,7 +765,14 @@
+@@ -753,7 +774,14 @@ export class TabSearchPageElement extend
      this.recentlyClosedTitleItem_.expanded =
          profileData.recentlyClosedSectionExpanded;
  
@@ -1617,7 +1583,7 @@
  
      this.updateFilteredTabs_();
    }
-@@ -771,6 +799,7 @@
+@@ -780,6 +808,7 @@ export class TabSearchPageElement extend
        this.mediaTabsTitleItem_,
        this.openTabsTitleItem_,
        this.recentlyClosedTitleItem_,
@@ -1625,15 +1591,15 @@
      ].find(item => item.title === title);
      assert(item);
      return item;
-@@ -792,9 +821,16 @@
+@@ -801,9 +830,16 @@ export class TabSearchPageElement extend
        return;
      }
      titleItem.expanded = expanded;
--    this.apiProxy_.saveRecentlyClosedExpandedPref(expanded);
+-    this.apiProxy_.handler.saveRecentlyClosedExpandedPref(expanded);
 +    if (titleItem === this.archivedTabsTitleItem_) {
-+      this.apiProxy_.saveArchivedSectionExpandedPref(expanded);
++      this.apiProxy_.handler.saveArchivedSectionExpandedPref(expanded);
 +    } else {
-+      this.apiProxy_.saveRecentlyClosedExpandedPref(expanded);
++      this.apiProxy_.handler.saveRecentlyClosedExpandedPref(expanded);
 +    }
  
 -    this.$.tabsList.toggleAttribute('expanded-list', expanded);
@@ -1644,7 +1610,7 @@
  
      e.stopPropagation();
      await this.updateFilteredTabs_();
-@@ -864,7 +900,9 @@
+@@ -873,7 +909,9 @@ export class TabSearchPageElement extend
          const itemData = (this.$.tabsList.selectedItem as TabSearchItemElement |
                            TabSearchGroupItemElement)
                               .data;
@@ -1655,7 +1621,7 @@
        }
        e.stopPropagation();
      }
-@@ -879,12 +917,12 @@
+@@ -888,12 +926,12 @@ export class TabSearchPageElement extend
    }
  
    private tabData_(
@@ -1671,7 +1637,7 @@
        tabData.tabGroup = tabGroupsMap.get(tokenToString(tab.groupId));
      }
      if (type === TabItemType.OPEN_TAB) {
-@@ -893,7 +931,8 @@
+@@ -902,7 +940,8 @@ export class TabSearchPageElement extend
  
      tabData.a11yTypeText = loadTimeData.getString(
          type === TabItemType.OPEN_TAB ? 'a11yOpenTab' :
@@ -1681,7 +1647,7 @@
  
      return tabData;
    }
-@@ -1039,7 +1078,8 @@
+@@ -1047,7 +1086,8 @@ export class TabSearchPageElement extend
                    return true;
                  }
  
@@ -1691,7 +1657,7 @@
                  return (
                      !recentlyClosedTab.groupId ||
                      !recentlyClosedTabGroupIds.some(
-@@ -1049,32 +1089,28 @@
+@@ -1057,32 +1097,28 @@ export class TabSearchPageElement extend
                .slice(0, this.recentlyClosedDefaultItemDisplayCount_);
      }
  
@@ -1745,7 +1711,7 @@
      this.searchResultText_ = this.getA11ySearchResultText_();
  
      // If there was no previously selected index, set the selected index to be
-@@ -1091,8 +1127,30 @@
+@@ -1099,8 +1135,30 @@ export class TabSearchPageElement extend
      if (selectedIndex === NO_SELECTION) {
        selectedIndex = this.initiallySelectedIndex_;
      }
@@ -1775,10 +1741,10 @@
 +      }
 +    }
 +    tabsList.setSelected(selectedIndex);
+   }
  
-     chrome.metricsPrivate.recordTime(
-         'Tabs.TabSearch.WebUI.SearchUpdateDuration',
-@@ -1105,7 +1163,9 @@
+ 
+@@ -1109,7 +1167,9 @@ export class TabSearchPageElement extend
            {item: (TabSearchItemElement | TabSearchGroupItemElement | null)}>) {
      const itemData = e.detail.item ? e.detail.item.data : null;
      this.activeSelectionId_ = (itemData && itemData instanceof TabData) ?
@@ -1800,7 +1766,7 @@
  import type {TabSearchPageElement} from './tab_search_page.js';
  import type {TitleItem} from './title_item.js';
  
-@@ -51,13 +51,13 @@
+@@ -51,13 +51,13 @@ export function getHtml(this: TabSearchP
                <div>${item.title}</div>
                ${item.expandable ? html`
                  <cr-expand-button
@@ -1817,7 +1783,7 @@
                      @expanded-changed="${this.onTitleExpandedChanged_}"
                      no-hover>
                  </cr-expand-button>
-@@ -65,7 +65,9 @@
+@@ -65,7 +65,9 @@ export function getHtml(this: TabSearchP
              </div>
            ` : ''}
            ${this.isTabData_(item) ? html`
@@ -1830,7 +1796,7 @@
                  data-index="${index}" @click="${this.onItemClick_}"
 --- a/chrome/browser/ui/views/helium/command_bar_view.h
 +++ b/chrome/browser/ui/views/helium/command_bar_view.h
-@@ -98,6 +98,8 @@
+@@ -98,6 +98,8 @@ class CommandBarView : public views::Vie
  
      // Set when the entry switches to an open tab.
      tabs::TabHandle tab;
@@ -1839,7 +1805,7 @@
      // Set when the entry opens an autocomplete match.
      std::optional<AutocompleteMatch> match;
      // Set when the entry runs a browser command.
-@@ -152,6 +154,10 @@
+@@ -152,6 +154,10 @@ class CommandBarView : public views::Vie
    // Open tabs in this profile, most recently used first. The active tab of
    // this window is skipped.
    std::vector<ScoredTab> GetTabs(const std::u16string& query) const;
@@ -1861,7 +1827,7 @@
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
  #include "chrome/browser/ui/views/frame/browser_view.h"
  #include "chrome/browser/ui/views/helium/command_bar_commands.h"
-@@ -102,6 +104,7 @@
+@@ -102,6 +104,7 @@ constexpr int kActionIconSize = 14;
  constexpr int kQrCodeSize = 148;
  constexpr size_t kMaxEntries = 8;
  constexpr size_t kMaxTabsWithQuery = 4;
@@ -1869,7 +1835,7 @@
  constexpr size_t kMaxTabsWithoutQuery = 6;
  constexpr size_t kMaxCommandEntries = 10;
  constexpr size_t kMaxCommandsWithQuery = 2;
-@@ -988,6 +991,55 @@
+@@ -988,6 +991,55 @@ void CommandBarView::RebuildEntries() {
      tabs.resize(kMaxTabsWithQuery);
    }
  
@@ -1925,7 +1891,7 @@
    // Tabs whose title or host matches every term are listed before a default
    // search, so typing part of a tab's name and pressing Enter switches to it.
    // A default URL match stays first, as in the address bar.
-@@ -1011,6 +1063,9 @@
+@@ -1011,6 +1063,9 @@ void CommandBarView::RebuildEntries() {
    if (default_entry) {
      entries_.push_back(std::move(*default_entry));
    }
@@ -1935,7 +1901,7 @@
    for (Entry& entry : match_entries) {
      entries_.push_back(std::move(entry));
    }
-@@ -1225,6 +1280,19 @@
+@@ -1225,6 +1280,19 @@ void CommandBarView::OpenEntry(size_t in
      Dismiss();
      return;
    }
@@ -1955,7 +1921,7 @@
    if (entry.command) {
      // Run once the overlay has closed, so commands that move focus, such as
      // find in page, keep it.
-@@ -1375,6 +1443,88 @@
+@@ -1375,6 +1443,88 @@ std::vector<CommandBarView::ScoredTab> C
    return tabs;
  }
  
@@ -2044,7 +2010,7 @@
  CommandBarView::Entry CommandBarView::CreateTabEntry(
      tabs::TabInterface* tab) const {
    Entry entry;
-@@ -1600,6 +1750,10 @@
+@@ -1600,6 +1750,10 @@ std::string CommandBarView::GetEntryKey(
    if (entry.tab.Get()) {
      return base::StrCat({"tab:", base::NumberToString(entry.tab.raw_value())});
    }
@@ -2057,7 +2023,7 @@
    }
 --- a/chrome/browser/ui/views/helium/command_bar_commands.cc
 +++ b/chrome/browser/ui/views/helium/command_bar_commands.cc
-@@ -38,6 +38,10 @@
+@@ -38,6 +38,10 @@ constexpr CommandBarCommand kCommands[]
       .lists_bangs = true},
  
      // Tabs.
@@ -2070,7 +2036,7 @@
       .keywords = "undo restore recently closed",
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -622,6 +622,15 @@
+@@ -583,6 +583,15 @@ void AddAppearanceStrings(content::WebUI
        {"keepPins", IDS_SETTINGS_KEEP_PINS},
        {"keepPinsDescription",
         IDS_SETTINGS_KEEP_PINS_DESCRIPTION},
@@ -2121,7 +2087,7 @@
      </message>
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -340,6 +340,7 @@
+@@ -340,6 +340,7 @@ are declared in tools/grit/grit_args.gni
        <message name="IDS_HELIUM_CREATE_PREVIEW_WORKSPACE" desc="Create a pinned tab group containing desktop and mobile copies of this page.">Create desktop/mobile workspace</message>
        <message name="IDS_HELIUM_PREVIEW_WORKSPACE_TITLE" desc="Default name for a desktop and mobile preview tab group.">Desktop + mobile</message>
        <message name="IDS_HELIUM_COMMAND_BAR_SWITCH_TO_TAB" desc="Action shown on a search overlay result that switches to a tab that is already open.">Switch to tab</message>
@@ -2129,7 +2095,7 @@
        <message name="IDS_HELIUM_COMMAND_BAR_OPEN_IN_NEW_TAB" desc="Action shown on a search overlay result that opens a page in a new tab.">Open in new tab</message>
        <message name="IDS_HELIUM_COMMAND_BAR_OPEN" desc="Action shown on a search overlay result that opens a page in the current tab.">Open</message>
        <message name="IDS_HELIUM_COMMAND_BAR_SEARCH_IN_NEW_TAB" desc="Action shown on a search overlay result that searches in a new tab.">Search in new tab</message>
-@@ -351,6 +352,7 @@
+@@ -351,6 +352,7 @@ are declared in tools/grit/grit_args.gni
        <message name="IDS_HELIUM_COMMAND_BAR_QR_CODE_HINT" desc="Shown next to a QR code for the current page in the search overlay.">Scan to open this page on your phone</message>
        <message name="IDS_HELIUM_COMMAND_BAR_RUN" desc="Action shown on a search overlay result that runs a browser command.">Run</message>
        <message name="IDS_HELIUM_COMMAND_BAR_CMD_REOPEN_TAB" desc="Search overlay command that reopens the most recently closed tab.">Reopen closed tab</message>
@@ -2137,7 +2103,7 @@
        <message name="IDS_HELIUM_COMMAND_BAR_CMD_DUPLICATE_TAB" desc="Search overlay command that duplicates the current tab.">Duplicate tab</message>
        <message name="IDS_HELIUM_COMMAND_BAR_CMD_PIN_TAB" desc="Search overlay command that pins the current tab.">Pin tab</message>
        <message name="IDS_HELIUM_COMMAND_BAR_CMD_UNPIN_TAB" desc="Search overlay command that unpins the current tab.">Unpin tab</message>
-@@ -13234,6 +13236,27 @@
+@@ -12381,6 +12383,27 @@ Check your passwords anytime in <ph name
        <message name="IDS_TAB_SEARCH_COLLAPSE_RECENTLY_CLOSED" desc="The tooltip for the RECENTLY CLOSED button when it's expanded">
          Collapse recently closed
        </message>
