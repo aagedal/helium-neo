@@ -66,6 +66,11 @@ GURL GetPageUrl(const GURL& url);
 // another app.
 bool IsOutsidePin(tabs::TabInterface* tab, const GURL& url);
 
+// Returns whether target_url looks like a login/SSO/OAuth/SAML navigation
+// belonging to a pin at pinned_url, so authentication flows stay inside the
+// pinned tab instead of opening in a new tab.
+bool IsAuthNavigationForPin(const GURL& pinned_url, const GURL& target_url);
+
 // Handles the user closing tab_handles in browser: persistent pins and
 // their split partners are hibernated instead. When the active tab goes away,
 // a loaded tab takes its place. If none is left, hibernating the last loaded

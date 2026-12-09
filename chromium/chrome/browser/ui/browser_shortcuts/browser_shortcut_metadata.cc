@@ -154,6 +154,10 @@ std::optional<BrowserShortcutCommandLabel> GetBrowserShortcutCommandLabel(
       return Label(IDS_TAB_CXMENU_CLOSEOTHERTABS);
     case IDC_WINDOW_PIN_TAB:
       return Label(IDS_SHORTCUT_COMMAND_TOGGLE_PIN_TAB);
+    case IDC_HELIUM_RETURN_TO_PINNED_URL:
+      return Label(IDS_TAB_CXMENU_RETURN_TO_PINNED_URL);
+    case IDC_HELIUM_USE_CURRENT_URL_AS_PINNED_URL:
+      return Label(IDS_TAB_CXMENU_USE_CURRENT_URL_AS_PINNED_URL);
     case IDC_SHOW_AS_TAB:
       return Label(IDS_SHOW_AS_TAB);
     case IDC_OPEN_IN_PWA_WINDOW:
@@ -366,6 +370,8 @@ std::vector<int> GetBrowserShortcutCommandsWithoutDefault(
   commands.push_back(IDC_WINDOW_CLOSE_TABS_TO_RIGHT);
   commands.push_back(IDC_WINDOW_CLOSE_OTHER_TABS);
   commands.push_back(IDC_WINDOW_PIN_TAB);
+  commands.push_back(IDC_HELIUM_RETURN_TO_PINNED_URL);
+  commands.push_back(IDC_HELIUM_USE_CURRENT_URL_AS_PINNED_URL);
   commands.push_back(IDC_SHOW_AS_TAB);
   commands.push_back(IDC_OPEN_IN_PWA_WINDOW);
   commands.push_back(IDC_WEB_APP_SETTINGS);

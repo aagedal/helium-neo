@@ -7,11 +7,14 @@
 #include <algorithm>
 #include <optional>
 #include <set>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
+#include "base/strings/string_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "chrome/browser/devtools/devtools_window.h"
@@ -40,6 +43,8 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "content/public/common/url_constants.h"
+#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
+#include "net/base/url_util.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -236,6 +241,41 @@ void RequestHibernation(tabs::TabHandle handle) {
   HibernateTab(handle);
 }
 
+bool IsSamePinOrigin(const GURL& pinned_url, const GURL& page_url) {
+  const url::Origin pinned_origin = url::Origin::Create(pinned_url);
+  const url::Origin page_origin = url::Origin::Create(page_url);
+  if (pinned_origin.IsSameOriginWith(page_origin)) {
+    return true;
+  }
+  if (pinned_origin.opaque() || page_origin.opaque() ||
+      pinned_origin.scheme() != page_origin.scheme() ||
+      pinned_origin.port() != page_origin.port()) {
+    return false;
+  }
+  auto strip_www = [](std::string_view host) {
+    return host.starts_with("www.") ? host.substr(4) : host;
+  };
+  return strip_www(pinned_origin.host()) == strip_www(page_origin.host());
+}
+
+bool IsAuthSubdomain(std::string_view host) {
+  if (host.starts_with("www.")) {
+    host.remove_prefix(4);
+  }
+  const size_t dot = host.find('.');
+  if (dot == std::string_view::npos) {
+    return false;
+  }
+  const std::string_view label = host.substr(0, dot);
+  static constexpr std::string_view kAuthLabels[] = {
+      "account",  "accounts", "adfs",       "auth",     "cas",
+      "federation", "iam",    "id",         "identity", "idp",
+      "keycloak", "login",    "logon",      "oauth",    "oidc",
+      "okta",     "signin",   "sign-in",    "sso",      "sts",
+  };
+  return std::ranges::contains(kAuthLabels, label);
+}
+
 }  // namespace
 
 bool ActivateReplacementTab(BrowserWindowInterface* browser,
@@ -328,8 +368,64 @@ bool IsOutsidePin(tabs::TabInterface* tab, const GURL& url) {
   const GURL page_url = GetPageUrl(url);
   return controller && controller->pinned_url().is_valid() &&
          page_url.SchemeIsHTTPOrHTTPS() &&
-         !url::Origin::Create(GetPageUrl(controller->pinned_url()))
-              .IsSameOriginWith(page_url);
+         !IsSamePinOrigin(GetPageUrl(controller->pinned_url()), page_url);
+}
+
+bool IsAuthNavigationForPin(const GURL& pinned_url, const GURL& target_url) {
+  const GURL pinned_page = GetPageUrl(pinned_url);
+  const GURL target_page = GetPageUrl(target_url);
+  if (!pinned_page.is_valid() || !target_page.is_valid() ||
+      !pinned_page.SchemeIsHTTPOrHTTPS() ||
+      !target_page.SchemeIsHTTPOrHTTPS()) {
+    return false;
+  }
+
+  // Same-site auth/login subdomains (e.g. app.example.com -> auth.example.com
+  // or mail.google.com -> accounts.google.com).
+  if (net::registry_controlled_domains::SameDomainOrHost(
+          pinned_page, target_page,
+          net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES) &&
+      IsAuthSubdomain(target_page.host())) {
+    return true;
+  }
+
+  // OAuth / OIDC / SAML / WS-Fed protocol parameters or return-URL parameters
+  // pointing back to this pin's registrable site.
+  bool has_client_id = false;
+  bool has_response_type = false;
+  for (net::QueryIterator it(target_page); !it.IsAtEnd(); it.Advance()) {
+    const std::string key = base::ToLowerASCII(it.GetKey());
+    if (key == "samlrequest" || key == "samlresponse" ||
+        key == "relaystate" || key == "wtrealm" || key == "wctx") {
+      return true;
+    }
+    if (key == "client_id") {
+      has_client_id = true;
+    } else if (key == "response_type") {
+      has_response_type = true;
+    }
+    if (has_client_id && has_response_type) {
+      return true;
+    }
+    static constexpr std::string_view kReturnParams[] = {
+        "callback",    "continue",     "fromuri",
+        "goto",        "next",         "post_login_redirect_uri",
+        "redirect",    "redirect_uri", "redirect_url",
+        "return",      "return_to",    "return_url",
+        "returnto",    "returnurl",    "service",
+        "success_url", "target",
+    };
+    if (std::ranges::contains(kReturnParams, key)) {
+      const GURL return_url(it.GetUnescapedValue());
+      if (return_url.is_valid() && return_url.SchemeIsHTTPOrHTTPS() &&
+          net::registry_controlled_domains::SameDomainOrHost(
+              pinned_page, return_url,
+              net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 std::vector<tabs::TabHandle> HandleUserClosingTabs(
