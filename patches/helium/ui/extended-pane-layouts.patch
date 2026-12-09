@@ -158,8 +158,8 @@
        SetEnabledAt(add_to_split_index,
 -                   num_tabs >= 1 && num_tabs <= 4 &&
 +                   num_tabs >= 1 && num_tabs <= split_tabs::kMaxSplitPanes &&
-                        std::ranges::none_of(indices, [this](int i) {
-                          return tab_strip_->GetTabAtIndex(i)->IsSplit();
+                        std::ranges::none_of(tabs, [](tabs::TabHandle handle) {
+                          return !handle.Get() || handle.Get()->IsSplit();
                         }));
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc

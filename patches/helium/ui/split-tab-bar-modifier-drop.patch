@@ -23,7 +23,15 @@
    bool SupportsTabGroups() const { return group_model_.get() != nullptr; }
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
-@@ -4201,6 +4201,140 @@ void TabStripModel::RemoveTabFromSplit(i
+@@ -94,6 +94,7 @@
+ #include "chrome/browser/ui/web_applications/web_app_tabbed_utils.h"
+ #include "chrome/common/chrome_features.h"
+ #include "chrome/common/pref_names.h"
++#include "chrome/common/webui_url_constants.h"
+ #include "chrome/grit/generated_resources.h"
+ #include "components/commerce/core/commerce_utils.h"
+ #include "components/content_settings/core/browser/host_content_settings_map.h"
+@@ -4201,6 +4202,140 @@ void TabStripModel::RemoveTabFromSplit(i
    }
  }
  

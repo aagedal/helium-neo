@@ -137,8 +137,8 @@
 -      SetEnabledAt(add_to_split_index, num_tabs == 1 || num_tabs == 2);
 +      SetEnabledAt(add_to_split_index,
 +                   num_tabs >= 1 && num_tabs <= 4 &&
-+                       std::ranges::none_of(indices, [this](int i) {
-+                         return tab_strip_->GetTabAtIndex(i)->IsSplit();
++                       std::ranges::none_of(tabs, [](tabs::TabHandle handle) {
++                         return !handle.Get() || handle.Get()->IsSplit();
 +                       }));
        SetElementIdentifierAt(add_to_split_index, kSplitTabsMenuItem);
      }

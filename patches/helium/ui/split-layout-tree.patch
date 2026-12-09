@@ -10,7 +10,7 @@
        <message name="IDS_HELIUM_MOBILE_PREVIEW_FULL_HEIGHT" desc="Toggle mobile emulation with the full pane height.">Mobile preview (402 wide, full height)</message>
 --- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
 +++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
-@@ -6242,7 +6242,54 @@ void RenderViewContextMenu::OpenLinkInSp
+@@ -6242,7 +6242,56 @@ void RenderViewContextMenu::OpenLinkInSp
    TabStripModel* const tab_strip_model = browser->GetTabStripModel();
    tabs::TabInterface* const source_tab =
        tabs::TabInterface::MaybeGetFromContents(source_web_contents_);
@@ -23,6 +23,8 @@
 +    // the split ends it, so note its panes first.
 +    const split_tabs::SplitTabId split_id = source_tab->GetSplit().value();
 +    const split_tabs::SplitTabData* data = tab_strip_model->GetSplitData(split_id);
++    const split_tabs::SplitTabLayout layout =
++        data->visual_data()->split_layout();
 +    std::vector<tabs::TabInterface*> panes = data->ListTabs();
 +    split_tabs::SplitLayoutTree tree =
 +        data->visual_data()->GetTree(panes.size());
