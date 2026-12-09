@@ -1,6 +1,6 @@
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -5624,3 +5624,98 @@ if (is_android) {
+@@ -5624,3 +5624,96 @@ if (is_android) {
      ]
    }
  }
@@ -33,7 +33,6 @@
 +    "//components/commerce/core/mojom:mojo_bindings",
 +    "//components/compose/core/browser:mojo_bindings",
 +    "//components/cross_device/logging",
-+    "//components/dom_distiller/core",
 +    "//components/enterprise/buildflags",
 +    "//components/enterprise/common:files_scan_data",
 +    "//components/enterprise/common/proto:legacy_tech_events_proto",
@@ -87,7 +86,6 @@
 +    "//ui/views/controls/webview",
 +    "//ui/webui/resources",
 +    "//ui/webui/resources/cr_components/help_bubble:mojo_bindings",
-+    "//ui/webui/resources/cr_components/history_embeddings:mojo_bindings",
 +  ]
 +  if (enable_extensions_core) {
 +    public_deps += [ "//extensions/browser" ]
