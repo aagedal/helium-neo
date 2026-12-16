@@ -12,9 +12,14 @@
 #include "base/auto_reset.h"
 #include "base/check.h"
 #include "base/containers/map_util.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/types/optional_util.h"
+#include "brave/browser/containers/container_specifier_utils.h"
+#include "brave/components/containers/content/browser/storage_partition_utils.h"
+#include "brave/components/containers/core/common/features.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/session_restore.h"
@@ -48,6 +53,7 @@
 #include "content/public/browser/invalidate_type.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/storage_partition_config.h"
 #include "content/public/browser/web_contents.h"
 #include "url/url_constants.h"
 
@@ -61,6 +67,44 @@ constexpr base::TimeDelta kReconcileRetryDelay = base::Milliseconds(250);
 GURL GetNewPinUrl(content::WebContents* contents) {
   const GURL url = GetPinnableUrl(contents);
   return url.is_valid() ? url : GURL(url::kAboutBlankURL);
+}
+
+// Returns the id of the container that contents is in, if any.
+std::string GetContainerId(content::WebContents* contents) {
+  return base::FeatureList::IsEnabled(containers::features::kContainers)
+             ? containers::GetContainerIdForWebContents(contents)
+             : std::string();
+}
+
+// Returns the storage partition of the pin's container, unless it has none or
+// the container can't be used, e.g. because it was deleted.
+std::optional<content::StoragePartitionConfig> GetPinStoragePartitionConfig(
+    Profile* profile,
+    const Pin& pin) {
+  if (pin.container_id.empty()) {
+    return std::nullopt;
+  }
+
+  return containers::GetStoragePartitionConfigForContainerSpecifier(
+      profile, containers::ContainerId(pin.container_id));
+}
+
+// Returns whether a tab showing url in the container container_id belongs to
+// pin.
+bool PinMatches(Profile* profile,
+                const Pin& pin,
+                const GURL& url,
+                const std::string& container_id) {
+  if (pin.url != url) {
+    return false;
+  }
+
+  // Pins whose container is gone are opened outside of it.
+  if (!GetPinStoragePartitionConfig(profile, pin)) {
+    return container_id.empty();
+  }
+
+  return pin.container_id == container_id;
 }
 
 // Returns the controllers of the pinned tabs of browser, in tab strip order.
@@ -200,6 +244,17 @@ HeliumPinsService::HeliumPinsService(Profile* profile,
     : profile_(profile), prefs_(prefs), history_(history) {
   if (prefs_ && ArePersistentPinsEnabled(profile_)) {
     pins_ = PinList::FromPref(prefs_->GetList(prefs::kPinnedTabs));
+    if (const auto* spaces_service =
+            helium_spaces::HeliumSpacesServiceFactory::GetForProfile(
+                profile_)) {
+      for (Pin& pin : pins_) {
+        if (pin.space_container_id.empty() && !pin.container_id.empty() &&
+            spaces_service->FindContainer(pin.container_id)) {
+          pin.space_container_id = std::move(pin.container_id);
+          pin.container_id.clear();
+        }
+      }
+    }
     if (pins_.StablePartitionGlobalFirst() && pins_.migrated_ids().empty()) {
       SavePins();
     }
@@ -269,7 +324,7 @@ bool HeliumPinsService::IsPinAllSpaces(const std::string& id) const {
 
 std::string HeliumPinsService::GetPinContainerId(const std::string& id) const {
   const auto it = pins_.Find(id);
-  return it == pins_.end() ? std::string() : it->container_id;
+  return it == pins_.end() ? std::string() : it->space_container_id;
 }
 
 void HeliumPinsService::SetPinSpaceId(const std::string& id,
@@ -366,11 +421,11 @@ void HeliumPinsService::SetPinAllSpaces(
         changed = true;
       }
       if (all_spaces && valid_container_id.has_value() &&
-          pin.container_id != *valid_container_id) {
-        pin.container_id = *valid_container_id;
+          pin.space_container_id != *valid_container_id) {
+        pin.space_container_id = *valid_container_id;
         changed = true;
-      } else if (!all_spaces && !pin.container_id.empty()) {
-        pin.container_id.clear();
+      } else if (!all_spaces && !pin.space_container_id.empty()) {
+        pin.space_container_id.clear();
         changed = true;
       }
       affected_ids.push_back(pin.id);
@@ -432,8 +487,8 @@ void HeliumPinsService::SetPinContainerId(const std::string& id,
   bool changed = false;
   for (Pin& pin : pins_) {
     if (pin.id == id || (!split.empty() && pin.split == split)) {
-      if (pin.container_id != container_id) {
-        pin.container_id = container_id;
+      if (pin.space_container_id != container_id) {
+        pin.space_container_id = container_id;
         changed = true;
       }
       target_ids.push_back(pin.id);
@@ -642,8 +697,8 @@ void HeliumPinsService::HandleContainerDeleted(
   }
   std::vector<std::string> affected_ids;
   for (Pin& pin : pins_) {
-    if (pin.container_id == container_id) {
-      pin.container_id.clear();
+    if (pin.space_container_id == container_id) {
+      pin.space_container_id.clear();
       affected_ids.push_back(pin.id);
     }
   }
@@ -689,6 +744,16 @@ void HeliumPinsService::Shutdown() {
   pinned_tab_service_.reset();
   history_tasks_.TryCancelAll();
   weak_factory_.InvalidateWeakPtrs();
+}
+
+std::optional<content::StoragePartitionConfig>
+HeliumPinsService::GetStoragePartitionConfig(const std::string& id) {
+  const auto pin = pins_.Find(id);
+  if (pin == pins_.end()) {
+    return std::nullopt;
+  }
+
+  return GetPinStoragePartitionConfig(profile_, *pin);
 }
 
 void HeliumPinsService::SetPinnedUrl(const std::string& id, const GURL& url) {
@@ -912,7 +977,7 @@ void HeliumPinsService::OnSplitTabChanged(const SplitTabChange& change) {
         } else if (const auto it = pins_.Find(ctrl->pin_id());
                    it != pins_.end() && !has_anchor) {
           anchor_space_id = it->space_id;
-          anchor_container_id = it->container_id;
+          anchor_container_id = it->space_container_id;
           anchor_all_spaces = it->all_spaces;
           has_anchor = true;
         }
@@ -930,7 +995,7 @@ void HeliumPinsService::OnSplitTabChanged(const SplitTabChange& change) {
             const std::string new_id = InsertNewPin(browser, ctrl);
             if (auto new_it = pins_.Find(new_id); new_it != pins_.end()) {
               new_it->space_id = anchor_space_id;
-              new_it->container_id = anchor_container_id;
+              new_it->space_container_id = anchor_container_id;
               new_it->all_spaces = anchor_all_spaces;
             }
             if (!effective_anchor_space.empty()) {
@@ -1035,7 +1100,11 @@ void HeliumPinsService::AdoptPins(BrowserWindowInterface* browser) {
     }
 
     if (pins_.Find(id) == pins_.end()) {
-      Pin pin{.id = id, .url = controller->pinned_url()};
+      Pin pin{
+          .id = id,
+          .url = controller->pinned_url(),
+          .container_id = GetContainerId(controller->tab().GetContents()),
+      };
       pin.space_id = helium_spaces::GetTabSpaceId(&controller->tab());
       tabs::PaneSettings::PopulateExtraData(controller->tab().GetContents(),
                                             &pin.pane_settings);
@@ -1054,11 +1123,14 @@ void HeliumPinsService::AdoptPins(BrowserWindowInterface* browser) {
       continue;
     }
 
-    const GURL url = GetPinnableUrl(controller->tab().GetContents());
+    content::WebContents* const contents = controller->tab().GetContents();
+    const GURL url = GetPinnableUrl(contents);
+    const std::string container_id = GetContainerId(contents);
     const std::string tab_space =
         helium_spaces::GetTabSpaceId(&controller->tab());
     auto matches_url_in_space = [&](const Pin& pin) {
-      if (pin.url != url || present.contains(pin.id)) {
+      if (present.contains(pin.id) ||
+          !PinMatches(profile_, pin, url, container_id)) {
         return false;
       }
       if (!pins_per_space || pin.all_spaces || tab_space.empty()) {
@@ -1071,7 +1143,8 @@ void HeliumPinsService::AdoptPins(BrowserWindowInterface* browser) {
     auto match = std::ranges::find_if(pins_, matches_url_in_space);
     if (match == pins_.end()) {
       match = std::ranges::find_if(pins_, [&](const Pin& pin) {
-        return pin.url == url && !present.contains(pin.id);
+        return !present.contains(pin.id) &&
+               PinMatches(profile_, pin, url, container_id);
       });
     }
     if (match != pins_.end()) {
@@ -1387,6 +1460,7 @@ std::string HeliumPinsService::InsertNewPin(
     HeliumPinsTabController* controller) {
   tabs::TabInterface* const tab = &controller->tab();
   Pin pin{CreatePinId(), GetNewPinUrl(tab->GetContents())};
+  pin.container_id = GetContainerId(tab->GetContents());
   tabs::PaneSettings::PopulateExtraData(tab->GetContents(),
                                         &pin.pane_settings);
   pin.space_id = helium_spaces::GetTabSpaceId(tab);
@@ -1521,13 +1595,15 @@ void HeliumPinsService::Reconcile(BrowserWindowInterface* browser) {
   for (HeliumPinsTabController* controller : unidentified) {
     content::WebContents* const contents = controller->tab().GetContents();
     const GURL url = GetPinnableUrl(contents);
+    const std::string container_id = GetContainerId(contents);
     std::string preferred_space =
         helium_spaces::GetTabSpaceId(&controller->tab());
     if (preferred_space.empty()) {
       preferred_space = active_space;
     }
     auto match = std::ranges::find_if(pins_, [&](const Pin& pin) {
-      if (pin.url != url || present.contains(pin.id)) {
+      if (present.contains(pin.id) ||
+          !PinMatches(profile_, pin, url, container_id)) {
         return false;
       }
       if (!pins_per_space || pin.all_spaces || preferred_space.empty()) {
@@ -1539,7 +1615,8 @@ void HeliumPinsService::Reconcile(BrowserWindowInterface* browser) {
     });
     if (match == pins_.end()) {
       match = std::ranges::find_if(pins_, [&](const Pin& pin) {
-        return pin.url == url && !present.contains(pin.id);
+        return !present.contains(pin.id) &&
+               PinMatches(profile_, pin, url, container_id);
       });
     }
 
@@ -1746,7 +1823,7 @@ bool HeliumPinsService::UpdateSplits(BrowserWindowInterface* browser) {
       if (state_it == split_space_state.end()) {
         split_space_state[*split_id] = {
             it->space_id, it->all_spaces,
-            uses_pin_container ? it->container_id : std::string()};
+            uses_pin_container ? it->space_container_id : std::string()};
       } else {
         // Adding or splitting a tab with a Global Pin promotes the whole split
         // to be globally pinned; otherwise prefer an existing split/active
@@ -1757,14 +1834,14 @@ bool HeliumPinsService::UpdateSplits(BrowserWindowInterface* browser) {
         if (it->all_spaces) {
           if (!state_it->second.all_spaces) {
             state_it->second.all_spaces = true;
-            state_it->second.container_id = it->container_id;
+            state_it->second.container_id = it->space_container_id;
           } else if (state_it->second.container_id.empty() &&
-                     !it->container_id.empty()) {
-            state_it->second.container_id = it->container_id;
+                     !it->space_container_id.empty()) {
+            state_it->second.container_id = it->space_container_id;
           }
         } else if (!pins_per_space && state_it->second.container_id.empty() &&
-                   !it->container_id.empty()) {
-          state_it->second.container_id = it->container_id;
+                   !it->space_container_id.empty()) {
+          state_it->second.container_id = it->space_container_id;
         }
       }
     }
@@ -1803,8 +1880,8 @@ bool HeliumPinsService::UpdateSplits(BrowserWindowInterface* browser) {
         space_or_container_changed = true;
       }
       if ((it->all_spaces || !pins_per_space) &&
-          it->container_id != target.container_id) {
-        it->container_id = target.container_id;
+          it->space_container_id != target.container_id) {
+        it->space_container_id = target.container_id;
         changed = true;
         space_or_container_changed = true;
       }
@@ -2018,9 +2095,9 @@ void HeliumPinsService::InsertHibernatedPin(BrowserWindowInterface* browser,
       effective_space = spaces_service->GetDefaultSpaceId();
     }
     if (!spaces_service->PinsArePerSpace() || pin.all_spaces) {
-      if (!pin.container_id.empty() &&
-          spaces_service->FindContainer(pin.container_id)) {
-        container_id = pin.container_id;
+      if (!pin.space_container_id.empty() &&
+          spaces_service->FindContainer(pin.space_container_id)) {
+        container_id = pin.space_container_id;
       }
     } else {
       container_id =
@@ -2030,6 +2107,8 @@ void HeliumPinsService::InsertHibernatedPin(BrowserWindowInterface* browser,
 
   content::WebContents* const contents =
       chrome::AddDeferredTab(browser, pin.url, title, index, /*pin=*/true,
+                             base::OptionalToPtr(
+                                 GetPinStoragePartitionConfig(profile_, pin)),
                              container_id, effective_space);
   tabs::TabInterface* const tab = tabs::TabInterface::GetFromContents(contents);
   HeliumPinsTabController::From(tab)->SetPin(pin.id, pin.url);

@@ -28,6 +28,9 @@ struct Pin {
   std::string split;
   split_tabs::SplitTabVisualData split_visual_data;
 
+  // The id of the container that the pin's tabs are in, if any.
+  std::string container_id;
+
   // The settings of the pin's pane, as tabs::PaneSettings saves them.
   std::map<std::string, std::string> pane_settings;
 
@@ -35,8 +38,9 @@ struct Pin {
   std::string space_id;
   // When true, the pin is shown in every Space even when pins-per-space is on.
   bool all_spaces = false;
-  // Optional Session Container id for Global Pins (empty means Default).
-  std::string container_id;
+  // Optional Neo Spaces Session Container id for Global Pins (empty means
+  // Default). Kept distinct from `container_id` (upstream Containers).
+  std::string space_container_id;
 };
 
 // Returns a new, unique pin id.
