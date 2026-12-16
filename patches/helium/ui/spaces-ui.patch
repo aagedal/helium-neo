@@ -3458,7 +3458,7 @@
  #include "chrome/browser/ui/layout_constants.h"
  #include "chrome/browser/ui/views/frame/browser_frame_view.h"
  #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
-@@ -18,6 +19,7 @@
+@@ -19,6 +20,7 @@
  #include "third_party/skia/include/core/SkPath.h"
  #include "third_party/skia/include/core/SkRRect.h"
  #include "ui/base/theme_provider.h"
@@ -3466,7 +3466,7 @@
  #include "ui/gfx/canvas.h"
  #include "ui/gfx/color_utils.h"
  #include "ui/gfx/geometry/skia_conversions.h"
-@@ -182,6 +184,44 @@ void VerticalTabStyleViews::PaintTabBack
+@@ -185,6 +187,44 @@ void VerticalTabStyleViews::PaintTabBack
                             delegate_->GetView()->height() * scale);
      }
    }
@@ -3513,7 +3513,7 @@
  bool VerticalTabStyleViews::ShouldPaintTabBackgroundColor(
 --- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
 +++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
-@@ -529,7 +529,8 @@ float HorizontalTabStyleViews::GetSepara
+@@ -530,7 +530,8 @@ float HorizontalTabStyleViews::GetSepara
    const auto has_visible_background =
        [](const TabStyleViewDelegate* const delegate) {
          return delegate->IsActive() || delegate->IsSelected() ||
@@ -3523,7 +3523,7 @@
                 (delegate->IsPinned() &&
                  tabs::IsNewHorizontalPinnedTabStylingEnabled());
        };
-@@ -802,6 +803,43 @@ void HorizontalTabStyleViews::PaintTabBa
+@@ -805,6 +806,43 @@ void HorizontalTabStyleViews::PaintTabBa
                                               browser_view, image);
    }
  

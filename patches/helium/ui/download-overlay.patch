@@ -492,7 +492,7 @@
 +CIRCLE, 15, 18, 2
 --- a/chrome/app/vector_icons/BUILD.gn
 +++ b/chrome/app/vector_icons/BUILD.gn
-@@ -161,6 +161,7 @@ aggregate_vector_icons("chrome_vector_ic
+@@ -162,6 +162,7 @@ aggregate_vector_icons("chrome_vector_ic
      "hardware_computer_old.icon",
      "hardware_computer_small_custom.icon",
      "hardware_smartphone_old.icon",

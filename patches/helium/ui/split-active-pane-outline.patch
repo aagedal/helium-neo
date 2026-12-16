@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/color/material_chrome_color_mixer.cc
 +++ b/chrome/browser/ui/color/material_chrome_color_mixer.cc
-@@ -478,9 +478,10 @@ void AddMaterialChromeColorMixer(ui::Col
+@@ -475,9 +475,10 @@ void AddMaterialChromeColorMixer(ui::Col
  
    mixer[kColorMultiContentsViewMiniToolbarForeground] = {
        ui::kColorSysOnSurfaceSubtle};

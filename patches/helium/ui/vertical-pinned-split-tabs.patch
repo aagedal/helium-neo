@@ -139,7 +139,7 @@
 +                         testing::Values(2, 3, 4, 5, 6));
 --- a/chrome/browser/ui/views/tabs/common/split_tab_view.cc
 +++ b/chrome/browser/ui/views/tabs/common/split_tab_view.cc
-@@ -106,25 +106,6 @@ void SplitTabView::OnMouseMoved(const ui
+@@ -112,34 +112,6 @@ void SplitTabView::OnMouseMoved(const ui
  }
  
  void SplitTabView::OnPaint(gfx::Canvas* canvas) {
@@ -147,10 +147,10 @@
 -    const auto children = collection_node_
 -                              ? collection_node_->GetDirectChildren()
 -                              : TabCollectionNode::ChildViews();
--    std::optional<SkColor> background_color =
--        !children.empty()
--            ? views::AsViewClass<TabView>(children[0])->GetBackgroundColor()
--            : std::nullopt;
+-    auto* tab = children.empty() ? nullptr
+-                                 : views::AsViewClass<TabView>(children[0]);
+-    const auto background_color =
+-        tab ? tab->GetBackgroundColor() : std::nullopt;
 -    if (background_color.has_value()) {
 -      cc::PaintFlags flags;
 -      flags.setAntiAlias(true);
@@ -159,13 +159,22 @@
 -          GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius) -
 -          GetInsets().top() / 2.0;
 -      canvas->DrawRoundRect(GetContentsBounds(), corner_radius, flags);
+-      const auto selection = tab->GetSelectionState();
+-      if (selection != TabStyle::TabSelectionState::kInactive) {
+-        gfx::ScopedCanvas scoped_canvas(canvas);
+-        const auto path = SkPath::RRect(SkRRect::MakeRectXY(
+-            gfx::RectToSkRect(GetContentsBounds()), corner_radius,
+-            corner_radius));
+-        canvas->ClipPath(path, true);
+-        PaintTabOutline(canvas, path, 1.0f, selection, GetColorProvider());
+-      }
 -    }
 -  }
 -
    views::View::OnPaint(canvas);
  }
  
-@@ -339,6 +320,41 @@ views::ProposedLayout SplitTabView::Calc
+@@ -354,6 +326,41 @@ views::ProposedLayout SplitTabView::Calc
            ? GetLayoutConstant(LayoutConstant::kVerticalTabPinnedBorderThickness)
            : 0;
  

@@ -736,7 +736,7 @@
    // See `SetTargetContentBounds()`.
 --- a/chrome/browser/ui/views/tabs/common/split_tab_view.cc
 +++ b/chrome/browser/ui/views/tabs/common/split_tab_view.cc
-@@ -155,31 +155,22 @@ int SplitTabView::GetCrossoverWidth() co
+@@ -170,31 +170,22 @@ int SplitTabView::GetCrossoverWidth() co
  
  std::optional<BrowserRootView::DropIndex> SplitTabView::GetLinkDropIndex(
      const gfx::Point& loc_in_view) {
@@ -782,7 +782,7 @@
  }
  
  void SplitTabView::ShowHover(TabStyle::ShowHoverStyle style) {
-@@ -305,7 +296,6 @@ views::ProposedLayout SplitTabView::Calc
+@@ -320,7 +311,6 @@ views::ProposedLayout SplitTabView::Calc
  
    // Layout children horizontally side-by-side in order.
    int x = 0;
@@ -790,7 +790,7 @@
    for (size_t i = 0; i < children.size(); ++i) {
      views::View* child = children[i];
      gfx::Rect bounds = gfx::Rect(child->GetPreferredSize());
-@@ -314,15 +304,11 @@ views::ProposedLayout SplitTabView::Calc
+@@ -329,15 +319,11 @@ views::ProposedLayout SplitTabView::Calc
  
      // Fill available width evenly if bounded.
      if (size_bounds.width().is_bounded()) {
@@ -810,7 +810,7 @@
      if (i < children.size() - 1) {
        x += bounds.width() - tab_overlap;
      } else {
-@@ -343,7 +329,7 @@ views::ProposedLayout SplitTabView::Calc
+@@ -358,7 +344,7 @@ views::ProposedLayout SplitTabView::Calc
  
    const auto children = collection_node_ ? collection_node_->GetDirectChildren()
                                           : TabCollectionNode::ChildViews();
@@ -819,7 +819,7 @@
      layouts.host_size = gfx::Size(0, 0);
      return layouts;
    }
-@@ -357,7 +343,7 @@ views::ProposedLayout SplitTabView::Calc
+@@ -372,7 +358,7 @@ views::ProposedLayout SplitTabView::Calc
    // fill available width. If unbounded or uncollapsed and both children fit on
    // one row they will share it, otherwise they will be stacked vertically.
    if (!size_bounds.width().is_bounded() ||

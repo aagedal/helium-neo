@@ -114,7 +114,7 @@
      public_deps = [
 --- a/chrome/browser/ui/views/BUILD.gn
 +++ b/chrome/browser/ui/views/BUILD.gn
-@@ -1538,9 +1538,13 @@ source_set("find_bar_views") {
+@@ -1540,9 +1540,13 @@ source_set("find_bar_views") {
      "//chrome/browser/ui/browser_window",
      "//chrome/browser/ui/color:color_headers",
      "//chrome/browser/ui/find_bar",
