@@ -502,7 +502,7 @@
      "history.icon",
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -3443,6 +3443,12 @@ are declared in tools/grit/grit_args.gni
+@@ -3455,6 +3455,12 @@ are declared in tools/grit/grit_args.gni
                desc="Accessibility label for action to open a download.">
          Open <ph name="FILE_NAME">$1<ex>bla.exe</ex></ph>
        </message>

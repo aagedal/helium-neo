@@ -14,7 +14,7 @@
  
 --- a/chrome/browser/ui/views/tabs/common/tab_view.cc
 +++ b/chrome/browser/ui/views/tabs/common/tab_view.cc
-@@ -156,9 +156,15 @@ class TabStyleViewDelegateImpl : public
+@@ -157,9 +157,15 @@ class TabStyleViewDelegateImpl : public
  
    const views::View* GetView() const override { return tab_view_; }
  
@@ -31,21 +31,23 @@
      return tab_view_->GetSelectionState() ==
             TabStyle::TabSelectionState::kSelected;
    }
-@@ -891,12 +897,8 @@ void TabView::PaintChildren(const views:
+@@ -898,14 +904,8 @@ void TabView::PaintChildren(const views:
  }
  
  void TabView::OnPaint(gfx::Canvas* canvas) {
 -  // Split pinned tabs have a merged background that is rendered in
 -  // `SplitTabView`.
 -  if (orientation_ == TabStripOrientation::kVertical && pinned_ && split_) {
+-    // Each of them still shows its own container.
+-    container_accent_->Paint(canvas, *this, *tab_styling(), IsActive());
 -    return;
 -  }
 -
 +  // Each sub-tab paints its own state, including pinned splits, so the
 +  // pane receiving browser commands remains visible in both sidebar modes.
    tab_styling()->PaintTab(canvas);
+   container_accent_->Paint(canvas, *this, *tab_styling(), IsActive());
  
-   views::View::OnPaint(canvas);
 --- a/chrome/browser/ui/views/tabs/common/split_tab_view_browsertest.cc
 +++ b/chrome/browser/ui/views/tabs/common/split_tab_view_browsertest.cc
 @@ -7,6 +7,7 @@

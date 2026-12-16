@@ -10,7 +10,7 @@
        <message name="IDS_HELIUM_MOBILE_PREVIEW_FULL_HEIGHT" desc="Toggle mobile emulation with the full pane height.">Mobile preview (402 wide, full height)</message>
 --- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
 +++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
-@@ -6242,7 +6242,56 @@ void RenderViewContextMenu::OpenLinkInSp
+@@ -6265,7 +6265,56 @@ void RenderViewContextMenu::OpenLinkInSp
    TabStripModel* const tab_strip_model = browser->GetTabStripModel();
    tabs::TabInterface* const source_tab =
        tabs::TabInterface::MaybeGetFromContents(source_web_contents_);
@@ -338,7 +338,7 @@
        SplitTabLayout::kSideBySide) {
 --- a/chrome/browser/ui/tabs/tab_menu_model.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model.cc
-@@ -137,6 +137,12 @@ constexpr PaneLayoutOption kPaneLayouts[
+@@ -138,6 +138,12 @@ constexpr PaneLayoutOption kPaneLayouts[
  };
  constexpr int kFirstPaneLayoutCommand = 2050;
  
@@ -351,7 +351,7 @@
  class PaneLayoutMenuModel : public ui::SimpleMenuModel,
                              public ui::SimpleMenuModel::Delegate {
   public:
-@@ -169,8 +175,8 @@ class PaneLayoutMenuModel : public ui::S
+@@ -170,8 +176,8 @@ class PaneLayoutMenuModel : public ui::S
      const auto& option = kPaneLayouts[command - kFirstPaneLayoutCommand];
      const auto* data = model_->GetSplitData(*tab_->GetSplit());
      return data->ListTabs().size() == option.count &&
@@ -362,7 +362,7 @@
    }
  
    void ExecuteCommand(int command, int event_flags) override {
-@@ -178,10 +184,7 @@ class PaneLayoutMenuModel : public ui::S
+@@ -179,10 +185,7 @@ class PaneLayoutMenuModel : public ui::S
        return;
      }
      const auto& option = kPaneLayouts[command - kFirstPaneLayoutCommand];
@@ -374,7 +374,7 @@
      model_->CreateOrUpdatePaneSplit(model_->GetIndexOfTab(tab_.get()),
                                      option.count, visual_data);
    }
-@@ -486,6 +489,8 @@ void TabMenuModel::Build(tabs::TabHandle
+@@ -487,6 +490,8 @@ void TabMenuModel::Build(tabs::TabHandle
                    tab_strip_->GetActiveTab()->GetSplit().value())->ListTabs().size() ==
                    2);
        SetElementIdentifierAt(swap_with_split_index, kSwapSplitTabsMenuItem);
@@ -385,7 +385,7 @@
            TabStripModel::CommandAddToSplit,
 --- a/chrome/browser/ui/tabs/tab_menu_model_browsertest.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model_browsertest.cc
-@@ -1129,16 +1129,16 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
+@@ -1229,16 +1229,16 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
  IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest, ChangePaneArrangementInPlace) {
    auto* model = browser()->tab_strip_model();
    auto* original = model->GetActiveTab();
@@ -407,7 +407,7 @@
    model->CreateOrUpdatePaneSplit(model->active_index(), 3, mixed);
    EXPECT_EQ(split, original->GetSplit());
    EXPECT_EQ(pages, model->GetSplitData(split)->ListTabs());
-@@ -1166,8 +1166,8 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
+@@ -1266,8 +1266,8 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
    const auto split = model->GetActiveTab()->GetSplit().value();
    auto* data = model->GetSplitData(split);
    EXPECT_EQ(4u, data->ListTabs().size());
@@ -420,7 +420,7 @@
    layouts->ActivatedAt(*layouts->GetIndexOfCommandId(2053));
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
-@@ -2148,15 +2148,18 @@ void TabStripModel::UpdateSplitRatio(spl
+@@ -2149,15 +2149,18 @@ void TabStripModel::UpdateSplitRatio(spl
        SplitTabChange::SplitVisualChangeReason::kRatioUpdated, is_intermediate);
  }
  
@@ -443,7 +443,7 @@
      return;
    }
    NotifySplitTabVisualsChanged(
-@@ -3094,6 +3097,22 @@ bool TabStripModel::IsContextMenuCommand
+@@ -3095,6 +3098,22 @@ bool TabStripModel::IsContextMenuCommand
        return true;
      }
  
@@ -466,7 +466,7 @@
      case CommandAddToSplit:
      case CommandSwapWithActiveSplit:
      case CommandArrangeSplit:
-@@ -3543,6 +3562,29 @@ void TabStripModel::ExecuteContextMenuCo
+@@ -3549,6 +3568,29 @@ void TabStripModel::ExecuteContextMenuCo
        break;
      }
  
@@ -496,7 +496,7 @@
      case CommandSwapWithActiveSplit: {
        base::UmaHistogramCounts1000(
            "Tab.ContextMenu.SwapWithActiveSplit.SelectedTabsCount",
-@@ -3897,6 +3939,101 @@ void TabStripModel::ExecuteAddToExisting
+@@ -3903,6 +3945,101 @@ void TabStripModel::ExecuteAddToExisting
        GetSortedIndicesForTabs(GetTabsForCommand(context_tab)), browser_index);
  }
  
@@ -598,7 +598,7 @@
  void TabStripModel::CreateOrUpdatePaneSplit(
      int context_index,
      size_t pane_count,
-@@ -4758,6 +4895,40 @@ void TabStripModel::CloseTabs(base::span
+@@ -4764,6 +4901,40 @@ void TabStripModel::CloseTabs(base::span
      }
    }
  
@@ -639,7 +639,7 @@
    // Downgrade to ListSelectionModel for our callers, this should be eventually
    // migrated to use the new ptr based type. This object must stay alive for the
    // length of the observer method calls (SendDetachWebContentsNotifications).
-@@ -4776,6 +4947,10 @@ void TabStripModel::CloseTabs(base::span
+@@ -4782,6 +4953,10 @@ void TabStripModel::CloseTabs(base::span
      return;
    }
  
@@ -650,7 +650,7 @@
    if (closing_all) {
      // CloseAllTabsStopped is sent with reason kCloseAllCompleted if
      // closed_all; otherwise kCloseAllCanceled is sent.
-@@ -4839,6 +5014,36 @@ tabs::TabStripModelSelectionState TabStr
+@@ -4845,6 +5020,36 @@ tabs::TabStripModelSelectionState TabStr
    return selection_state;
  }
  
@@ -2489,9 +2489,9 @@
  }  // namespace split_tabs
 --- a/components/tabs/public/tab_context_menu_command.h
 +++ b/components/tabs/public/tab_context_menu_command.h
-@@ -48,6 +48,7 @@ enum TabContextMenuCommand {
-   CommandReturnToPinnedUrl,
+@@ -49,6 +49,7 @@ enum TabContextMenuCommand {
    CommandUseCurrentUrlAsPinnedUrl,
+   CommandOpenInContainer,
    CommandCreateFourPaneSplit,
 +  CommandAddToActiveSplit,
  };

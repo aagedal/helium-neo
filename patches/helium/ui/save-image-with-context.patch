@@ -162,7 +162,7 @@
      "screenshot_color.cc",
 --- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
 +++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
-@@ -1720,8 +1720,9 @@ std::u16string RenderViewContextMenu::Ge
+@@ -1721,8 +1721,9 @@ std::u16string RenderViewContextMenu::Ge
  }
  
  void RenderViewContextMenu::RecordUsedItem(int id) {
@@ -174,7 +174,7 @@
      return;
    }
    // Log general ID.
-@@ -1839,7 +1840,8 @@ void RenderViewContextMenu::RecordUsedIt
+@@ -1840,7 +1841,8 @@ void RenderViewContextMenu::RecordUsedIt
  }
  
  void RenderViewContextMenu::RecordShownItem(int id, bool is_submenu) {
@@ -184,7 +184,7 @@
      return;
    }
    // The "RenderViewContextMenu.Shown" histogram is not recorded for submenus.
-@@ -2398,6 +2400,8 @@ void RenderViewContextMenu::AppendImageI
+@@ -2420,6 +2422,8 @@ void RenderViewContextMenu::AppendImageI
    }
    menu_model_.AddItemWithStringId(IDC_CONTENT_CONTEXT_SAVEIMAGEAS,
                                    IDS_CONTENT_CONTEXT_SAVEIMAGEAS);
@@ -193,7 +193,7 @@
    menu_model_.AddItemWithStringId(IDC_CONTENT_CONTEXT_COPYIMAGE,
                                    IDS_CONTENT_CONTEXT_COPYIMAGE);
    menu_model_.AddItemWithStringId(IDC_CONTENT_CONTEXT_COPYIMAGELOCATION,
-@@ -3656,6 +3660,18 @@ bool RenderViewContextMenu::IsCommandIdE
+@@ -3679,6 +3683,18 @@ bool RenderViewContextMenu::IsCommandIdE
      case IDC_CONTENT_CONTEXT_SAVEIMAGEAS:
        return IsSaveImageAsEnabled();
  
@@ -212,7 +212,7 @@
      // The images shown in the most visited thumbnails can't be opened or
      // searched for conventionally.
      case IDC_CONTENT_CONTEXT_OPEN_ORIGINAL_IMAGE_NEW_TAB:
-@@ -4046,6 +4062,12 @@ void RenderViewContextMenu::ExecuteComma
+@@ -4069,6 +4085,12 @@ void RenderViewContextMenu::ExecuteComma
        ExecSaveAs();
        break;
  
@@ -225,7 +225,7 @@
      case IDC_CONTENT_CONTEXT_COPYLINKLOCATION:
        WriteURLToClipboard(params_.unfiltered_link_url, id);
        break;
-@@ -5367,6 +5389,64 @@ void RenderViewContextMenu::ExecSaveAs()
+@@ -5390,6 +5412,64 @@ void RenderViewContextMenu::ExecSaveAs()
                                               target_frame_host, is_subresource);
  }
  
@@ -292,7 +292,7 @@
    // if the originating document is no longer the active primary page to avoid
 --- a/chrome/browser/renderer_context_menu/render_view_context_menu.h
 +++ b/chrome/browser/renderer_context_menu/render_view_context_menu.h
-@@ -443,6 +443,7 @@ class RenderViewContextMenu
+@@ -447,6 +447,7 @@ class RenderViewContextMenu
    void ExecInspectBackgroundPage();
    void ExecSaveLinkAs();
    void ExecSaveAs();

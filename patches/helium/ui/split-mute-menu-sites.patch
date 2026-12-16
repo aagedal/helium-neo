@@ -11,7 +11,7 @@
        <message name="IDS_HELIUM_REMOVE_SPLIT_LAYOUT" desc="Split Layout submenu listing saved layouts to delete.">Remove Saved Layout</message>
 --- a/chrome/browser/ui/tabs/BUILD.gn
 +++ b/chrome/browser/ui/tabs/BUILD.gn
-@@ -412,6 +412,7 @@ if (!is_android) {
+@@ -413,6 +413,7 @@ if (!is_android) {
        "//components/saved_tab_groups/public",
        "//components/tab_groups",
        "//components/tabs:impl",
@@ -295,7 +295,7 @@
  #endif  // CHROME_BROWSER_UI_TABS_SPLIT_TAB_MUTE_MENU_MODEL_H_
 --- a/chrome/browser/ui/tabs/tab_menu_model.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model.cc
-@@ -779,8 +779,8 @@ void TabMenuModel::Build(tabs::TabHandle
+@@ -799,8 +799,8 @@ void TabMenuModel::Build(tabs::TabHandle
                num_tabs));
  
    // When the menu targets a single split, "Mute sites" opens a submenu that can
@@ -306,7 +306,7 @@
    const std::optional<split_tabs::SplitTabId> split =
        context_tab_ptr->GetSplit();
    const bool is_single_split =
-@@ -798,9 +798,14 @@ void TabMenuModel::Build(tabs::TabHandle
+@@ -818,9 +818,14 @@ void TabMenuModel::Build(tabs::TabHandle
        will_mute ? IDS_TAB_CXMENU_SOUND_MUTE_SITE
                  : IDS_TAB_CXMENU_SOUND_UNMUTE_SITE,
        num_mute_tabs);

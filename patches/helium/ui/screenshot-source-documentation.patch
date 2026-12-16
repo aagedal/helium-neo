@@ -1,6 +1,6 @@
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -13685,6 +13685,189 @@ Check your passwords anytime in <ph name
+@@ -13737,6 +13737,189 @@ Check your passwords anytime in <ph name
  
        <!-- Desktop Screenshots feature within the share hub; desktop-only. -->
        <if expr="not is_android">
@@ -3596,7 +3596,7 @@
 +}  // namespace image_editor
 --- a/chrome/browser/prefs/browser_prefs.cc
 +++ b/chrome/browser/prefs/browser_prefs.cc
-@@ -1797,6 +1797,9 @@ void RegisterLocalState(PrefRegistrySimp
+@@ -1798,6 +1798,9 @@ void RegisterLocalState(PrefRegistrySimp
    registry->RegisterIntegerPref(
        prefs::kHeliumCrashReportingMode,
        static_cast<int>(helium::CrashReportingMode::kAsk));
@@ -3608,7 +3608,7 @@
    chrome_for_testing::RegisterPrefs(registry);
 --- a/chrome/browser/renderer_context_menu/BUILD.gn
 +++ b/chrome/browser/renderer_context_menu/BUILD.gn
-@@ -165,6 +165,7 @@ source_set("impl") {
+@@ -166,6 +166,7 @@ source_set("impl") {
        "//chrome/browser/ui/qrcode_generator",
        "//chrome/browser/ui/read_anything",
        "//chrome/browser/ui/send_tab_to_self",
@@ -3618,7 +3618,7 @@
        "//chrome/browser/ui/toasts/api:toasts",
 --- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
 +++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
-@@ -141,6 +141,7 @@
+@@ -142,6 +142,7 @@
  #include "chrome/browser/ui/read_anything/read_anything_entry_point_controller.h"
  #include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_bubble.h"
  #include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_sub_menu_model.h"
@@ -3626,7 +3626,7 @@
  #include "chrome/browser/ui/tab_contents/core_tab_helper.h"
  #include "chrome/browser/ui/tabs/features.h"
  #include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
-@@ -1346,6 +1347,13 @@ void RenderViewContextMenu::InitMenu() {
+@@ -1347,6 +1348,13 @@ void RenderViewContextMenu::InitMenu() {
    const bool use_simplified_menu_for_text_selection =
        ShouldUseSimplifiedTextSelection();
  
@@ -3640,7 +3640,7 @@
    bool took_simplified_page_items_path = false;
    if (content_type_->SupportsGroup(ContextMenuContentType::ITEM_GROUP_PAGE)) {
      took_simplified_page_items_path = features::IsMenuSimplificationEnabled() &&
-@@ -1712,6 +1720,10 @@ std::u16string RenderViewContextMenu::Ge
+@@ -1713,6 +1721,10 @@ std::u16string RenderViewContextMenu::Ge
  }
  
  void RenderViewContextMenu::RecordUsedItem(int id) {
@@ -3651,7 +3651,7 @@
    // Log general ID.
  
    int enum_id =
-@@ -1827,6 +1839,9 @@ void RenderViewContextMenu::RecordUsedIt
+@@ -1828,6 +1840,9 @@ void RenderViewContextMenu::RecordUsedIt
  }
  
  void RenderViewContextMenu::RecordShownItem(int id, bool is_submenu) {
@@ -3661,7 +3661,7 @@
    // The "RenderViewContextMenu.Shown" histogram is not recorded for submenus.
    if (is_submenu) {
      return;
-@@ -3578,6 +3593,12 @@ bool RenderViewContextMenu::IsCommandIdE
+@@ -3600,6 +3615,12 @@ bool RenderViewContextMenu::IsCommandIdE
        enterprise_isolated_mode::IsolatedModeReplacesIncognito(GetProfile());
  
    switch (id) {
@@ -3674,7 +3674,7 @@
      case IDC_BACK:
        return embedder_web_contents_->GetController().CanGoBack();
  
-@@ -4208,6 +4229,14 @@ void RenderViewContextMenu::ExecuteComma
+@@ -4231,6 +4252,14 @@ void RenderViewContextMenu::ExecuteComma
        chrome::GoForward(embedder_web_contents_);
        break;
  

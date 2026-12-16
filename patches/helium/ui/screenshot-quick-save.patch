@@ -1181,7 +1181,7 @@
    }
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -13810,7 +13810,7 @@ Check your passwords anytime in <ph name
+@@ -13862,7 +13862,7 @@ Check your passwords anytime in <ph name
            Not supplied
          </message>
          <message name="IDS_NEO_CAPTURE_COPY_HELP" desc="Explains the difference between saving and copying a screenshot.">
@@ -1190,7 +1190,7 @@
          </message>
          <message name="IDS_NEO_CAPTURE_SELECTION_HINT" desc="Instructions displayed over the screenshot region selector.">
            Drag to select · Enter for visible page · Esc to cancel
-@@ -13878,33 +13878,39 @@ Check your passwords anytime in <ph name
+@@ -13930,33 +13930,39 @@ Check your passwords anytime in <ph name
          <message name="IDS_NEO_CAPTURE_CAPTURED_BY" desc="Editable username of the person taking the screenshot, remembered for later captures.">
            Captured by (username)
          </message>

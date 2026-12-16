@@ -35,8 +35,8 @@
 +      {true,  false, true,  false, kVK_UpArrow,           IDC_HELIUM_FOCUS_SPLIT_PANE_UP},
 +      {true,  false, true,  false, kVK_DownArrow,         IDC_HELIUM_FOCUS_SPLIT_PANE_DOWN},
        {true,  true,  false, true,  kVK_ANSI_A,            IDC_FOCUS_INACTIVE_POPUP_FOR_ACCESSIBILITY},
-       {true,  false, false, true,  kVK_ANSI_R,            IDC_SHOW_READING_MODE_KEYBOARD},
      });
+     // clang-format on
 --- a/chrome/browser/ui/browser_command_controller.cc
 +++ b/chrome/browser/ui/browser_command_controller.cc
 @@ -925,6 +925,18 @@ void BrowserCommandController::HandleCom
@@ -58,7 +58,7 @@
      case IDC_NAME_WINDOW:
        PromptToNameWindow(browser_);
        break;
-@@ -3089,6 +3101,16 @@ void BrowserCommandController::UpdateCom
+@@ -3087,6 +3099,16 @@ void BrowserCommandController::UpdateCom
    command_updater_->UpdateCommandEnabled(
        IDC_HELIUM_NEW_SPLIT_PANE_ON_RIGHT,
        browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL);

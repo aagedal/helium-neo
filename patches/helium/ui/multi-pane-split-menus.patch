@@ -29,7 +29,7 @@
      tab_strip_model_->UpdateTabInSplit(tabs_in_split[0]->GetHandle(),
 --- a/chrome/browser/ui/tabs/tab_menu_model.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model.cc
-@@ -703,7 +703,8 @@ void TabMenuModel::Build(tabs::TabHandle
+@@ -723,7 +723,8 @@ void TabMenuModel::Build(tabs::TabHandle
                num_tabs));
  
    // When the menu targets a single split, "Mute sites" opens a submenu that can
@@ -39,7 +39,7 @@
    const std::optional<split_tabs::SplitTabId> split =
        context_tab_ptr->GetSplit();
    const bool is_single_split =
-@@ -721,7 +722,7 @@ void TabMenuModel::Build(tabs::TabHandle
+@@ -741,7 +742,7 @@ void TabMenuModel::Build(tabs::TabHandle
        will_mute ? IDS_TAB_CXMENU_SOUND_MUTE_SITE
                  : IDS_TAB_CXMENU_SOUND_UNMUTE_SITE,
        num_mute_tabs);

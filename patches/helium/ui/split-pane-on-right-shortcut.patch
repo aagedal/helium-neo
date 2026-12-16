@@ -32,7 +32,7 @@
      case IDC_NAME_WINDOW:
        PromptToNameWindow(browser_);
        break;
-@@ -3081,6 +3086,9 @@ void BrowserCommandController::UpdateCom
+@@ -3079,6 +3084,9 @@ void BrowserCommandController::UpdateCom
    command_updater_->UpdateCommandEnabled(
        IDC_NEW_SPLIT_TAB,
        browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL);

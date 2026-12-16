@@ -249,7 +249,7 @@
      }
 --- a/chrome/browser/ui/startup/startup_browser_creator_impl.cc
 +++ b/chrome/browser/ui/startup/startup_browser_creator_impl.cc
-@@ -54,6 +54,7 @@
+@@ -55,6 +55,7 @@
  #include "chrome/browser/ui/startup/startup_tab_provider.h"
  #include "chrome/browser/ui/startup/startup_types.h"
  #include "chrome/browser/ui/tabs/pane_settings.h"
@@ -257,7 +257,7 @@
  #include "chrome/browser/ui/tabs/shared_tab_group_version_upgrade_modal.h"
  #include "chrome/browser/ui/tabs/tab_enums.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
-@@ -225,6 +226,18 @@ BrowserWindowInterface* GetExistingBrows
+@@ -226,6 +227,18 @@ BrowserWindowInterface* GetExistingBrows
    return workspace_browser;
  }
  
@@ -276,7 +276,7 @@
  }  // namespace
  
  StartupBrowserCreatorImpl::StartupBrowserCreatorImpl(
-@@ -381,6 +394,7 @@ BrowserWindowInterface* StartupBrowserCr
+@@ -382,6 +395,7 @@ BrowserWindowInterface* StartupBrowserCr
      if (!contents || tab.type != StartupTab::Type::kPinned) {
        return;
      }
@@ -284,7 +284,7 @@
      tabs::PaneSettings::RestoreFromExtraData(contents, tab.pane_extra_data);
      if (!tab.pinned_split_id.empty() && tab.pinned_split_visual_data) {
        pinned_splits[tab.pinned_split_id].push_back(contents);
-@@ -705,12 +719,17 @@ StartupBrowserCreatorImpl::DetermineStar
+@@ -706,12 +720,17 @@ StartupBrowserCreatorImpl::DetermineStar
    // A similar policy exists for crash recovery launches, to prevent getting the
    // user stuck in a crash loop.
    if (is_incognito_or_guest || is_post_crash_launch) {
@@ -307,7 +307,7 @@
    }
  
    // A trigger on a profile may indicate that we should show a tab which
-@@ -776,8 +795,12 @@ StartupBrowserCreatorImpl::DetermineStar
+@@ -779,8 +798,12 @@ StartupBrowserCreatorImpl::DetermineStar
  
      // Potentially add the New Tab Page.
      // Note that URLs from preferences are explicitly meant to override showing
@@ -402,7 +402,7 @@
      </message>
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -1633,6 +1633,7 @@ void AddOnStartupStrings(content::WebUID
+@@ -1634,6 +1634,7 @@ void AddOnStartupStrings(content::WebUID
    static constexpr webui::LocalizedString kLocalizedStrings[] = {
        {"onStartup", IDS_SETTINGS_ON_STARTUP},
        {"onStartupOpenNewTab", IDS_SETTINGS_ON_STARTUP_OPEN_NEW_TAB},

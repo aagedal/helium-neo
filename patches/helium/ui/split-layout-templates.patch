@@ -24,17 +24,17 @@
        "tab_menu_model.cc",
      ]
  
-@@ -251,6 +253,7 @@ if (!is_android) {
-       "//chrome/browser/profiles:profile",
+@@ -252,6 +254,7 @@ if (!is_android) {
        "//chrome/browser/send_tab_to_self",
        "//chrome/browser/ui:ui_features",
+       "//chrome/browser/ui/containers",
 +      "//chrome/browser/ui/dialogs:browser_dialogs",
        "//chrome/browser/ui/immersive:immersive_mode_controller",
        "//chrome/browser/ui/send_tab_to_self",
        "//chrome/browser/ui/web_applications",
 --- a/chrome/browser/ui/tabs/tab_menu_model.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model.cc
-@@ -39,6 +39,7 @@
+@@ -40,6 +40,7 @@
  #include "chrome/browser/ui/tabs/glic_tab_sub_menu_model.h"
  #include "chrome/browser/ui/tabs/helium_pins_util.h"
  #include "chrome/browser/ui/tabs/pane_settings_menu_model.h"
@@ -42,7 +42,7 @@
  #include "chrome/browser/ui/tabs/split_tab_menu_model.h"
  #include "chrome/browser/ui/tabs/split_tab_mute_menu_model.h"
  #include "chrome/browser/ui/tabs/split_tab_swap_menu_model.h"
-@@ -136,6 +137,17 @@ constexpr PaneLayoutOption kPaneLayouts[
+@@ -137,6 +138,17 @@ constexpr PaneLayoutOption kPaneLayouts[
       split_tabs::SplitTabArrangement::kLeadingStacked, IDS_HELIUM_LAYOUT_TWO_LEFT_THREE_COLUMNS},
  };
  constexpr int kFirstPaneLayoutCommand = 2050;
@@ -60,7 +60,7 @@
  
  split_tabs::SplitLayoutTree PaneLayoutTree(const PaneLayoutOption& option) {
    return split_tabs::SplitLayoutTreeFromArrangement(
-@@ -143,55 +155,136 @@ split_tabs::SplitLayoutTree PaneLayoutTr
+@@ -144,55 +156,136 @@ split_tabs::SplitLayoutTree PaneLayoutTr
        split_tabs::DefaultSplitPaneRatio(option.count, option.arrangement));
  }
  

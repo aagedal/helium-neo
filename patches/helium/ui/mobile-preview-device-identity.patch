@@ -140,16 +140,16 @@
    }
 --- a/chrome/browser/ui/tabs/tab_menu_model_browsertest.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model_browsertest.cc
-@@ -27,6 +27,7 @@
- #include "chrome/browser/ui/browser_commands.h"
+@@ -29,6 +29,7 @@
  #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
  #include "chrome/browser/ui/tabs/existing_base_sub_menu_model.h"
 +#include "chrome/browser/ui/tabs/pane_settings.h"
  #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
  #include "chrome/browser/ui/tabs/split_tab_menu_model.h"
  #include "chrome/browser/ui/tabs/split_tab_metrics.h"
-@@ -65,7 +66,10 @@
- #include "components/tabs/public/split_tab_data.h"
+@@ -69,7 +70,10 @@
+ #include "components/tabs/public/tab_interface.h"
  #include "content/public/browser/web_contents.h"
  #include "content/public/test/browser_test.h"
 +#include "content/public/test/browser_test_utils.h"
@@ -159,7 +159,7 @@
  #include "testing/gtest/include/gtest/gtest.h"
  #include "ui/base/l10n/l10n_util.h"
  #include "ui/base/models/menu_model.h"
-@@ -1230,3 +1234,48 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
+@@ -1330,3 +1334,48 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
    EXPECT_FALSE(menu.IsCommandIdEnabled(exit_command));
    menu.ExecuteCommand(exit_command, 0);
  }

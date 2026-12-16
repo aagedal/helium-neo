@@ -87,7 +87,7 @@
  #include "chrome/browser/ui/tabs/public/tab_features.h"
  #include "chrome/browser/ui/tabs/tab_enums.h"
  #include "chrome/browser/ui/tabs/tab_group_model.h"
-@@ -125,6 +126,7 @@ std::unique_ptr<WebContents> CreateResto
+@@ -131,6 +132,7 @@ std::unique_ptr<WebContents> CreateResto
    web_contents->GetController().Restore(selected_navigation,
                                          RestoreType::kRestored, &entries);
    DCHECK_EQ(0u, entries.size());
@@ -129,7 +129,7 @@
        ":tab_menu",
        ":tab_model",
        ":tab_strip",
-@@ -271,6 +289,7 @@ if (!is_android) {
+@@ -272,6 +290,7 @@ if (!is_android) {
        "other_device_tabs_sub_menu_model.h",
        "recent_tabs_builder.h",
        "recent_tabs_sub_menu_model.h",
@@ -137,7 +137,7 @@
        "remote_tabs_menu_util.h",
        "split_tab_menu_model.h",
        "split_tab_mute_menu_model.h",
-@@ -307,6 +326,7 @@ if (!is_android) {
+@@ -308,6 +327,7 @@ if (!is_android) {
        "existing_base_sub_menu_model.cc",
        "existing_tab_group_sub_menu_model.cc",
        "existing_window_sub_menu_model.cc",
@@ -145,7 +145,7 @@
        "split_tab_menu_model.cc",
        "split_tab_mute_menu_model.cc",
        "split_tab_swap_menu_model.cc",
-@@ -314,6 +334,7 @@ if (!is_android) {
+@@ -315,6 +335,7 @@ if (!is_android) {
      ]
  
      deps = [
@@ -153,7 +153,7 @@
        ":tab_group",
        ":tab_menu",
        ":tab_model",
-@@ -324,6 +345,7 @@ if (!is_android) {
+@@ -325,6 +346,7 @@ if (!is_android) {
        "//chrome/browser/feedback",
        "//chrome/browser/profiles:profile",
        "//chrome/browser/sessions",
@@ -161,7 +161,7 @@
        "//chrome/browser/ui:tab_ui_helper",
        "//chrome/browser/ui:ui_features",
        "//chrome/browser/ui/browser_window",
-@@ -332,6 +354,7 @@ if (!is_android) {
+@@ -333,6 +355,7 @@ if (!is_android) {
        "//chrome/browser/ui/toasts",
        "//chrome/browser/ui/views/tabs/groups",
        "//chrome/browser/ui/window_metadata",
@@ -169,7 +169,7 @@
        "//components/saved_tab_groups/public",
        "//components/tab_groups",
        "//components/tabs:impl",
-@@ -1081,6 +1104,7 @@ if (!is_android) {
+@@ -1083,6 +1106,7 @@ if (!is_android) {
    source_set("unit_tests") {
      testonly = true
      sources = [
@@ -177,7 +177,7 @@
        "contextual_tasks_tab_sub_menu_model_unittest.cc",
        "inactive_window_mouse_event_controller_unittest.cc",
        "split_view_iph_controller_unittest.cc",
-@@ -1104,6 +1128,7 @@ if (!is_android) {
+@@ -1106,6 +1130,7 @@ if (!is_android) {
      ]
  
      deps = [
@@ -185,7 +185,7 @@
        ":page_context_eligibility_helper_unit_tests",
        ":tab_enums",
        ":tab_group",
-@@ -1143,6 +1168,7 @@ if (!is_android) {
+@@ -1145,6 +1170,7 @@ if (!is_android) {
        "//chrome/browser/ui/toasts/api:toasts",
        "//chrome/browser/user_education",
        "//chrome/common:non_code_constants",
@@ -1074,7 +1074,7 @@
  
 --- a/chrome/browser/ui/tabs/tab_menu_model.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model.cc
-@@ -37,6 +37,7 @@
+@@ -38,6 +38,7 @@
  #include "chrome/browser/ui/tabs/features.h"
  #include "chrome/browser/ui/tabs/glic_tab_sub_menu_model.h"
  #include "chrome/browser/ui/tabs/helium_pins_util.h"
@@ -1082,7 +1082,7 @@
  #include "chrome/browser/ui/tabs/split_tab_menu_model.h"
  #include "chrome/browser/ui/tabs/split_tab_mute_menu_model.h"
  #include "chrome/browser/ui/tabs/split_tab_swap_menu_model.h"
-@@ -58,7 +59,6 @@
+@@ -59,7 +60,6 @@
  #include "components/split_tabs/split_tab_visual_data.h"
  #include "components/tabs/public/split_tab_data.h"
  #include "components/tabs/public/tab_context_menu_command.h"
@@ -1090,7 +1090,7 @@
  #include "components/tabs/public/tab_group.h"
  #include "components/tabs/public/tab_interface.h"
  #include "components/vector_icons/vector_icons.h"
-@@ -326,6 +326,11 @@ void TabMenuModel::AppendAiModeItems(tab
+@@ -327,6 +327,11 @@ void TabMenuModel::AppendAiModeItems(tab
  // platforms use sentence case.
  void TabMenuModel::Build(tabs::TabHandle context_tab) {
    tabs::TabInterface* context_tab_ptr = context_tab.Get();
@@ -1102,7 +1102,7 @@
    const std::vector<tabs::TabHandle> tabs =
        tab_strip_->GetTabsForCommand(context_tab);
    const int num_tabs = tabs.size();
-@@ -761,6 +766,10 @@ bool TabMenuModel::IsItemCheckedAt(size_
+@@ -781,6 +786,10 @@ bool TabMenuModel::IsItemCheckedAt(size_
  // Overridden to check if the enabled status of the item
  // should be evaluated by the extension matcher instead of the simple model.
  bool TabMenuModel::IsEnabledAt(size_t index) const {
@@ -1113,7 +1113,7 @@
  #if BUILDFLAG(ENABLE_EXTENSIONS)
    if (auto* matcher = GetMatcherIfExtension(index)) {
      return matcher->IsCommandIdEnabled(GetCommandIdAt(index));
-@@ -787,6 +796,9 @@ void TabMenuModel::ActivatedAt(size_t in
+@@ -807,6 +816,9 @@ void TabMenuModel::ActivatedAt(size_t in
  // Overridden to execute core context menu command logic on activation for
  // extension items.
  void TabMenuModel::ActivatedAt(size_t index, int event_flags) {
@@ -1125,7 +1125,7 @@
      content::WebContents* web_contents =
 --- a/chrome/browser/ui/tabs/tab_menu_model.h
 +++ b/chrome/browser/ui/tabs/tab_menu_model.h
-@@ -103,6 +103,7 @@ class TabMenuModel : public ui::SimpleMe
+@@ -107,6 +107,7 @@ class TabMenuModel : public ui::SimpleMe
    std::unique_ptr<ui::SimpleMenuModel>
        add_to_existing_comparison_table_submenu_;
    std::unique_ptr<ui::SimpleMenuModel> swap_with_split_submenu_;
@@ -1274,7 +1274,7 @@
    bool round_top_left_window_corner_ = false;
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -3187,6 +3187,7 @@ source_set("browser") {
+@@ -3190,6 +3190,7 @@ source_set("browser") {
        "//chrome/browser/ui/tabs:tab_group_impl",
        "//chrome/browser/ui/tabs:tab_menu",
        "//chrome/browser/ui/tabs:tab_menu_impl",

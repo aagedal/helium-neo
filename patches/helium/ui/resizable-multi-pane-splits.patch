@@ -73,7 +73,7 @@
      ReadWindows(&windows, nullptr, nullptr, nullptr);
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
-@@ -2148,6 +2148,22 @@ void TabStripModel::UpdateSplitRatio(spl
+@@ -2149,6 +2149,22 @@ void TabStripModel::UpdateSplitRatio(spl
        SplitTabChange::SplitVisualChangeReason::kRatioUpdated, is_intermediate);
  }
  

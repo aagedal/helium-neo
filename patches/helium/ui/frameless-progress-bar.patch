@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/views/frame/BUILD.gn
 +++ b/chrome/browser/ui/views/frame/BUILD.gn
-@@ -3213,6 +3213,7 @@ source_set("contents_container_view_impl
+@@ -3224,6 +3224,7 @@ source_set("contents_container_view_impl
      "//chrome/browser/ui/read_anything:views",
      "//chrome/browser/ui/views/helium:frame_corner_radius",
      "//chrome/browser/ui/views/indigo",

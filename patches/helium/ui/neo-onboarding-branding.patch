@@ -691,7 +691,7 @@
      import { s } from "../lib/strings";
      import { platform } from "../lib/platform";
      import { currentPage } from "../lib/onboarding-flow";
-@@ -53,8 +54,8 @@
+@@ -65,8 +66,8 @@
          <PageHeader
              title={s.services.title}
              subtitle={s.services.subtitle}

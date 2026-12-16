@@ -1,6 +1,6 @@
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -19756,6 +19756,175 @@ Please help our engineers fix this probl
+@@ -19808,6 +19808,175 @@ Please help our engineers fix this probl
      <message name="IDS_ON_DEVICE_MODEL_CATEGORY_LIVE_TRANSCRIPTION_DESCRIPTION" translateable="false" desc="Short description for the live transcription on-device AI capability in Settings.">
        Transcribes speech to text in real time
      </message>
@@ -229,7 +229,7 @@
      ]
    }
  
-@@ -292,9 +319,9 @@ if (!is_android) {
+@@ -293,9 +320,9 @@ if (!is_android) {
        "existing_tab_group_sub_menu_model.h",
        "existing_window_sub_menu_model.h",
        "other_device_tabs_sub_menu_model.h",
@@ -240,7 +240,7 @@
        "remote_tabs_menu_util.h",
        "split_tab_menu_model.h",
        "split_tab_mute_menu_model.h",
-@@ -339,6 +366,7 @@ if (!is_android) {
+@@ -340,6 +367,7 @@ if (!is_android) {
      ]
  
      deps = [
@@ -248,7 +248,7 @@
        ":pane_settings",
        ":tab_group",
        ":tab_menu",
-@@ -579,6 +607,7 @@ if (!is_android) {
+@@ -580,6 +608,7 @@ if (!is_android) {
      }
  
      deps = [
@@ -256,7 +256,7 @@
        ":pane_settings",
        ":tab_group",
        ":tab_model",
-@@ -1111,9 +1140,9 @@ if (!is_android) {
+@@ -1113,9 +1142,9 @@ if (!is_android) {
    source_set("unit_tests") {
      testonly = true
      sources = [
@@ -267,7 +267,7 @@
        "split_view_iph_controller_unittest.cc",
        "tab_group_deletion_dialog_controller_unittest.cc",
        "tab_group_focus_iph_controller_unittest.cc",
-@@ -1135,8 +1164,8 @@ if (!is_android) {
+@@ -1137,8 +1166,8 @@ if (!is_android) {
      ]
  
      deps = [
@@ -2810,7 +2810,7 @@
  }  // namespace tabs
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -3014,6 +3014,8 @@ source_set("browser") {
+@@ -3017,6 +3017,8 @@ source_set("browser") {
        "//url",
      ]
    } else {

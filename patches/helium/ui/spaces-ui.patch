@@ -2463,7 +2463,7 @@
      case IDC_HELIUM_SWITCH_SPACE_1:
      case IDC_HELIUM_SWITCH_SPACE_2:
      case IDC_HELIUM_SWITCH_SPACE_3:
-@@ -3161,6 +3164,8 @@ void BrowserCommandController::UpdateCom
+@@ -3159,6 +3162,8 @@ void BrowserCommandController::UpdateCom
    }
    const bool multiple_spaces = spaces_enabled && space_count > 1;
    command_updater_->UpdateCommandEnabled(IDC_HELIUM_NEW_SPACE, spaces_enabled);
@@ -2878,7 +2878,7 @@
  views::ProposedLayout VerticalTabStripRegionView::CalculateProposedLayout(
      const views::SizeBounds& size_bounds) const {
    views::ProposedLayout layout;
-@@ -955,9 +1020,14 @@ gfx::Rect VerticalTabStripRegionView::Ge
+@@ -951,9 +1016,14 @@ gfx::Rect VerticalTabStripRegionView::Ge
    // tab strip's max size, saving space for the bottom button container and
    // padding.
    gfx::Rect tab_strip_draggable_bounds = tab_strip_view()->GetBoundsInScreen();
@@ -3401,9 +3401,9 @@
    virtual bool IsGlassFrame() const = 0;
    virtual bool IsPinned() const = 0;
 +  virtual bool IsGlobalPin() const { return false; }
+   // Whether the tab is outlined in the color of its container.
+   virtual bool HasContainerOutline() const = 0;
    virtual bool ShouldPaintTabBackgroundColor() const = 0;
-   virtual int GetStrokeThickness() const = 0;
- 
 --- a/chrome/browser/ui/views/tabs/common/tab_view.cc
 +++ b/chrome/browser/ui/views/tabs/common/tab_view.cc
 @@ -27,6 +27,7 @@
@@ -3414,9 +3414,9 @@
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
  #include "chrome/browser/ui/tabs/tab_style.h"
  #include "chrome/browser/ui/tabs/vertical_tab_strip_state.h"
-@@ -300,6 +301,11 @@ class TabStyleViewDelegateImpl : public
- 
-   bool IsPinned() const override { return tab_view_->pinned_; }
+@@ -304,6 +305,11 @@ class TabStyleViewDelegateImpl : public
+     return tab_view_->container_accent_->HasOutline();
+   }
  
 +  bool IsGlobalPin() const override {
 +    return tab_view_->pinned_ &&
@@ -3436,9 +3436,9 @@
  #include "chrome/browser/ui/tabs/tab_style.h"
  #include "chrome/browser/ui/thumbnails/thumbnail_image.h"
  #include "chrome/browser/ui/ui_features.h"
-@@ -259,6 +260,11 @@ class TabStyleViewDelegateImpl : public
- 
-   bool IsPinned() const override { return tab_->data().pinned; }
+@@ -263,6 +264,11 @@ class TabStyleViewDelegateImpl : public
+     return tab_->HasContainerOutline();
+   }
  
 +  bool IsGlobalPin() const override {
 +    return tab_->data().pinned &&
@@ -3513,16 +3513,17 @@
  bool VerticalTabStyleViews::ShouldPaintTabBackgroundColor(
 --- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
 +++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
-@@ -529,7 +529,7 @@ float HorizontalTabStyleViews::GetSepara
+@@ -529,7 +529,8 @@ float HorizontalTabStyleViews::GetSepara
    const auto has_visible_background =
        [](const TabStyleViewDelegate* const delegate) {
          return delegate->IsActive() || delegate->IsSelected() ||
--               delegate->IsHovering() ||
+-               delegate->IsHovering() || delegate->HasContainerOutline() ||
 +               delegate->IsHovering() || delegate->IsGlobalPin() ||
++               delegate->HasContainerOutline() ||
                 (delegate->IsPinned() &&
                  tabs::IsNewHorizontalPinnedTabStylingEnabled());
        };
-@@ -802,6 +802,43 @@ void HorizontalTabStyleViews::PaintTabBa
+@@ -802,6 +803,43 @@ void HorizontalTabStyleViews::PaintTabBa
                                               browser_view, image);
    }
  
@@ -3848,7 +3849,7 @@
        base::UserMetricsAction("TabGroups_TabGroupBubble_FocusGroup"));
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -583,6 +583,9 @@ void AddAppearanceStrings(content::WebUI
+@@ -584,6 +584,9 @@ void AddAppearanceStrings(content::WebUI
        {"keepPins", IDS_SETTINGS_KEEP_PINS},
        {"keepPinsDescription",
         IDS_SETTINGS_KEEP_PINS_DESCRIPTION},
@@ -3885,7 +3886,7 @@
  #include "chrome/browser/ui/tabs/organizer/organizer_panel_controller.h"
  #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
-@@ -850,11 +853,22 @@ bool BrowserViewTabbedLayoutImpl::ShowDy
+@@ -843,11 +846,22 @@ bool BrowserViewTabbedLayoutImpl::ShowDy
      return true;
    }
  
