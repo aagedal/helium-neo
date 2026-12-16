@@ -67,8 +67,8 @@
 +void ContentsContainerView::UpdateFramelessProgressVisibility() {
 +  // Past the halfway point of the reveal, the location bar shows progress.
 +  frameless_progress_view_->SetSuppressed(
-+      !browser_view_->IsZenModeEnabledForLayout() ||
-+      browser_view_->GetTopChromeRevealRatio() > 0.5f);
++      !browser_view_->zen_mode().IsEnabled() ||
++      browser_view_->zen_mode().GetTopChromeRevealRatio() > 0.5f);
 +}
 +
  void ContentsContainerView::SetBorderRoundedCornersFrom(

@@ -2287,7 +2287,7 @@
  
 +  // An empty tab in zen mode opens the search overlay instead of revealing
 +  // the toolbar. The address bar still works when the user goes to it.
-+  if (zen_mode_enabled_ && !is_user_initiated && !IsZenModeTopChromePinned() &&
++  if (zen_mode_.IsEnabled() && !is_user_initiated && !zen_mode_.IsTopChromePinned() &&
 +      CommandBarView::MaybeShowForNewTabPage(browser_.get())) {
 +    return;
 +  }

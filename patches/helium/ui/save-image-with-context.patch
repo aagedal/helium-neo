@@ -2542,7 +2542,7 @@
 +    return;
 +  }
 +  // In frameless mode, a bubble anchored in the toolbar would reveal it.
-+  const bool overlay = browser_view->IsZenModeEnabledForLayout();
++  const bool overlay = browser_view->zen_mode().IsEnabled();
 +  views::BubbleAnchor anchor =
 +      overlay
 +          ? views::BubbleAnchor(browser_view)
