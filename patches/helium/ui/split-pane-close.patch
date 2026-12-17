@@ -10,7 +10,7 @@
        <message name="IDS_HELIUM_SAVE_SPLIT_LAYOUT_TITLE" desc="Title of the dialog naming a split layout to save.">Save Split Layout</message>
 --- a/chrome/browser/ui/tabs/tab_menu_model.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model.cc
-@@ -614,6 +614,8 @@ void TabMenuModel::Build(tabs::TabHandle
+@@ -615,6 +615,8 @@ void TabMenuModel::Build(tabs::TabHandle
                                             : kSplitSceneOldIcon,
                                         ui::kColorMenuIcon, kTabMenuIconSize));
      SetElementIdentifierAt(GetItemCount() - 1, kArrangeSplitTabsMenuItem);
@@ -21,7 +21,7 @@
    pane_layout_submenu_ = std::make_unique<PaneLayoutMenuModel>(
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
-@@ -3113,6 +3113,9 @@ bool TabStripModel::IsContextMenuCommand
+@@ -3114,6 +3114,9 @@ bool TabStripModel::IsContextMenuCommand
                GetGroupsDestroyedFromRemovingTabs({context_tab_ptr}).empty());
      }
  
@@ -31,7 +31,7 @@
      case CommandAddToSplit:
      case CommandSwapWithActiveSplit:
      case CommandArrangeSplit:
-@@ -3346,6 +3349,26 @@ void TabStripModel::ExecuteContextMenuCo
+@@ -3348,6 +3351,26 @@ void TabStripModel::ExecuteContextMenuCo
                                     selection_model_.size());
        base::RecordAction(UserMetricsAction("TabContextMenu_CloseTab"));
  
@@ -58,7 +58,7 @@
        ExecuteCloseTabsCommand(
            base::BindRepeating(&TabStripModel::GetTabsForCommand,
                                base::Unretained(this), context_tab),
-@@ -3562,6 +3585,11 @@ void TabStripModel::ExecuteContextMenuCo
+@@ -3568,6 +3591,11 @@ void TabStripModel::ExecuteContextMenuCo
        break;
      }
  
@@ -70,7 +70,7 @@
      case CommandAddToActiveSplit: {
        if (!IsContextMenuCommandEnabled(context_tab, command_id)) {
          break;
-@@ -4039,6 +4067,37 @@ bool TabStripModel::InsertTabIntoSplit(s
+@@ -4045,6 +4073,37 @@ bool TabStripModel::InsertTabIntoSplit(s
    return SetSplitPanes(split_id, tabs, std::move(tree));
  }
  
@@ -124,8 +124,8 @@
    bool SupportsTabGroups() const { return group_model_.get() != nullptr; }
 --- a/components/tabs/public/tab_context_menu_command.h
 +++ b/components/tabs/public/tab_context_menu_command.h
-@@ -49,6 +49,7 @@ enum TabContextMenuCommand {
-   CommandUseCurrentUrlAsPinnedUrl,
+@@ -50,6 +50,7 @@ enum TabContextMenuCommand {
+   CommandOpenInContainer,
    CommandCreateFourPaneSplit,
    CommandAddToActiveSplit,
 +  CommandRemoveFromSplit,

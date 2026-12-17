@@ -25,13 +25,15 @@ constexpr char kSplitKey[] = "split";
 constexpr char kSplitLayoutKey[] = "split_layout";
 constexpr char kSplitRatioKey[] = "split_ratio";
 constexpr char kStackedLayout[] = "stacked";
+// Shared with PinnedTabCodec, which opens pins at startup in their container.
+constexpr char kContainerIdKey[] = "container_id";
 // Neo saves the whole layout of splits with more than two panes, and the
 // settings of each pane.
 constexpr char kSplitTreeKey[] = "split_tree";
 constexpr char kPaneSettingsKey[] = "pane_settings";
 constexpr char kSpaceIdKey[] = "space_id";
 constexpr char kAllSpacesKey[] = "all_spaces";
-constexpr char kContainerIdKey[] = "container_id";
+constexpr char kSpaceContainerIdKey[] = "space_container_id";
 
 std::map<std::string, std::string> ReadPaneSettings(
     const base::DictValue& dict) {
@@ -129,6 +131,11 @@ PinList PinList::FromPref(const base::ListValue& value) {
     if (id && !id->empty() && list.Find(*id) == list.end()) {
       legacy_split.clear();
       list.pins_.push_back({*id, pin_url});
+      if (const std::string* const container_id =
+              dict->FindString(kContainerIdKey)) {
+        list.pins_.back().container_id = *container_id;
+      }
+
       if (const std::string* const split = dict->FindString(kSplitKey)) {
         Pin& pin = list.pins_.back();
         pin.split = *split;
@@ -153,9 +160,9 @@ PinList PinList::FromPref(const base::ListValue& value) {
       }
       list.pins_.back().all_spaces =
           dict->FindBool(kAllSpacesKey).value_or(false);
-      if (const std::string* const container_id =
-              dict->FindString(kContainerIdKey)) {
-        list.pins_.back().container_id = *container_id;
+      if (const std::string* const space_container_id =
+              dict->FindString(kSpaceContainerIdKey)) {
+        list.pins_.back().space_container_id = *space_container_id;
       }
       continue;
     }
@@ -221,6 +228,10 @@ base::ListValue PinList::ToPref() const {
   for (const Pin& pin : pins_) {
     base::DictValue entry =
         base::DictValue().Set(kUrlKey, pin.url.spec()).Set(kIdKey, pin.id);
+    if (!pin.container_id.empty()) {
+      entry.Set(kContainerIdKey, pin.container_id);
+    }
+
     if (!pin.split.empty()) {
       entry.Set(kSplitKey, pin.split);
       if (pin.split_visual_data.split_layout() ==
@@ -249,8 +260,8 @@ base::ListValue PinList::ToPref() const {
     if (pin.all_spaces) {
       entry.Set(kAllSpacesKey, true);
     }
-    if (!pin.container_id.empty()) {
-      entry.Set(kContainerIdKey, pin.container_id);
+    if (!pin.space_container_id.empty()) {
+      entry.Set(kSpaceContainerIdKey, pin.space_container_id);
     }
 
     value.Append(std::move(entry));

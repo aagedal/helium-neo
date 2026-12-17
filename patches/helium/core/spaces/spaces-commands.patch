@@ -144,7 +144,7 @@
      case IDC_NAME_WINDOW:
        PromptToNameWindow(browser_);
        break;
-@@ -3111,12 +3140,40 @@ void BrowserCommandController::UpdateCom
+@@ -3109,12 +3138,40 @@ void BrowserCommandController::UpdateCom
          IDC_HELIUM_FOCUS_SPLIT_PANE_UP, IDC_HELIUM_FOCUS_SPLIT_PANE_DOWN}) {
      command_updater_->UpdateCommandEnabled(command, in_normal_split);
    }
@@ -212,8 +212,8 @@
 +      {false, false, true,  true,  kVK_ANSI_9,            IDC_HELIUM_SWITCH_SPACE_9},
 +      {false, false, true,  true,  kVK_ANSI_Keypad9,      IDC_HELIUM_SWITCH_SPACE_9},
        {true,  true,  false, true,  kVK_ANSI_A,            IDC_FOCUS_INACTIVE_POPUP_FOR_ACCESSIBILITY},
-       {true,  false, false, true,  kVK_ANSI_R,            IDC_SHOW_READING_MODE_KEYBOARD},
      });
+     // clang-format on
 --- a/chrome/browser/ui/cocoa/accelerators_cocoa.mm
 +++ b/chrome/browser/ui/cocoa/accelerators_cocoa.mm
 @@ -119,6 +119,28 @@ const struct AcceleratorMapping {
@@ -247,7 +247,7 @@
  ui::Accelerator AcceleratorForCloseWindow() {
 --- a/chrome/browser/ui/accelerator_table.cc
 +++ b/chrome/browser/ui/accelerator_table.cc
-@@ -264,6 +264,28 @@ constexpr AcceleratorMapping kLinuxAndWi
+@@ -262,6 +262,28 @@ constexpr AcceleratorMapping kLinuxAndWi
       IDC_HELIUM_FOCUS_SPLIT_PANE_UP},
      {ui::VKEY_DOWN, ui::EF_SHIFT_DOWN | ui::EF_ALT_DOWN,
       IDC_HELIUM_FOCUS_SPLIT_PANE_DOWN},
@@ -320,7 +320,7 @@
      case IDC_SELECT_PREVIOUS_TAB:
 --- a/components/tabs/public/tab_context_menu_command.h
 +++ b/components/tabs/public/tab_context_menu_command.h
-@@ -50,6 +50,9 @@ enum TabContextMenuCommand {
+@@ -51,6 +51,9 @@ enum TabContextMenuCommand {
    CommandCreateFourPaneSplit,
    CommandAddToActiveSplit,
    CommandRemoveFromSplit,
@@ -343,10 +343,10 @@
  #include "chrome/browser/ui/tabs/split_tab_metrics.h"
  #include "chrome/browser/ui/tabs/tab_change_type.h"
  #include "chrome/browser/ui/tabs/tab_close_types_data.h"
-@@ -245,6 +248,12 @@ bool ShouldActivateWindowForContextMenuC
-     case TabStripModel::CommandToggleTabMuted:
+@@ -246,6 +249,12 @@ bool ShouldActivateWindowForContextMenuC
      case TabStripModel::CommandReturnToPinnedUrl:
      case TabStripModel::CommandUseCurrentUrlAsPinnedUrl:
+     case TabStripModel::CommandOpenInContainer:
 +    case TabStripModel::CommandCreateFourPaneSplit:
 +    case TabStripModel::CommandAddToActiveSplit:
 +    case TabStripModel::CommandRemoveFromSplit:
@@ -356,7 +356,7 @@
        return true;
    }
  }
-@@ -3274,6 +3283,32 @@ bool TabStripModel::IsContextMenuCommand
+@@ -3275,6 +3284,32 @@ bool TabStripModel::IsContextMenuCommand
      case CommandUseCurrentUrlAsPinnedUrl:
        return helium_pins::CanUseCurrentUrlAsPinnedUrl(context_tab_ptr);
  
@@ -389,8 +389,8 @@
      case CommandGoBack:
        CHECK(delegate()->IsForWebApp(), base::NotFatalUntil::M162);
        return delegate()->CanGoBack(context_tab_ptr->GetContents());
-@@ -3563,6 +3598,21 @@ void TabStripModel::ExecuteContextMenuCo
-       helium_pins::UseCurrentUrlAsPinnedUrl(context_tab_ptr);
+@@ -3569,6 +3604,21 @@ void TabStripModel::ExecuteContextMenuCo
+       // Its submenu's items open the tabs.
        break;
  
 +    case CommandMoveToSpace:
@@ -413,10 +413,10 @@
        for (tabs::TabHandle tab : GetTabsForCommand(context_tab)) {
 --- a/chrome/browser/ui/tabs/tab_menu_model.h
 +++ b/chrome/browser/ui/tabs/tab_menu_model.h
-@@ -110,6 +110,8 @@ class TabMenuModel : public ui::SimpleMe
-   std::unique_ptr<ui::SimpleMenuModel> glic_tab_sub_menu_model_;
+@@ -115,6 +115,8 @@ class TabMenuModel : public ui::SimpleMe
    std::unique_ptr<ui::SimpleMenuModel> contextual_tasks_tab_sub_menu_model_;
    std::unique_ptr<ui::SimpleMenuModel> send_tab_to_self_submenu_;
+   std::unique_ptr<containers::ContainersOpenMenu> containers_menu_;
 +  std::unique_ptr<ui::SimpleMenuModel> move_to_space_submenu_;
 +  std::unique_ptr<ui::SimpleMenuModel> global_pin_container_submenu_;
  
@@ -434,7 +434,7 @@
  
  #include "base/command_line.h"
  #include "base/containers/flat_set.h"
-@@ -37,7 +40,16 @@
+@@ -38,7 +41,16 @@
  #include "chrome/browser/ui/tabs/existing_window_sub_menu_model.h"
  #include "chrome/browser/ui/tabs/features.h"
  #include "chrome/browser/ui/tabs/glic_tab_sub_menu_model.h"
@@ -451,7 +451,7 @@
  #include "chrome/browser/ui/tabs/pane_settings_menu_model.h"
  #include "chrome/browser/ui/tabs/split_layout_templates.h"
  #include "chrome/browser/ui/tabs/split_tab_menu_model.h"
-@@ -85,6 +97,357 @@
+@@ -86,6 +98,357 @@
  using base::UserMetricsAction;
  
  namespace {
@@ -809,8 +809,8 @@
  constexpr int kTabMenuIconSize = 16;
  #if BUILDFLAG(IS_MAC)
  // Separate from pane settings (2000-2099) and Chromium's context commands.
-@@ -727,6 +1090,14 @@ void TabMenuModel::Build(tabs::TabHandle
-     }
+@@ -747,6 +1110,14 @@ void TabMenuModel::Build(tabs::TabHandle
+                            containers_menu_->model());
    }
  
 +  if (helium_spaces::HasSpaces(tab_strip_)) {
@@ -824,7 +824,7 @@
    AddSeparator(ui::NORMAL_SEPARATOR);
    AddItemWithStringId(TabStripModel::CommandCopyURL,
                        num_tabs == 1 ? IDS_TAB_CXMENU_COPY_URL
-@@ -749,15 +1120,59 @@ void TabMenuModel::Build(tabs::TabHandle
+@@ -769,15 +1140,59 @@ void TabMenuModel::Build(tabs::TabHandle
              ui::kColorMenuIcon, ui::SimpleMenuModel::kDefaultIconSize));
    }
  

@@ -92,7 +92,7 @@
  #include <memory>
  #include <optional>
  
-@@ -66,6 +67,7 @@
+@@ -67,6 +68,7 @@
  #include "content/public/browser/web_contents.h"
  #include "extensions/buildflags/buildflags.h"
  #include "ui/base/l10n/l10n_util.h"
@@ -100,7 +100,7 @@
  #include "ui/base/ui_base_features.h"
  #include "ui/views/vector_icons.h"
  
-@@ -79,6 +81,99 @@ using base::UserMetricsAction;
+@@ -80,6 +82,99 @@ using base::UserMetricsAction;
  
  namespace {
  constexpr int kTabMenuIconSize = 16;
@@ -200,7 +200,7 @@
  }
  
  DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(TabMenuModel, kAddANoteTabMenuItem);
-@@ -401,14 +496,10 @@ void TabMenuModel::Build(tabs::TabHandle
+@@ -402,14 +497,10 @@ void TabMenuModel::Build(tabs::TabHandle
      SetElementIdentifierAt(GetItemCount() - 1, kArrangeSplitTabsMenuItem);
    }
  
@@ -221,7 +221,7 @@
        base::FeatureList::IsEnabled(features::kTabGroupsFocusing) &&
 --- a/chrome/browser/ui/tabs/tab_menu_model.h
 +++ b/chrome/browser/ui/tabs/tab_menu_model.h
-@@ -104,6 +104,7 @@ class TabMenuModel : public ui::SimpleMe
+@@ -108,6 +108,7 @@ class TabMenuModel : public ui::SimpleMe
        add_to_existing_comparison_table_submenu_;
    std::unique_ptr<ui::SimpleMenuModel> swap_with_split_submenu_;
    std::unique_ptr<ui::SimpleMenuModel> pane_settings_submenu_;
@@ -231,7 +231,7 @@
    std::unique_ptr<ui::SimpleMenuModel> glic_tab_sub_menu_model_;
 --- a/chrome/browser/ui/tabs/tab_menu_model_browsertest.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model_browsertest.cc
-@@ -1099,7 +1099,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
+@@ -1199,7 +1199,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
    EXPECT_EQ(original, model->GetActiveTab());
    auto split = original->GetSplit().value();
    EXPECT_EQ(4u, model->GetSplitData(split)->ListTabs().size());
@@ -240,7 +240,7 @@
        model->active_index(), TabStripModel::CommandCreateFourPaneSplit));
    model->RemoveSplit(split);
    split = model->AddToNewSplit(
-@@ -1120,3 +1120,54 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
+@@ -1220,3 +1220,54 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrows
              data->visual_data()->split_layout());
    EXPECT_DOUBLE_EQ(0.65, data->visual_data()->split_ratio());
  }
@@ -297,7 +297,7 @@
 +}
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
-@@ -3075,8 +3075,7 @@ bool TabStripModel::IsContextMenuCommand
+@@ -3076,8 +3076,7 @@ bool TabStripModel::IsContextMenuCommand
        return SupportsTabGroups();
  
      case CommandCreateFourPaneSplit: {
@@ -307,7 +307,7 @@
      }
  
      case CommandAddToSplit:
-@@ -3514,35 +3513,11 @@ void TabStripModel::ExecuteContextMenuCo
+@@ -3520,35 +3519,11 @@ void TabStripModel::ExecuteContextMenuCo
        if (!IsContextMenuCommandEnabled(context_tab, command_id)) {
          break;
        }
@@ -348,7 +348,7 @@
        break;
      }
  
-@@ -3906,6 +3881,80 @@ void TabStripModel::ExecuteAddToExisting
+@@ -3912,6 +3887,80 @@ void TabStripModel::ExecuteAddToExisting
        GetSortedIndicesForTabs(GetTabsForCommand(context_tab)), browser_index);
  }
  
@@ -469,7 +469,7 @@
  #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
  #include "chrome/browser/ui/location_bar/location_bar.h"
  #include "chrome/browser/ui/performance_controls/tab_resource_usage_tab_helper.h"
-@@ -120,29 +121,15 @@ std::u16string GetAccessibleTabLabel(con
+@@ -121,29 +122,15 @@ std::u16string GetAccessibleTabLabel(con
          std::find(tabs_in_split.begin(), tabs_in_split.end(), tab));
      const auto layout = split_data->visual_data()->split_layout();
      if (tabs_in_split.size() > 2) {
@@ -506,7 +506,7 @@
 -        title);
    }
  
-   if (const std::optional<tab_groups::TabGroupId> group = tab->GetGroup()) {
+   title = AddContainerToAccessibleTabLabel(tab, title);
 --- a/components/sessions/core/session_service_commands.cc
 +++ b/components/sessions/core/session_service_commands.cc
 @@ -849,6 +849,12 @@ bool CreateTabsAndWindows(

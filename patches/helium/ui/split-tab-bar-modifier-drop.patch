@@ -31,7 +31,7 @@
  #include "chrome/grit/generated_resources.h"
  #include "components/commerce/core/commerce_utils.h"
  #include "components/content_settings/core/browser/host_content_settings_map.h"
-@@ -4207,6 +4208,140 @@ void TabStripModel::RemoveTabFromSplit(i
+@@ -4213,6 +4214,140 @@ void TabStripModel::RemoveTabFromSplit(i
    }
  }
  
@@ -201,7 +201,7 @@
  #endif  // CHROME_BROWSER_UI_VIEWS_TABS_DRAGGING_TAB_DRAG_CONTEXT_H_
 --- a/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h
 +++ b/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h
-@@ -206,6 +206,18 @@ class TabDragController : public views::
+@@ -207,6 +207,18 @@ class TabDragController : public views::
    // Invoked to drag to the new location, in screen coordinates.
    [[nodiscard]] Liveness Drag(const gfx::Point& point_in_screen);
  
@@ -220,7 +220,7 @@
    // Complete the current drag session.
    void EndDrag(EndDragReason reason);
  
-@@ -750,6 +762,16 @@ class TabDragController : public views::
+@@ -757,6 +769,16 @@ class TabDragController : public views::
  
    std::unique_ptr<ui::PresentationTimeRecorder> presentation_time_recorder_;
  
@@ -356,7 +356,7 @@
    if (g_tab_drag_controller == this) {
      g_tab_drag_controller = nullptr;
    }
-@@ -568,12 +634,14 @@ TabDragController::Liveness TabDragContr
+@@ -572,12 +638,14 @@ TabDragController::Liveness TabDragContr
    ref->drag_data_.source_view_index_ =
        std::ranges::find(dragging_views, source_view) - dragging_views.begin();
  
@@ -372,7 +372,7 @@
        ref->source_context_->GetWidget()->GetNativeWindow());
  
    if (source_view->width() > 0) {
-@@ -854,6 +922,95 @@ TabDragController::Liveness TabDragContr
+@@ -858,6 +926,95 @@ TabDragController::Liveness TabDragContr
    return ContinueDragging(point_in_screen);
  }
  
@@ -468,7 +468,7 @@
  void TabDragController::EndDrag(EndDragReason reason) {
    TRACE_EVENT0("views", "TabDragController::EndDrag");
    presentation_time_recorder_.reset();
-@@ -1088,7 +1245,17 @@ TabDragController::Liveness TabDragContr
+@@ -1092,7 +1249,17 @@ TabDragController::Liveness TabDragContr
        return Liveness::kDeleted;
      }
      target_context = context;
@@ -487,7 +487,7 @@
      if (current_drag_target_) {
        TabDragContext* delegate_context =
            current_drag_target_->OnTabDragUpdated(*this, point_in_screen);
-@@ -1100,6 +1267,7 @@ TabDragController::Liveness TabDragContr
+@@ -1104,6 +1271,7 @@ TabDragController::Liveness TabDragContr
    }
  
    if (target_context != attached_context_) {
@@ -495,7 +495,7 @@
      is_dragging_new_browser_ = false;
      did_restore_window_ = false;
  
-@@ -1140,6 +1308,12 @@ TabDragController::Liveness TabDragContr
+@@ -1144,6 +1312,12 @@ TabDragController::Liveness TabDragContr
        attached_context_->GetPositioningDelegate()) {
      dragging_tabs_session_->MoveAttached(point_in_screen);
    }
@@ -508,7 +508,7 @@
    return Liveness::kAlive;
  }
  
-@@ -1689,6 +1863,7 @@ TabDragController::Detach(ReleaseCapture
+@@ -1712,6 +1886,7 @@ TabDragController::Detach(ReleaseCapture
    TRACE_EVENT1("views", "TabDragController::Detach", "release_capture",
                 release_capture);
  
@@ -516,7 +516,7 @@
    attached_context_tabs_closed_tracker_.reset();
  
    // Detaching may trigger the Widget bounds to change. Such bounds changes
-@@ -2154,6 +2329,10 @@ void TabDragController::EndDragImpl(EndD
+@@ -2177,6 +2352,10 @@ void TabDragController::EndDragImpl(EndD
    // dragged from out of a tab group into a tab group.
    NotifyEventIfTabAddedToGroup();
  
@@ -527,7 +527,7 @@
    if (type != EndDragType::kTabDestroyed) {
      // We only finish up the drag if we were actually dragging. If start_drag_
      // is false, the user just clicked and released and didn't move the mouse
-@@ -2195,6 +2374,19 @@ void TabDragController::EndDragImpl(EndD
+@@ -2218,6 +2397,19 @@ void TabDragController::EndDragImpl(EndD
              return;
            }
          }
@@ -547,7 +547,7 @@
          CompleteDrag();
        }
      }
-@@ -2226,12 +2418,37 @@ void TabDragController::EndDragImpl(EndD
+@@ -2249,12 +2441,37 @@ void TabDragController::EndDragImpl(EndD
    owning_context->DestroyDragController();
  
    CloseOrRestoreDeferredEmptyBrowsers(std::move(deferred_browsers));
@@ -585,7 +585,7 @@
    dragging_tabs_session_ = nullptr;
    if (current_drag_target_) {
      current_drag_target_->OnTabDragEnded();
-@@ -2635,8 +2852,17 @@ void TabDragController::CompleteDrag() {
+@@ -2658,8 +2875,17 @@ void TabDragController::CompleteDrag() {
        absl::StrFormat("TabStrip.%s.TabDragPinnedness", GetTabStripMode()),
        pinnedness);
  
@@ -680,7 +680,7 @@
  void DraggedTabsContainer::OnTabDragExited(const gfx::Point& point_in_screen) {
 --- a/chrome/browser/ui/views/tabs/common/tab_view.h
 +++ b/chrome/browser/ui/views/tabs/common/tab_view.h
-@@ -65,6 +65,12 @@ class TabView : public views::View,
+@@ -66,6 +66,12 @@ class TabView : public views::View,
    static constexpr base::TimeDelta kGlowHoverAnimationDuration =
        base::Milliseconds(50);
  
@@ -693,15 +693,15 @@
    explicit TabView(TabCollectionNode* collection_node);
    TabView(const TabView&) = delete;
    TabView& operator=(const TabView&) = delete;
-@@ -97,6 +103,7 @@ class TabView : public views::View,
+@@ -98,6 +104,7 @@ class TabView : public views::View,
    void ShowHover(TabStyle::ShowHoverStyle style);
    void HideHover(TabStyle::HideHoverStyle style);
    bool IsHoverAnimationActive() const;
 +  void SetSplitDropTargetState(SplitDropTargetState state);
  
    std::optional<SkColor> GetBackgroundColor();
-   SkPath GetPath() const;
-@@ -139,6 +146,7 @@ class TabView : public views::View,
+   TabStyle::TabSelectionState GetSelectionState() const;
+@@ -141,6 +148,7 @@ class TabView : public views::View,
    bool OnKeyReleased(const ui::KeyEvent& event) override;
    bool OnMousePressed(const ui::MouseEvent& event) override;
    void OnMouseReleased(const ui::MouseEvent& event) override;
@@ -709,7 +709,7 @@
    void OnMouseMoved(const ui::MouseEvent& event) override;
    void OnMouseEntered(const ui::MouseEvent& event) override;
    void OnMouseExited(const ui::MouseEvent& event) override;
-@@ -249,7 +257,9 @@ class TabView : public views::View,
+@@ -251,7 +259,9 @@ class TabView : public views::View,
    bool collapsed_ = false;
    bool pinned_ = false;
    bool shift_pressed_on_mouse_down_ = false;
@@ -718,7 +718,7 @@
 +  SplitDropTargetState split_drop_target_state_ = SplitDropTargetState::kNone;
  
    std::unique_ptr<GlowHoverController> hover_controller_;
-   float hover_opacity_min_;
+   std::unique_ptr<ContainerTabAccent> container_accent_;
 --- a/chrome/browser/ui/views/tabs/common/tab_view.cc
 +++ b/chrome/browser/ui/views/tabs/common/tab_view.cc
 @@ -7,8 +7,10 @@
@@ -732,7 +732,7 @@
  #include "base/metrics/histogram_functions.h"
  #include "base/metrics/user_metrics.h"
  #include "base/metrics/user_metrics_action.h"
-@@ -75,6 +77,8 @@
+@@ -76,6 +78,8 @@
  #include "ui/base/metadata/metadata_impl_macros.h"
  #include "ui/base/models/list_selection_model.h"
  #include "ui/base/theme_provider.h"
@@ -741,7 +741,7 @@
  #include "ui/compositor/clip_recorder.h"
  #include "ui/compositor/compositor.h"
  #include "ui/compositor/layer.h"
-@@ -574,6 +578,14 @@ bool TabView::IsHoverAnimationActive() c
+@@ -581,6 +585,14 @@ bool TabView::IsHoverAnimationActive() c
    return hovered_ || (hover_controller_ && hover_controller_->ShouldDraw());
  }
  
@@ -756,7 +756,7 @@
  std::optional<SkColor> TabView::GetBackgroundColor() {
    const TabStyle::TabSelectionState selection_state = GetSelectionState();
    const bool hover_animation_active = IsHoverAnimationActive();
-@@ -690,6 +702,7 @@ bool TabView::OnMousePressed(const ui::M
+@@ -697,6 +709,7 @@ bool TabView::OnMousePressed(const ui::M
  
    auto* controller = collection_node_->GetController();
    shift_pressed_on_mouse_down_ = event.IsShiftDown();
@@ -764,7 +764,7 @@
    RecordMousePressedInTab();
    UpdateHoverCard(nullptr, HoverCardUpdateType::kEvent);
  
-@@ -707,9 +720,13 @@ bool TabView::OnMousePressed(const ui::M
+@@ -714,9 +727,13 @@ bool TabView::OnMousePressed(const ui::M
      ui::MouseEvent event_in_root(event, views::AsViewClass<View>(this),
                                   root_view);
      if (event.IsShiftDown() && IsSelectionModifierDown(event)) {
@@ -781,7 +781,7 @@
      } else if (event.IsShiftDown()) {
        controller->ExtendSelectionTo(GetTabInterface());
        base::RecordAction(
-@@ -741,11 +758,20 @@ void TabView::OnMouseReleased(const ui::
+@@ -748,11 +765,20 @@ void TabView::OnMouseReleased(const ui::
  
    auto* controller = collection_node_->GetController();
    base::WeakPtr<TabView> self = weak_ptr_factory_.GetWeakPtr();
@@ -802,7 +802,7 @@
               !(event.IsShiftDown() || shift_pressed_on_mouse_down_) &&
               !IsSelectionModifierDown(event)) {
      controller->SelectTab(GetTabInterface(), GetGestureDetail(event));
-@@ -760,6 +786,11 @@ void TabView::OnMouseReleased(const ui::
+@@ -767,6 +793,11 @@ void TabView::OnMouseReleased(const ui::
    shift_pressed_on_mouse_down_ = false;
  }
  
@@ -814,7 +814,7 @@
  void TabView::OnMouseMoved(const ui::MouseEvent& event) {
    // Hover state is handled by the parent if it is split.
    if (split_) {
-@@ -812,7 +843,13 @@ bool TabView::OnMouseDragged(const ui::M
+@@ -819,7 +850,13 @@ bool TabView::OnMouseDragged(const ui::M
  
    auto* controller = collection_node_->GetController();
    CHECK(controller);
@@ -829,9 +829,9 @@
  }
  
  void TabView::OnGestureEvent(ui::GestureEvent* event) {
-@@ -907,6 +944,33 @@ void TabView::OnPaint(gfx::Canvas* canva
-   // pane receiving browser commands remains visible in both sidebar modes.
+@@ -915,6 +952,33 @@ void TabView::OnPaint(gfx::Canvas* canva
    tab_styling()->PaintTab(canvas);
+   container_accent_->Paint(canvas, *this, *tab_styling(), IsActive());
  
 +  if (split_drop_target_state_ != SplitDropTargetState::kNone) {
 +    if (const ui::ColorProvider* color_provider = GetColorProvider()) {
@@ -1146,7 +1146,7 @@
            root_node_->GetChildNodeOfType(TabCollectionNode::Type::UNPINNED)) {
 --- a/chrome/browser/ui/views/tabs/tab.h
 +++ b/chrome/browser/ui/views/tabs/tab.h
-@@ -79,6 +79,12 @@ class Tab : public gfx::AnimationDelegat
+@@ -80,6 +80,12 @@ class Tab : public gfx::AnimationDelegat
    static constexpr int kMinimumContentsWidthForCloseButtons = 56;
    static constexpr int kTouchMinimumContentsWidthForCloseButtons = 100;
  
@@ -1159,7 +1159,7 @@
    // Sets whether hover cards should appear on mouse hover. Used in browser
    // tests to prevent them from interfering with unrelated tests.
    static void SetShowHoverCardOnMouseHoverForTesting(bool value);
-@@ -187,6 +193,7 @@ class Tab : public gfx::AnimationDelegat
+@@ -191,6 +197,7 @@ class Tab : public gfx::AnimationDelegat
  
    void ShowHover(TabStyle::ShowHoverStyle style);
    void HideHover(TabStyle::HideHoverStyle style);
@@ -1167,7 +1167,7 @@
  
    // Returns the progress (0 to 1) of the hover animation.
    double GetHoverAnimationValue() const;
-@@ -357,7 +364,9 @@ class Tab : public gfx::AnimationDelegat
+@@ -365,7 +372,9 @@ class Tab : public gfx::AnimationDelegat
    // Whether the shift key was pressed at the start of the click. Used on mouse
    // up.
    bool shift_pressed_on_mouse_down_ = false;
@@ -1179,7 +1179,7 @@
  
 --- a/chrome/browser/ui/views/tabs/tab.cc
 +++ b/chrome/browser/ui/views/tabs/tab.cc
-@@ -72,6 +72,8 @@
+@@ -73,6 +73,8 @@
  #include "ui/base/models/list_selection_model.h"
  #include "ui/base/pointer/touch_ui_controller.h"
  #include "ui/base/theme_provider.h"
@@ -1188,7 +1188,7 @@
  #include "ui/compositor/clip_recorder.h"
  #include "ui/compositor/compositor.h"
  #include "ui/gfx/animation/tween.h"
-@@ -743,6 +745,7 @@ bool IsSelectionModifierDown(const ui::M
+@@ -750,6 +752,7 @@ bool IsSelectionModifierDown(const ui::M
  
  bool Tab::OnMousePressed(const ui::MouseEvent& event) {
    shift_pressed_on_mouse_down_ = event.IsShiftDown();
@@ -1196,7 +1196,7 @@
    controller_->UpdateHoverCard(nullptr, HoverCardUpdateType::kEvent);
    controller_->OnMouseEventInTab(this, event);
  
-@@ -758,9 +761,13 @@ bool Tab::OnMousePressed(const ui::Mouse
+@@ -765,9 +768,13 @@ bool Tab::OnMousePressed(const ui::Mouse
      ui::MouseEvent event_in_parent(event, views::AsViewClass<View>(this),
                                     parent());
      if (event.IsShiftDown() && IsSelectionModifierDown(event)) {
@@ -1213,7 +1213,7 @@
      } else if (event.IsShiftDown()) {
        controller_->ExtendSelectionTo(this);
        base::RecordAction(UserMetricsAction("TabMultiSelect_ExtendSelectionTo"));
-@@ -786,13 +793,21 @@ bool Tab::OnMousePressed(const ui::Mouse
+@@ -793,13 +800,21 @@ bool Tab::OnMousePressed(const ui::Mouse
  }
  
  bool Tab::OnMouseDragged(const ui::MouseEvent& event) {
@@ -1237,7 +1237,7 @@
    controller_->OnMouseEventInTab(this, event);
  
    // Notify the drag helper that we're done with any potential drag operations.
-@@ -824,6 +839,11 @@ void Tab::OnMouseReleased(const ui::Mous
+@@ -831,6 +846,11 @@ void Tab::OnMouseReleased(const ui::Mous
        }
      }
    } else if (event.IsOnlyLeftMouseButton() &&
@@ -1249,7 +1249,7 @@
               !(event.IsShiftDown() || shift_pressed_on_mouse_down_) &&
               !IsSelectionModifierDown(event)) {
      // If the tab was already selected mouse pressed doesn't change the
-@@ -840,6 +860,8 @@ void Tab::OnMouseReleased(const ui::Mous
+@@ -847,6 +867,8 @@ void Tab::OnMouseReleased(const ui::Mous
  }
  
  void Tab::OnMouseCaptureLost() {
@@ -1258,10 +1258,10 @@
    controller_->EndDrag(EndDragReason::kCaptureLost);
  }
  
-@@ -937,6 +959,43 @@ void Tab::PaintChildren(const views::Pai
- 
+@@ -945,6 +967,43 @@ void Tab::PaintChildren(const views::Pai
  void Tab::OnPaint(gfx::Canvas* canvas) {
    tab_style_views()->PaintTab(canvas);
+   container_accent_->Paint(canvas, *this, *tab_style_views(), IsActive());
 +
 +  if (split_drop_target_state_ != SplitDropTargetState::kNone) {
 +    if (const ui::ColorProvider* color_provider = GetColorProvider()) {
@@ -1301,7 +1301,7 @@
 +  SchedulePaint();
  }
  
- void Tab::AddedToWidget() {
+ bool Tab::HasContainerOutline() const {
 --- a/chrome/browser/ui/views/tabs/tab_strip.cc
 +++ b/chrome/browser/ui/views/tabs/tab_strip.cc
 @@ -95,6 +95,7 @@

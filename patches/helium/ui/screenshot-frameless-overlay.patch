@@ -76,7 +76,7 @@
 +  // In frameless mode, a bubble anchored in the toolbar would reveal it.
 +  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(&*browser_);
 +  const bool overlay =
-+      browser_view && browser_view->IsZenModeEnabledForLayout();
++      browser_view && browser_view->zen_mode().IsEnabled();
 +  views::BubbleAnchor anchor = overlay ? views::BubbleAnchor(browser_view)
 +                                       : ToolbarButtonProvider::From(&*browser_)
 +                                             ->GetBubbleAnchor(std::nullopt);

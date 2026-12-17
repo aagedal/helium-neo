@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/views/frame/BUILD.gn
 +++ b/chrome/browser/ui/views/frame/BUILD.gn
-@@ -3213,6 +3213,7 @@ source_set("contents_container_view_impl
+@@ -3224,6 +3224,7 @@ source_set("contents_container_view_impl
      "//chrome/browser/ui/read_anything:views",
      "//chrome/browser/ui/views/helium:frame_corner_radius",
      "//chrome/browser/ui/views/indigo",
@@ -67,8 +67,8 @@
 +void ContentsContainerView::UpdateFramelessProgressVisibility() {
 +  // Past the halfway point of the reveal, the location bar shows progress.
 +  frameless_progress_view_->SetSuppressed(
-+      !browser_view_->IsZenModeEnabledForLayout() ||
-+      browser_view_->GetTopChromeRevealRatio() > 0.5f);
++      !browser_view_->zen_mode().IsEnabled() ||
++      browser_view_->zen_mode().GetTopChromeRevealRatio() > 0.5f);
 +}
 +
  void ContentsContainerView::SetBorderRoundedCornersFrom(

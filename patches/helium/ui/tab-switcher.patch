@@ -400,7 +400,7 @@
 +}
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -4321,6 +4321,7 @@ source_set("browser") {
+@@ -4324,6 +4324,7 @@ source_set("browser") {
      deps += [
        ":resources",
        "//chrome/browser/ui/views/helium:command_bar",
@@ -434,7 +434,7 @@
    registry->RegisterBooleanPref(prefs::kShowZoomIndicator, true);
 --- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
 +++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
-@@ -326,6 +326,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
+@@ -327,6 +327,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
        settings_api::PrefType::kBoolean;
    (*s_allowlist)[::prefs::kTabCyclingMRU] =
        settings_api::PrefType::kBoolean;
@@ -457,7 +457,7 @@
      </message>
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -599,6 +599,7 @@ void AddAppearanceStrings(content::WebUI
+@@ -600,6 +600,7 @@ void AddAppearanceStrings(content::WebUI
        {"systemMode", IDS_NTP_CUSTOMIZE_CHROME_COLOR_SCHEME_MODE_SYSTEM_LABEL},
        {"openNewTabNextToActive", IDS_SETTINGS_NEW_TAB_NEXT_TO_ACTIVE_BUTTON},
        {"cycleTabsInMRUOrder", IDS_SETTINGS_CYCLE_TABS_IN_MRU_ORDER},
@@ -502,7 +502,7 @@
  
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
-@@ -5083,6 +5083,11 @@ void TabStripModel::SelectMRUTab(TabRela
+@@ -5089,6 +5089,11 @@ void TabStripModel::SelectMRUTab(TabRela
      return;
    }
  
@@ -514,7 +514,7 @@
    if (mru_cycle_list_.empty()) {
      BrowserWindowInterface* browser =
          GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
-@@ -5107,19 +5112,51 @@ void TabStripModel::SelectMRUTab(TabRela
+@@ -5113,19 +5118,51 @@ void TabStripModel::SelectMRUTab(TabRela
      }
    }
  
@@ -573,7 +573,7 @@
  void TabStripModel::SelectRelativeTab(TabRelativeDirection direction,
 --- a/chrome/browser/ui/views/frame/browser_view.h
 +++ b/chrome/browser/ui/views/frame/browser_view.h
-@@ -103,6 +103,7 @@ class SidePanelAnimationContentView;
+@@ -99,6 +99,7 @@ class SidePanelAnimationContentView;
  class TabCyclingEventHandler;
  class TabDragTarget;
  class TabSearchBubbleHost;
@@ -581,7 +581,7 @@
  class TabStrip;
  class TabStripRegionView;
  class ToolbarButtonProvider;
-@@ -625,6 +626,9 @@ class BrowserView : public BrowserWindow
+@@ -605,6 +606,9 @@ class BrowserView : public BrowserWindow
    void ShowUpdateChromeDialog() override;
    void StartTabCycling();
    void StopTabCycling();
@@ -591,17 +591,17 @@
    void ShowIntentPickerBubble(
        std::vector<apps::IntentPickerAppInfo> app_info,
        bool show_stay_in_chrome,
-@@ -1507,6 +1511,7 @@ class BrowserView : public BrowserWindow
+@@ -1453,6 +1457,7 @@ class BrowserView : public BrowserWindow
        tab_strip_web_apps_reparented_state_;
  
    std::unique_ptr<TabCyclingEventHandler> tab_cycling_event_handler_;
 +  std::unique_ptr<TabSwitcher> tab_switcher_;
  
-   // Zen mode state.
-   std::unique_ptr<views::EventMonitor> zen_mode_event_monitor_;
+   ZenModeController zen_mode_{*this};
+ 
 --- a/chrome/browser/ui/views/frame/browser_view.cc
 +++ b/chrome/browser/ui/views/frame/browser_view.cc
-@@ -192,6 +192,7 @@
+@@ -190,6 +190,7 @@
  #include "chrome/browser/ui/views/frame/themed_background.h"
  #include "chrome/browser/ui/views/frame/top_container_view.h"
  #include "chrome/browser/ui/views/helium/command_bar_view.h"
@@ -609,7 +609,7 @@
  #include "chrome/browser/ui/views/frame/top_controls_slide_controller.h"
  #include "chrome/browser/ui/views/frame/vertical_tab_strip_background_blur_backdrop.h"
  #include "chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h"
-@@ -955,7 +956,14 @@ class TabCyclingEventHandler : public ui
+@@ -943,7 +944,14 @@ class TabCyclingEventHandler : public ui
      Start();
    }
  
@@ -625,7 +625,7 @@
  
    TabCyclingEventHandler(const TabCyclingEventHandler&) = delete;
    TabCyclingEventHandler& operator=(const TabCyclingEventHandler&) = delete;
-@@ -963,12 +971,41 @@ class TabCyclingEventHandler : public ui
+@@ -951,12 +959,41 @@ class TabCyclingEventHandler : public ui
   private:
    // ui::EventObserver overrides:
    void OnEvent(const ui::Event& event) override {
@@ -670,7 +670,7 @@
  
      if (event.type() == ui::EventType::kMousePressed) {
        Stop();
-@@ -986,15 +1023,18 @@ class TabCyclingEventHandler : public ui
+@@ -974,15 +1011,18 @@ class TabCyclingEventHandler : public ui
    // Handle browser widget closing while tab cycling is in-progress.
    void OnWidgetClosing(views::Widget* widget) override { Stop(); }
  
@@ -692,7 +692,7 @@
    }
  
    void Stop() {
-@@ -1006,7 +1046,9 @@ class TabCyclingEventHandler : public ui
+@@ -994,7 +1034,9 @@ class TabCyclingEventHandler : public ui
      // Remove event handler.
      auto* widget = browser_view_->GetWidget();
      monitor_.reset();
@@ -703,7 +703,7 @@
      browser_view_->StopTabCycling();
    }
  
-@@ -1015,14 +1057,29 @@ class TabCyclingEventHandler : public ui
+@@ -1003,14 +1045,29 @@ class TabCyclingEventHandler : public ui
  };
  
  void BrowserView::StartTabCycling() {

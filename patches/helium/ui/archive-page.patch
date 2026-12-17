@@ -973,7 +973,7 @@
      </message>
 --- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
 +++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
-@@ -412,6 +412,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
+@@ -413,6 +413,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
        settings_api::PrefType::kList;
  
    // Downloads settings.
@@ -1102,7 +1102,7 @@
      case IDC_BOOKMARK_THIS_TAB:
        BookmarkCurrentTab(browser_);
        break;
-@@ -2920,6 +2924,8 @@ void BrowserCommandController::UpdateSav
+@@ -2918,6 +2922,8 @@ void BrowserCommandController::UpdateSav
  
    const bool can_save_page = CanSavePage(browser_);
    command_updater_->UpdateCommandEnabled(IDC_SAVE_PAGE, can_save_page);
@@ -1286,7 +1286,7 @@
  }  // namespace settings
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -890,6 +890,8 @@ void AddDownloadsStrings(content::WebUID
+@@ -891,6 +891,8 @@ void AddDownloadsStrings(content::WebUID
        {"downloadsPageTitle", IDS_SETTINGS_DOWNLOADS},
        {"downloadLocation", IDS_SETTINGS_DOWNLOAD_LOCATION},
        {"changeDownloadLocation", IDS_SETTINGS_CHANGE_DOWNLOAD_LOCATION},

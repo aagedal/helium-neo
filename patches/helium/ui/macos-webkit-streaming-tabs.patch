@@ -27,7 +27,7 @@
  source_set("helium_noise_settings_headers") {
    public = [ "helium_noise/helium_noise_settings.h" ]
  }
-@@ -1850,8 +1870,6 @@ source_set("core") {
+@@ -1853,8 +1873,6 @@ source_set("core") {
        "file_select_helper_mac.mm",
        "fullscreen_mac.mm",
        "global_keyboard_shortcuts_mac.mm",
@@ -36,7 +36,7 @@
        "icon_loader_mac.mm",
        "memory_details_mac.cc",
        "platform_util_mac.mm",
-@@ -1901,6 +1919,7 @@ source_set("core") {
+@@ -1904,6 +1922,7 @@ source_set("core") {
        "//sandbox/policy",
        "//services/video_capture/public/mojom:constants",
        "//third_party/crashpad/crashpad/client",
@@ -44,7 +44,7 @@
      ]
  
      frameworks = [
-@@ -1920,7 +1939,6 @@ source_set("core") {
+@@ -1923,7 +1942,6 @@ source_set("core") {
        "UserNotifications.framework",
        "UniformTypeIdentifiers.framework",
        "VideoToolbox.framework",
@@ -54,7 +54,7 @@
      if (enable_sparkle) {
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -5836,7 +5836,11 @@ void ChromeContentBrowserClient::CreateT
+@@ -5859,7 +5859,11 @@ void ChromeContentBrowserClient::CreateT
      content::NavigationThrottleRegistry& registry) {
    CreateAndAddChromeThrottlesForNavigation(registry);
  #if BUILDFLAG(IS_MAC)
@@ -450,7 +450,7 @@
    }
 --- a/chrome/browser/ui/views/frame/BUILD.gn
 +++ b/chrome/browser/ui/views/frame/BUILD.gn
-@@ -1415,6 +1415,9 @@ source_set("contents_web_view") {
+@@ -1425,6 +1425,9 @@ source_set("contents_web_view") {
      "//ui/compositor",
      "//ui/views",
    ]

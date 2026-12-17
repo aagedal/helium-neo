@@ -1,20 +1,21 @@
-Helium Neo 0.23.0.1 updates to Helium 0.23.0 (Chromium 159.0.8154.58) with upstream UI compositing improvements, and fixes pinned tab login redirects, `Command + L` navigation, and quick return to pinned URLs.
+Helium Neo 0.23.3.1 updates to Helium 0.23.3 and latest upstream main (Chromium 159.0.8154.107), bringing upstream Containers, UI contrast and color mixer improvements, Widevine DRM consent, Web Push, captive portal detection, and Neo's new Page Media sidebar.
 
-Download **Helium-Neo-0.23.0.1-macOS-arm64-signed.dmg**, open it, and drag **Helium Neo** to Applications, replacing an existing copy. Requires an Apple Silicon Mac running macOS 13 or later. WebKit streaming tabs require macOS 14 or later. Installations of 0.19.4.1 or later with browser updates enabled receive this release automatically. Users of earlier betas must install it manually once.
+Download **Helium-Neo-0.23.3.1-macOS-arm64-signed.dmg**, open it, and drag **Helium Neo** to Applications, replacing an existing copy. Requires an Apple Silicon Mac running macOS 13 or later. WebKit streaming tabs require macOS 14 or later. Installations of 0.19.4.1 or later with browser updates enabled receive this release automatically. Users of earlier betas must install it manually once.
 
 **New in Helium Neo**
 
-- **Pinned tab `Command + L` navigation:** pressing `Command + L` (in the address bar or Command Bar) now navigates a pinned tab in-place instead of forcing cross-origin URLs into a new tab (`Alt + Enter` and `Command + T` still open a new tab).
-- **In-tab login & SSO redirects for pinned tabs:** multi-step authentication redirects, same-site auth subdomains, and OAuth/OIDC/SAML login flows stay inside the pinned tab instead of opening the logged-in destination in a new tab. Normal external links clicked on the pinned site still open in a new tab.
-- **Quick return to pinned URL:** double-click a pinned tab (vertical or horizontal tab strip) to return to its pinned URL, or trigger **Return to Pinned URL** / **Use Current URL as Pinned URL** from the Command Bar, the macOS **Tab** menu, or a custom shortcut in **Settings → Shortcuts**.
-- **Chromium 159 compatibility:** rebased all Neo patches onto Chromium 159.0.8154.58 (`TabHandle` tab strip/menu APIs, `TabSearch` proxy changes, and `ShouldActivateWindowForContextMenuCommand` handling).
+- **Page Media sidebar:** open the **Page Media** sidebar to scan the active page for images and videos (including higher-resolution variants discovered from `srcset` and page source), filter by media type, minimum dimensions, or search query, multi-select with `Shift` / `⌘` click, and batch-download assets with embedded context metadata.
+- **Containers & Spaces coexistence:** separated upstream Containers' pin storage from Neo Spaces' Global Pin containers (automatically migrating existing Global Pin container assignments) so both features work cleanly together.
+- **Frameless mode & Chromium 159.0.8154.107 updates:** updated Neo's Command Bar, frameless progress bar, and screenshot/image overlays for upstream's `ZenModeController` refactor and refreshed all Neo patches onto Helium 0.23.3 and Chromium 159.0.8154.107.
 
-**From upstream Helium 0.23.0**
+**From upstream Helium (0.23.1–0.23.3 + latest main)**
 
-- Updated to **Chromium 159.0.8154.58**.
-- **Compositing & rendering performance:** cheaper rounded-frame compositing (corner-only masking, corner-aware occluder, scrollbar merging) and analytical mask-filter progress bar glow.
-- **Tab reliability fixes:** skip protected tabs when hibernating others, stop MRU tab cycling when tabs change, and fix closing tabs to the left of focused groups.
-- **Privacy & debloating:** disabled `depot_tools` telemetry and additional unused Google features and dead Web APIs.
+- Updated to **Chromium 159.0.8154.107**, **uBlock Origin 1.77.4-5** (with DNS lookup during uBlock uncloaking), and onboarding `202612141911`.
+- **Containers:** enabled Containers by default with Profiles settings, rounded container icons in Settings and native menus, container-colored tab outlines, profile menu switching, **Open in Container** tab and link menus, keeping blank new tabs in their container, isolated per-container storage and fingerprint noise, container-aware pinned tabs and session restore, and per-container browsing-data clearing.
+- **UI styling & contrast improvements:** moved Helium color overrides into dedicated mixers, restored high-contrast frame colors and selected tab outlines, fixed toggle and tab contrast, and consolidated Views, toast, status bubble, and WebUI styling overrides.
+- **Widevine DRM consent:** prompts before installing and using Widevine, with dedicated DRM settings and page info controls.
+- **Web Push & captive portal detection:** enabled Web Push by default (with Helium Services consent, keeping containers excluded) and added opt-in captive portal connectivity checks.
+- **Privacy, frameless mode & cleanup:** disabled page preloading, moved Zen mode out of `BrowserView` (with drag-to-reveal chrome and RTL sidebar fixes), left audio `baseLatency` untouched when noise is off, switched bang engines to on-demand lookup, added Chrome Google speech voice listing, improved Japanese translations, and cleaned up additional unused WebUI and resources.
 
 The installer is Developer ID signed and Apple notarized. `SHA256SUMS` covers the final stapled installer. Release feeds and `update-manifest.json` accompany the download for update delivery and verification.
 

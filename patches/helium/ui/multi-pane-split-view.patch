@@ -108,7 +108,7 @@
        SplitTabLayout::kSideBySide) {
 --- a/chrome/browser/ui/tabs/tab_menu_model.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model.cc
-@@ -58,6 +58,7 @@
+@@ -59,6 +59,7 @@
  #include "components/split_tabs/split_tab_visual_data.h"
  #include "components/tabs/public/split_tab_data.h"
  #include "components/tabs/public/tab_context_menu_command.h"
@@ -116,7 +116,7 @@
  #include "components/tabs/public/tab_group.h"
  #include "components/tabs/public/tab_interface.h"
  #include "components/vector_icons/vector_icons.h"
-@@ -356,7 +357,12 @@ void TabMenuModel::Build(tabs::TabHandle
+@@ -357,7 +358,12 @@ void TabMenuModel::Build(tabs::TabHandle
                                               : kSplitSceneOldIcon,
                                           ui::kColorMenuIcon, kTabMenuIconSize));
        const int swap_with_split_index = GetItemCount() - 1;
@@ -130,7 +130,7 @@
        SetElementIdentifierAt(swap_with_split_index, kSwapSplitTabsMenuItem);
      } else {
        AddItemWithStringIdAndIcon(
-@@ -369,7 +375,11 @@ void TabMenuModel::Build(tabs::TabHandle
+@@ -370,7 +376,11 @@ void TabMenuModel::Build(tabs::TabHandle
                                               : kSplitSceneOldIcon,
                                           ui::kColorMenuIcon, kTabMenuIconSize));
        const int add_to_split_index = GetItemCount() - 1;
@@ -145,7 +145,7 @@
    } else {
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
-@@ -1778,7 +1778,9 @@ void TabStripModel::DeselectTabAt(int in
+@@ -1779,7 +1779,9 @@ void TabStripModel::DeselectTabAt(int in
      // If the tab is already deselected, no need to do anything.
      return;
    } else if (selection_model_.size() == 1 ||
@@ -156,7 +156,7 @@
      // One tab must be selected and this tab is currently selected so we can't
      // unselect it.
      return;
-@@ -2184,6 +2186,9 @@ void TabStripModel::UpdateTabInSplit(tab
+@@ -2185,6 +2187,9 @@ void TabStripModel::UpdateTabInSplit(tab
  void TabStripModel::ReverseTabsInSplit(split_tabs::SplitTabId split_id) {
    ReentrancyCheck reentrancy_check(&reentrancy_guard_);
  
@@ -166,7 +166,7 @@
    tabs::TabInterface* first_tab = GetSplitData(split_id)->ListTabs()[0];
    const int index_of_first_tab_in_split = GetIndexOfTab(first_tab);
    MoveTabToIndexImpl(index_of_first_tab_in_split,
-@@ -2197,7 +2202,7 @@ split_tabs::SplitTabId TabStripModel::Ad
+@@ -2198,7 +2203,7 @@ split_tabs::SplitTabId TabStripModel::Ad
      split_tabs::SplitTabCreatedSource source) {
    ReentrancyCheck reentrancy_check(&reentrancy_guard_);
  
@@ -175,7 +175,7 @@
        << "Invalid index count: " << indices.size();
  
    // If there is only one entry in `indices`, use the active index as the pivot
-@@ -2239,7 +2244,8 @@ void TabStripModel::RestoreSplit(split_t
+@@ -2240,7 +2245,8 @@ void TabStripModel::RestoreSplit(split_t
                                   split_tabs::SplitTabVisualData visual_data) {
    ReentrancyCheck reentrancy_check(&reentrancy_guard_);
    CHECK(std::ranges::is_sorted(indices));
@@ -185,7 +185,7 @@
  
    // Ideally these are consecutive indices from the restore flow and the pivot
    // index does not matter. However, given there are numerous steps in restore
-@@ -3872,6 +3878,17 @@ void TabStripModel::ExecuteAddToNewSplit
+@@ -3878,6 +3884,17 @@ void TabStripModel::ExecuteAddToNewSplit
    }
  
    std::vector<tabs::TabHandle> tabs = GetTabsForCommand(context_tab);
@@ -203,7 +203,7 @@
    // There are three cases for adding to a split.
    // 1. Selecting an inactive tab and making it a split with the active.
    // 2. Selecting active and inactive tab and creating a split
-@@ -3879,10 +3896,12 @@ void TabStripModel::ExecuteAddToNewSplit
+@@ -3885,10 +3902,12 @@ void TabStripModel::ExecuteAddToNewSplit
    // Remove the active tab from the tabs first since splitting is done
    // with the active tab. Case 3 is a special zero split case that creates a
    // new split tab and is inferred by the delegate.
@@ -220,7 +220,7 @@
  
    std::vector<int> indices = GetSortedIndicesForTabs(tabs);
  
-@@ -5318,6 +5337,9 @@ void TabStripModel::UpdateTabInSplitImpl
+@@ -5324,6 +5343,9 @@ void TabStripModel::UpdateTabInSplitImpl
    CHECK(split_tab_ptr);
    CHECK(update_tab_ptr);
    CHECK(split_tab_ptr->IsSplit());
@@ -230,7 +230,7 @@
    const split_tabs::SplitTabId split_id = split_tab_ptr->GetSplit().value();
  
    std::vector<tabs::TabInterface*> tabs_to_split =
-@@ -5751,12 +5773,15 @@ void TabStripModel::MoveTabToIndexImpl(
+@@ -5757,12 +5779,15 @@ void TabStripModel::MoveTabToIndexImpl(
      FixOpeners(initial_index);
    }
  
@@ -249,7 +249,7 @@
    } else {
      contents_data_->MoveTabRecursive(initial_index, final_index, group, pin);
    }
-@@ -6829,7 +6854,7 @@ void TabStripModel::CreateHistoricalSpli
+@@ -6835,7 +6860,7 @@ void TabStripModel::CreateHistoricalSpli
        }
      }
      for (const auto& [split_id, count] : split_closing_counts) {
@@ -321,7 +321,7 @@
      for (bool use_left_tab : {true, false}) {
 --- a/chrome/browser/ui/views/frame/browser_view.cc
 +++ b/chrome/browser/ui/views/frame/browser_view.cc
-@@ -2790,8 +2790,7 @@ void BrowserView::OnActiveTabChanged(con
+@@ -2249,8 +2249,7 @@ void BrowserView::OnActiveTabChanged(con
        GetWidget()->GetFocusManager()->ClearFocus();
      }
  
@@ -331,7 +331,7 @@
    }
  
    // Do this before updating InfoBarContainer as the InfoBarContainer may
-@@ -4322,7 +4321,7 @@ void BrowserView::OnSplitTabChanged(cons
+@@ -3783,7 +3782,7 @@ void BrowserView::OnSplitTabChanged(cons
            browser_->GetTabStripModel()->GetActiveTab();
  
        if (active_tab->GetSplit() == change.split_id) {
@@ -340,7 +340,7 @@
        }
        break;
      }
-@@ -5188,6 +5187,9 @@ void BrowserView::ShowSplitView(bool foc
+@@ -4648,6 +4647,9 @@ void BrowserView::ShowSplitView(bool foc
  
    std::vector<tabs::TabInterface*> split_tabs = split_data->ListTabs();
  
@@ -350,7 +350,7 @@
    for (size_t i = 0; tabs::TabInterface* tab : split_tabs) {
      multi_contents_view_->SetWebContentsAtIndex(tab->GetContents(), i++);
    }
-@@ -5237,7 +5239,13 @@ void BrowserView::UpdateActiveTabInSplit
+@@ -4697,7 +4699,13 @@ void BrowserView::UpdateActiveTabInSplit
    // However, there are cases where inactive tab can be activated without a
    // focus change e.g. using tab shortcuts and in these cases update focus.
    if (GetWidget()->IsActive() &&
@@ -365,7 +365,7 @@
      multi_contents_view_->GetActiveContentsView()->RequestFocus();
    }
  }
-@@ -5247,8 +5255,10 @@ bool BrowserView::IsTabChangeInSplitView
+@@ -4707,8 +4715,10 @@ bool BrowserView::IsTabChangeInSplitView
    return multi_contents_view_->IsInSplitView() &&
           multi_contents_view_->GetActiveContentsView()->web_contents() ==
               old_contents &&
@@ -378,7 +378,7 @@
  }
  
  void BrowserView::UpdateTabModalDialogHost() {
-@@ -5294,12 +5304,13 @@ void BrowserView::MaybeUpdateStoredFocus
+@@ -4754,12 +4764,13 @@ void BrowserView::MaybeUpdateStoredFocus
  }
  
  std::vector<ContentsWebView*> BrowserView::GetAllVisibleContentsWebViews() {
@@ -398,7 +398,7 @@
    }
    return contents_views;
  }
-@@ -6366,7 +6377,8 @@ bool BrowserView::MaybeUpdateSplitView(c
+@@ -5817,7 +5828,8 @@ bool BrowserView::MaybeUpdateSplitView(c
    if (updated_state) {
      split_tabs::SplitTabData* split_data =
          browser_->GetTabStripModel()->GetSplitData(new_tab->GetSplit().value());
@@ -736,7 +736,7 @@
    // See `SetTargetContentBounds()`.
 --- a/chrome/browser/ui/views/tabs/common/split_tab_view.cc
 +++ b/chrome/browser/ui/views/tabs/common/split_tab_view.cc
-@@ -155,31 +155,22 @@ int SplitTabView::GetCrossoverWidth() co
+@@ -170,31 +170,22 @@ int SplitTabView::GetCrossoverWidth() co
  
  std::optional<BrowserRootView::DropIndex> SplitTabView::GetLinkDropIndex(
      const gfx::Point& loc_in_view) {
@@ -782,7 +782,7 @@
  }
  
  void SplitTabView::ShowHover(TabStyle::ShowHoverStyle style) {
-@@ -305,7 +296,6 @@ views::ProposedLayout SplitTabView::Calc
+@@ -320,7 +311,6 @@ views::ProposedLayout SplitTabView::Calc
  
    // Layout children horizontally side-by-side in order.
    int x = 0;
@@ -790,7 +790,7 @@
    for (size_t i = 0; i < children.size(); ++i) {
      views::View* child = children[i];
      gfx::Rect bounds = gfx::Rect(child->GetPreferredSize());
-@@ -314,15 +304,11 @@ views::ProposedLayout SplitTabView::Calc
+@@ -329,15 +319,11 @@ views::ProposedLayout SplitTabView::Calc
  
      // Fill available width evenly if bounded.
      if (size_bounds.width().is_bounded()) {
@@ -810,7 +810,7 @@
      if (i < children.size() - 1) {
        x += bounds.width() - tab_overlap;
      } else {
-@@ -343,7 +329,7 @@ views::ProposedLayout SplitTabView::Calc
+@@ -358,7 +344,7 @@ views::ProposedLayout SplitTabView::Calc
  
    const auto children = collection_node_ ? collection_node_->GetDirectChildren()
                                           : TabCollectionNode::ChildViews();
@@ -819,7 +819,7 @@
      layouts.host_size = gfx::Size(0, 0);
      return layouts;
    }
-@@ -357,7 +343,7 @@ views::ProposedLayout SplitTabView::Calc
+@@ -372,7 +358,7 @@ views::ProposedLayout SplitTabView::Calc
    // fill available width. If unbounded or uncollapsed and both children fit on
    // one row they will share it, otherwise they will be stacked vertically.
    if (!size_bounds.width().is_bounded() ||
@@ -830,7 +830,7 @@
                 GetLayoutConstant(LayoutConstant::kVerticalTabMinWidth) *
 --- a/chrome/browser/ui/views/tabs/tab.cc
 +++ b/chrome/browser/ui/views/tabs/tab.cc
-@@ -1557,7 +1557,7 @@ void Tab::CloseButtonPressed(const ui::E
+@@ -1587,7 +1587,7 @@ void Tab::CloseButtonPressed(const ui::E
  
    const std::vector<Tab*>& tabs_in_split = controller()->GetTabsInSplit(this);
    if (tabs_in_split.size() > 0) {

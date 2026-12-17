@@ -1,6 +1,6 @@
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -19756,6 +19756,60 @@ Please help our engineers fix this probl
+@@ -19808,6 +19808,60 @@ Please help our engineers fix this probl
      <message name="IDS_ON_DEVICE_MODEL_CATEGORY_LIVE_TRANSCRIPTION_DESCRIPTION" translateable="false" desc="Short description for the live transcription on-device AI capability in Settings.">
        Transcribes speech to text in real time
      </message>
@@ -114,7 +114,7 @@
      public_deps = [
 --- a/chrome/browser/ui/views/BUILD.gn
 +++ b/chrome/browser/ui/views/BUILD.gn
-@@ -1538,9 +1538,13 @@ source_set("find_bar_views") {
+@@ -1540,9 +1540,13 @@ source_set("find_bar_views") {
      "//chrome/browser/ui/browser_window",
      "//chrome/browser/ui/color:color_headers",
      "//chrome/browser/ui/find_bar",
@@ -2253,7 +2253,7 @@
 +#endif  // CHROME_COMMON_IMAGE_MATCH_THUMBNAIL_H_
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -3017,7 +3017,10 @@ source_set("browser") {
+@@ -3020,7 +3020,10 @@ source_set("browser") {
        "//url",
      ]
    } else {

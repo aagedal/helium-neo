@@ -3903,7 +3903,7 @@
    registry->RegisterBooleanPref(prefs::kShowZoomIndicator, true);
 --- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
 +++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
-@@ -330,6 +330,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
+@@ -331,6 +331,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
        settings_api::PrefType::kBoolean;
    (*s_allowlist)[::prefs::kHeliumPersistentPins] =
        settings_api::PrefType::kBoolean;
@@ -3955,7 +3955,7 @@
        <message name="IDS_HELIUM_MOBILE_PREVIEW_FULL_HEIGHT" desc="Toggle mobile emulation with the full pane height.">Mobile preview (402 wide, full height)</message>
 --- a/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
 +++ b/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
-@@ -276,6 +276,7 @@
+@@ -277,6 +277,7 @@
  #include "chrome/browser/ui/safety_hub/revoked_permissions_service_factory.h"
  #include "chrome/browser/ui/signin/dice_migration_service_factory.h"
  #include "chrome/browser/ui/tabs/archived_tabs_service_factory.h"
@@ -3963,7 +3963,7 @@
  #include "chrome/browser/ui/tabs/pinned_tab_service_factory.h"
  #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model_factory.h"
  #include "chrome/browser/ui/toolbar/toolbar_actions_model_factory.h"
-@@ -1297,6 +1298,7 @@ void ChromeBrowserMainExtraPartsProfiles
+@@ -1298,6 +1299,7 @@ void ChromeBrowserMainExtraPartsProfiles
    PersonalContextServiceFactory::GetInstance();
  #if !BUILDFLAG(IS_ANDROID)
    ArchivedTabsServiceFactory::GetInstance();
@@ -4115,14 +4115,26 @@
              .CreateInstance<tabs::VerticalTabStripStateControllerImpl>(
 --- a/chrome/browser/ui/browser_tabrestore.h
 +++ b/chrome/browser/ui/browser_tabrestore.h
-@@ -78,7 +78,9 @@ content::WebContents* AddDeferredTab(Bro
-                                      const GURL& url,
-                                      const std::u16string& title,
-                                      int tab_index,
--                                     bool pin);
-+                                     bool pin,
-+                                     const std::string& container_id = {},
-+                                     const std::string& space_id = {});
+@@ -76,13 +76,15 @@ content::WebContents* AddRestoredTab(
+ // it's empty, and isn't loaded until it's activated. If pin is true, the tab
+ // is pinned. Returns the WebContents of the tab.
+ // The tab uses storage_partition_config's storage partition, if given.
+-content::WebContents* AddDeferredTab(BrowserWindowInterface* browser,
+-                                     const GURL& url,
+-                                     const std::u16string& title,
+-                                     int tab_index,
+-                                     bool pin,
+-                                     const content::StoragePartitionConfig*
+-                                         storage_partition_config);
++content::WebContents* AddDeferredTab(
++    BrowserWindowInterface* browser,
++    const GURL& url,
++    const std::u16string& title,
++    int tab_index,
++    bool pin,
++    const content::StoragePartitionConfig* storage_partition_config,
++    const std::string& container_id = {},
++    const std::string& space_id = {});
  
  // Replaces the state of the currently selected tab with the session
  // history restored from the SessionRestore and TabRestoreService systems.
@@ -4145,11 +4157,11 @@
 -      content::CreateMapWithDefaultSessionStorageNamespace(
 -          browser->GetProfile(), session_storage_namespace);
    WebContents::CreateParams create_params(browser->GetProfile());
-   // Tabs from a container go back into it. WebUI gets its SiteInstance when
-   // it navigates, see https://crrev.com/c/8287626.
-@@ -95,6 +94,30 @@ std::unique_ptr<WebContents> CreateResto
-               *storage_partition_config);
-     }
+   // Tabs from a container go back into it. WebUI gets its site when it
+   // navigates, see https://crrev.com/c/8287626.
+@@ -101,6 +100,30 @@ std::unique_ptr<WebContents> CreateResto
+             browser->GetProfile(), assign_site ? url : GURL(),
+             *storage_partition_config);
    }
 +  content::SessionStorageNamespaceHandleMap session_storage_namespace_map;
 +  if (!create_params.site_instance) {
@@ -4178,7 +4190,7 @@
    create_params.initially_hidden = initially_hidden;
    create_params.desired_renderer_state =
        WebContents::CreateParams::kNoRendererProcess;
-@@ -113,6 +136,8 @@ std::unique_ptr<WebContents> CreateResto
+@@ -119,6 +142,8 @@ std::unique_ptr<WebContents> CreateResto
        web_contents.get(), extra_data);
    helium_pins::HeliumPinsTabController::StashRestoredState(web_contents.get(),
                                                             extra_data);
@@ -4187,18 +4199,33 @@
  
    std::vector<std::unique_ptr<NavigationEntry>> entries =
        ContentSerializedNavigationBuilder::ToNavigationEntries(
-@@ -336,11 +361,22 @@ WebContents* AddDeferredTab(BrowserWindo
-                             const GURL& url,
-                             const std::u16string& title,
-                             int tab_index,
--                            bool pin) {
-+                            bool pin,
-+                            const std::string& container_id,
-+                            const std::string& space_id) {
+@@ -338,13 +363,15 @@ WebContents* AddRestoredTab(
+       from_session_restore, is_active_browser, load_policy);
+ }
+ 
+-WebContents* AddDeferredTab(BrowserWindowInterface* browser,
+-                            const GURL& url,
+-                            const std::u16string& title,
+-                            int tab_index,
+-                            bool pin,
+-                            const content::StoragePartitionConfig*
+-                                storage_partition_config) {
++WebContents* AddDeferredTab(
++    BrowserWindowInterface* browser,
++    const GURL& url,
++    const std::u16string& title,
++    int tab_index,
++    bool pin,
++    const content::StoragePartitionConfig* storage_partition_config,
++    const std::string& container_id,
++    const std::string& space_id) {
    SerializedNavigationEntry navigation;
    navigation.set_index(0);
    navigation.set_virtual_url(url);
-   navigation.set_title(title);
+@@ -356,6 +383,16 @@ WebContents* AddDeferredTab(BrowserWindo
+          storage_partition_config->partition_name()});
+   }
+ 
 +  std::map<std::string, std::string> extra_data;
 +  // Always record kRestoredContainerIdKey (even when empty for Default) so
 +  // ResolveRestoredContainerId() does not fall back to the active Space's
@@ -4208,10 +4235,11 @@
 +    extra_data[helium_spaces::HeliumSpacesTabController::kSpaceIdKey] =
 +        space_id;
 +  }
++
    return AddRestoredTab(
        browser, base::span_from_ref(navigation), tab_index,
        /*selected_navigation=*/0, /*extension_app_id=*/std::string(),
-@@ -348,7 +384,7 @@ WebContents* AddDeferredTab(BrowserWindo
+@@ -363,7 +400,7 @@ WebContents* AddDeferredTab(BrowserWindo
        /*last_active_time_ticks=*/base::TimeTicks(),
        /*last_active_time=*/base::Time(), /*storage_namespace=*/nullptr,
        /*user_agent_override=*/sessions::SerializedUserAgentOverride(),
@@ -4274,7 +4302,7 @@
  
    WebContents::CreateParams create_params(
        params.browser->GetProfile(), initial_site_instance_for_new_contents);
-@@ -889,6 +919,7 @@ base::WeakPtr<content::NavigationHandle>
+@@ -890,6 +920,7 @@ base::WeakPtr<content::NavigationHandle>
    // target browser. This must happen before GetBrowserAndTabForDisposition()
    // has a chance to replace |params->browser| with another one, but after the
    // above check that relies on the original source_contents value.
@@ -4282,7 +4310,7 @@
    if (!params->source_contents && params->browser) {
      params->source_contents =
          params->browser->GetTabStripModel()->GetActiveWebContents();
-@@ -1086,8 +1117,14 @@ base::WeakPtr<content::NavigationHandle>
+@@ -1087,8 +1118,14 @@ base::WeakPtr<content::NavigationHandle>
      if (params->source_contents &&
          ((params->tabstrip_add_types & AddTabTypes::ADD_INHERIT_OPENER) ||
           params->user_gesture)) {
@@ -4299,7 +4327,7 @@
      }
    }
  
-@@ -1125,8 +1162,15 @@ base::WeakPtr<content::NavigationHandle>
+@@ -1126,8 +1163,15 @@ base::WeakPtr<content::NavigationHandle>
          if (params->source_contents &&
              ((params->tabstrip_add_types & AddTabTypes::ADD_INHERIT_OPENER) ||
               params->user_gesture)) {
@@ -4317,7 +4345,7 @@
          }
          contents_to_navigate_or_insert = tab_to_insert->GetContents();
  
-@@ -1143,6 +1187,55 @@ base::WeakPtr<content::NavigationHandle>
+@@ -1144,6 +1188,55 @@ base::WeakPtr<content::NavigationHandle>
          // same as the source.
          DCHECK(params->source_contents);
          contents_to_navigate_or_insert = params->source_contents;
@@ -4469,7 +4497,7 @@
              std::move(params), waap::NewWindowCreationSource::kSessionRestore);
 --- a/chrome/browser/ui/tabs/BUILD.gn
 +++ b/chrome/browser/ui/tabs/BUILD.gn
-@@ -521,6 +521,13 @@ if (!is_android) {
+@@ -522,6 +522,13 @@ if (!is_android) {
        "helium_pins_service.h",
        "helium_pins_tab_controller.h",
        "helium_pins_util.h",
@@ -4483,7 +4511,7 @@
        "horizontal_tab_strip_metrics.h",
        "hover_tab_selector.h",
        "new_tab_grouping_user_data.h",
-@@ -600,6 +607,13 @@ if (!is_android) {
+@@ -601,6 +608,13 @@ if (!is_android) {
        "helium_pins_service.cc",
        "helium_pins_tab_controller.cc",
        "helium_pins_util.cc",
@@ -4497,15 +4525,15 @@
        "horizontal_tab_strip_metrics.cc",
        "hover_tab_selector.cc",
        "other_device_tabs_sub_menu_model.cc",
-@@ -643,6 +657,7 @@ if (!is_android) {
-       "//brave/browser/containers",
+@@ -645,6 +659,7 @@ if (!is_android) {
+       "//brave/components/containers/content/browser",
        "//brave/components/containers/core/common",
        "//chrome/app:command_ids",
 +      "//chrome/app:generated_resources",
        "//chrome/app/vector_icons",
        "//chrome/browser:browser_process",
        "//chrome/browser:chained_back_navigation_tracker",
-@@ -750,6 +765,7 @@ if (!is_android) {
+@@ -752,6 +767,7 @@ if (!is_android) {
        "//chrome/browser/ui/commerce",
        "//chrome/browser/ui/context_highlight",
        "//chrome/browser/ui/contextual_search",
@@ -4513,20 +4541,9 @@
        "//chrome/browser/ui/find_bar",
        "//chrome/browser/ui/helium:helium_layout_state_controller",
        "//chrome/browser/ui/interaction",
---- a/content/browser/browsing_instance.cc
-+++ b/content/browser/browsing_instance.cc
-@@ -79,7 +79,7 @@ scoped_refptr<SiteInstanceImpl> Browsing
-   // `instance` is for a guest, we should always set the site to ensure that it
-   // carries guest information contained within SiteInfo.
-   if (SiteInstanceImpl::ShouldAssignSiteForUrlInfo(url_info) ||
--      isolation_context_.is_guest()) {
-+      isolation_context_.is_guest() || is_fixed_storage_partition_) {
-     if (base::FeatureList::IsEnabled(features::kPrecomputeSiteInfo)) {
-       instance->SetSiteInfoAndOriginalUrl(site_info, url_info.url);
-     } else {
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -1876,6 +1876,11 @@ ChromeContentBrowserClient::GetStoragePa
+@@ -1886,6 +1886,11 @@ ChromeContentBrowserClient::GetStoragePa
  
  bool ChromeContentBrowserClient::ShouldInheritStoragePartition(
      const content::StoragePartitionConfig& partition_config) {
