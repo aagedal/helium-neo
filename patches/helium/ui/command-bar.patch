@@ -2281,7 +2281,7 @@
  #include "chrome/browser/ui/views/frame/top_controls_slide_controller.h"
  #include "chrome/browser/ui/views/frame/vertical_tab_strip_background_blur_backdrop.h"
  #include "chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h"
-@@ -2619,6 +2620,13 @@ void BrowserView::SetFocusToLocationBar(
+@@ -2625,6 +2626,13 @@ void BrowserView::SetFocusToLocationBar(
      return;
    }
  
