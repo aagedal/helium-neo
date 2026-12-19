@@ -1,0 +1,2802 @@
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -413,6 +413,22 @@ are declared in tools/grit/grit_args.gni
+       <message name="IDS_HELIUM_PAGE_MEDIA_SAVING_PROGRESS" desc="Status shown while saving selected media assets with context metadata.">Saving <ph name="DONE">$1<ex>2</ex></ph> of <ph name="TOTAL">$2<ex>5</ex></ph>…</message>
+       <message name="IDS_HELIUM_PAGE_MEDIA_SAVED_SUMMARY" desc="Status shown after saving selected media assets with context metadata.">Saved <ph name="SUCCEEDED">$1<ex>5</ex></ph> of <ph name="TOTAL">$2<ex>5</ex></ph> with context</message>
+       <message name="IDS_HELIUM_PAGE_MEDIA_URL_COPIED" desc="Status shown after copying a media URL to the clipboard.">Media URL copied</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_SEGMENTS_SUBTITLE" desc="Subtitle on a grouped HLS TS stream card showing how many segments were observed."><ph name="COUNT">$1<ex>42</ex></ph> segments</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_REWRAP_MP4" desc="Toggle chip enabling lossless MP4 rewrapping for HLS downloads via system FFmpeg.">HLS → MP4 (FFmpeg)</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_REWRAP_MP4_TIP" desc="Tooltip explaining the HLS to MP4 FFmpeg rewrap toggle.">Rewrap merged HLS streams to MP4 using system FFmpeg without re-encoding</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_RAW_TS" desc="Toggle chip selecting direct C++ TS concatenation for HLS downloads without FFmpeg.">HLS → Raw TS</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_RAW_TS_TIP" desc="Tooltip explaining direct C++ HLS segment concatenation.">Concatenate HLS segments directly as a unified .ts file without FFmpeg</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOAD_MP4" desc="Context menu action downloading and rewrapping an HLS stream into MP4 using system FFmpeg.">Download &amp; Rewrap as MP4 (FFmpeg)</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOAD_TS" desc="Context menu action downloading and concatenating an HLS stream into a unified TS file.">Download &amp; Merge as TS</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOAD_MP4_NEEDS_FFMPEG" desc="Disabled context menu hint noting FFmpeg enables direct MP4 rewrapping.">Rewrap as MP4 (install FFmpeg to enable)</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_FETCHING_PLAYLIST" desc="Status shown while fetching an HLS playlist.">Fetching HLS playlist…</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOADING_PROGRESS" desc="Status shown while downloading HLS segments.">Downloading HLS: <ph name="DONE">$1<ex>12</ex></ph> / <ph name="TOTAL">$2<ex>80</ex></ph> segments…</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_MERGING" desc="Status shown while concatenating downloaded HLS segments.">Merging HLS segments…</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_REWRAPPING" desc="Status shown while rewrapping a merged HLS stream to MP4 with FFmpeg.">Rewrapping HLS to MP4 with FFmpeg…</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_SAVED" desc="Status shown after saving a merged HLS video."><ph name="FILE">$1<ex>video.mp4</ex></ph> saved</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_SAVED_FALLBACK" desc="Status shown when FFmpeg rewrap failed and the concatenated TS file was saved instead.">Saved <ph name="FILE">$1<ex>video.ts</ex></ph> (FFmpeg rewrap failed)</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_ENCRYPTED" desc="Error status when an HLS stream uses encryption.">Encrypted HLS stream is not supported</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_FAILED" desc="Error status when an HLS stream download fails.">Failed to download HLS stream</message>
+       <message name="IDS_HELIUM_MOBILE_PREVIEW_FULL_HEIGHT" desc="Toggle mobile emulation with the full pane height.">Mobile preview (402 wide, full height)</message>
+       <message name="IDS_HELIUM_MOBILE_PREVIEW" desc="Toggle clean mobile device emulation for this tab.">Mobile preview (402 × 874)</message>
+       <message name="IDS_HELIUM_CREATE_PREVIEW_WORKSPACE" desc="Create a pinned tab group containing desktop and mobile copies of this page.">Create desktop/mobile workspace</message>
+--- a/chrome/browser/ui/views/sharing_hub/screenshot/image_context_save.cc
++++ b/chrome/browser/ui/views/sharing_hub/screenshot/image_context_save.cc
+@@ -491,15 +491,7 @@ void SaveImageWithContext(
+   Profile* profile =
+       Profile::FromBrowserContext(web_contents->GetBrowserContext());
+   const PrefService* prefs = profile->GetPrefs();
+-  DownloadPrefs* download_prefs = DownloadPrefs::FromBrowserContext(profile);
+-  base::FilePath directory =
+-      download_prefs->IsDownloadPathManaged()
+-          ? download_prefs->DownloadPath()
+-          : prefs->GetFilePath(kSavedImageDirectoryPref);
+-  if (directory.empty() || !directory.IsAbsolute() ||
+-      directory.ReferencesParent()) {
+-    directory = download_prefs->DownloadPath();
+-  }
++  base::FilePath directory = ResolveSavedMediaDirectory(profile);
+ 
+   auto image = base::MakeRefCounted<SavedImageContext>();
+   ImageContext& context = image->context;
+@@ -571,4 +563,53 @@ void UpdateSavedImage(scoped_refptr<Save
+       base::BindOnce(&Stored, std::move(image), std::move(done)));
+ }
+ 
++base::FilePath ResolveSavedMediaDirectory(Profile* profile) {
++  const PrefService* prefs = profile->GetPrefs();
++  DownloadPrefs* download_prefs = DownloadPrefs::FromBrowserContext(profile);
++  base::FilePath directory =
++      download_prefs->IsDownloadPathManaged()
++          ? download_prefs->DownloadPath()
++          : prefs->GetFilePath(kSavedImageDirectoryPref);
++  if (directory.empty() || !directory.IsAbsolute() ||
++      directory.ReferencesParent()) {
++    directory = download_prefs->DownloadPath();
++  }
++  return directory;
++}
++
++void WriteContextSidecarForSavedFile(Profile* profile,
++                                     const base::FilePath& file_path,
++                                     const GURL& media_url,
++                                     const GURL& page_url,
++                                     const std::u16string& page_title,
++                                     base::OnceCallback<void(bool)> done) {
++  const PrefService* prefs = profile->GetPrefs();
++  auto image = base::MakeRefCounted<SavedImageContext>();
++  image->path = file_path;
++  ImageContext& context = image->context;
++  context.page_url = AddressForRecord(page_url);
++  context.page_title = base::UTF16ToUTF8(page_title);
++  if (media_url.SchemeIsHTTPOrHTTPS()) {
++    context.image_url = AddressForRecord(media_url);
++  }
++  context.software =
++      "Helium Neo / Chromium " + std::string(version_info::GetVersionNumber());
++  image->site = ScreenshotPlatformName(page_url);
++  if (image->site.empty() && page_url.SchemeIsHTTPOrHTTPS()) {
++    image->site = page_url.host();
++    if (image->site.starts_with("www.")) {
++      image->site.erase(0, 4);
++    }
++  }
++  context.source = image->site.empty() ? context.page_url
++                                       : image->site + " / " + context.page_url;
++  image->language =
++      static_cast<ScreenshotTextLanguage>(GetScreenshotTextLanguage(prefs));
++  image->sidecar_for_other_formats = true;
++  context.saved_at = base::TimeFormatAsIso8601(base::Time::Now());
++  context.description = Describe(*image);
++  image->info.container = XmpContainer::kNone;
++  UpdateSavedImage(std::move(image), std::move(done));
++}
++
+ }  // namespace sharing_hub
+--- a/chrome/browser/ui/views/sharing_hub/screenshot/image_context_save.h
++++ b/chrome/browser/ui/views/sharing_hub/screenshot/image_context_save.h
+@@ -18,6 +18,7 @@
+ #include "chrome/browser/ui/views/sharing_hub/screenshot/screenshot_documentation.h"
+ 
+ class GURL;
++class Profile;
+ 
+ namespace content {
+ class WebContents;
+@@ -106,6 +107,20 @@ void SaveImageWithContext(
+ void UpdateSavedImage(scoped_refptr<SavedImageContext> image,
+                       base::OnceCallback<void(bool)> done);
+ 
++// Returns the target directory configured for saved media with context
++// (falling back to the profile's default download directory).
++base::FilePath ResolveSavedMediaDirectory(Profile* profile);
++
++// Writes a Helium Neo XMP context sidecar alongside an already-saved local
++// media file (e.g. a merged HLS video), then runs `done` with whether it
++// succeeded.
++void WriteContextSidecarForSavedFile(Profile* profile,
++                                     const base::FilePath& file_path,
++                                     const GURL& media_url,
++                                     const GURL& page_url,
++                                     const std::u16string& page_title,
++                                     base::OnceCallback<void(bool)> done);
++
+ }  // namespace sharing_hub
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_SHARING_HUB_SCREENSHOT_IMAGE_CONTEXT_SAVE_H_
+--- a/chrome/browser/ui/views/side_panel/BUILD.gn
++++ b/chrome/browser/ui/views/side_panel/BUILD.gn
+@@ -13,6 +13,8 @@ source_set("page_media_asset") {
+     "page_media/page_media_asset.cc",
+     "page_media/page_media_asset.h",
+     "page_media/page_media_extract_script.h",
++    "page_media/page_media_hls.cc",
++    "page_media/page_media_hls.h",
+   ]
+   public_deps = [
+     "//base",
+@@ -68,6 +70,8 @@ source_set("side_panel") {
+     "history_clusters/history_clusters_side_panel_coordinator.h",
+     "history_clusters/history_clusters_tab_helper.cc",
+     "history_clusters/history_clusters_tab_helper.h",
++    "page_media/page_media_hls_downloader.cc",
++    "page_media/page_media_hls_downloader.h",
+     "page_media/page_media_side_panel_coordinator.cc",
+     "page_media/page_media_side_panel_coordinator.h",
+     "page_media/page_media_side_panel_view.cc",
+--- a/chrome/browser/ui/views/side_panel/page_media/page_media_asset.cc
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_asset.cc
+@@ -11,6 +11,7 @@
+ #include <string>
+ #include <string_view>
+ #include <unordered_map>
++#include <unordered_set>
+ #include <utility>
+ #include <vector>
+ 
+@@ -18,6 +19,7 @@
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/string_split.h"
+ #include "base/strings/string_util.h"
++#include "chrome/browser/ui/views/side_panel/page_media/page_media_hls.h"
+ #include "url/url_constants.h"
+ 
+ namespace page_media {
+@@ -449,9 +451,13 @@ std::string FormatLabelForAsset(const GU
+     return "MOV";
+   }
+   if (lower_mime == "application/x-mpegurl" ||
+-      lower_mime == "application/vnd.apple.mpegurl") {
++      lower_mime == "application/vnd.apple.mpegurl" ||
++      IsHlsPlaylistMimeType(lower_mime)) {
+     return "HLS";
+   }
++  if (IsHlsSegmentMimeType(lower_mime)) {
++    return "TS";
++  }
+ 
+   if (url.SchemeIs(url::kDataScheme)) {
+     const std::string_view spec = url.spec();
+@@ -495,6 +501,9 @@ std::string FormatLabelForAsset(const GU
+   if (ext == "m3u8") {
+     return "HLS";
+   }
++  if (ext == "ts" || ext == "m2ts" || ext == "mts") {
++    return "TS";
++  }
+ 
+   // Check common query-string format hints (e.g. ?format=jpg or stp=dst-webp).
+   if (url.has_query()) {
+@@ -543,7 +552,17 @@ std::string FilenameForAsset(const GURL&
+ 
+ std::vector<PageMediaAsset> MergeAndRankCandidates(
+     std::vector<PageMediaCandidate> candidates) {
++  bool has_hls_playlist = false;
++  for (const PageMediaCandidate& c : candidates) {
++    if (c.kind == MediaKind::kVideo &&
++        (IsHlsPlaylistUrl(c.url) || IsHlsPlaylistMimeType(c.mime_type))) {
++      has_hls_playlist = true;
++      break;
++    }
++  }
++
+   std::vector<PageMediaCandidate> valid;
++  std::vector<PageMediaCandidate> hls_segments;
+   valid.reserve(candidates.size());
+   for (auto& candidate : candidates) {
+     candidate.url = NormalizeMediaUrl(candidate.url);
+@@ -556,10 +575,21 @@ std::vector<PageMediaAsset> MergeAndRank
+         candidate.poster_url = GURL();
+       }
+     }
++    const bool is_segment =
++        candidate.is_hls_segment ||
++        (candidate.kind == MediaKind::kVideo &&
++         (IsHlsSegmentMimeType(candidate.mime_type) ||
++          IsHlsSegmentUrl(candidate.url)));
++    if (is_segment) {
++      if (!has_hls_playlist) {
++        hls_segments.push_back(std::move(candidate));
++      }
++      continue;
++    }
+     valid.push_back(std::move(candidate));
+   }
+ 
+-  if (valid.empty()) {
++  if (valid.empty() && hls_segments.empty()) {
+     return {};
+   }
+ 
+@@ -722,6 +752,10 @@ std::vector<PageMediaAsset> MergeAndRank
+     asset.variant_count = static_cast<int>(unique_urls.size());
+     asset.format_label =
+         FormatLabelForAsset(asset.url, asset.mime_type, asset.kind);
++    asset.is_hls_stream =
++        asset.kind == MediaKind::kVideo &&
++        (asset.format_label == "HLS" || IsHlsPlaylistUrl(asset.url) ||
++         IsHlsPlaylistMimeType(asset.mime_type));
+     asset.filename = FilenameForAsset(asset.url, asset.format_label, asset.kind);
+     asset.id = CanonicalAssetKey(asset.url, asset.kind);
+ 
+@@ -749,6 +783,75 @@ std::vector<PageMediaAsset> MergeAndRank
+     assets.push_back(std::move(asset));
+   }
+ 
++  // When no .m3u8 playlist was seen, collapse observed .ts/.m4s segments from
++  // the same stream directory into a single mergeable video asset instead of
++  // flooding the sidebar with one card per segment.
++  if (!hls_segments.empty()) {
++    std::unordered_map<std::string, std::vector<size_t>> seg_groups;
++    std::vector<std::string> group_order;
++    for (size_t i = 0; i < hls_segments.size(); ++i) {
++      std::string gkey = HlsSegmentGroupKey(hls_segments[i].url);
++      if (gkey.empty()) {
++        gkey = hls_segments[i].url.spec();
++      }
++      auto [it, inserted] = seg_groups.emplace(gkey, std::vector<size_t>{});
++      if (inserted) {
++        group_order.push_back(gkey);
++      }
++      it->second.push_back(i);
++    }
++
++    for (const std::string& gkey : group_order) {
++      const std::vector<size_t>& idxs = seg_groups[gkey];
++      std::vector<GURL> unique_seg_urls;
++      std::unordered_set<std::string> seen;
++      int64_t total_bytes = 0;
++      int min_order = hls_segments[idxs.front()].order;
++      FrameId frame_id;
++      std::string mime_type;
++
++      for (size_t idx : idxs) {
++        const PageMediaCandidate& seg = hls_segments[idx];
++        min_order = std::min(min_order, seg.order);
++        if (!frame_id.is_valid() && seg.frame_id.is_valid()) {
++          frame_id = seg.frame_id;
++        }
++        if (mime_type.empty() && !seg.mime_type.empty()) {
++          mime_type = seg.mime_type;
++        }
++        if (seen.insert(seg.url.spec()).second) {
++          unique_seg_urls.push_back(seg.url);
++          if (seg.byte_size > 0) {
++            total_bytes += seg.byte_size;
++          }
++        }
++      }
++
++      if (unique_seg_urls.empty()) {
++        continue;
++      }
++      std::sort(unique_seg_urls.begin(), unique_seg_urls.end(),
++                NaturalSegmentUrlLess);
++
++      PageMediaAsset asset;
++      asset.id = "v:hls-ts:" + gkey;
++      asset.url = unique_seg_urls.front();
++      asset.kind = MediaKind::kVideo;
++      asset.source = MediaSource::kNetwork;
++      asset.byte_size = total_bytes;
++      asset.mime_type = mime_type.empty() ? "video/mp2t" : mime_type;
++      asset.format_label = "TS";
++      asset.filename = FilenameForAsset(asset.url, asset.format_label,
++                                        MediaKind::kVideo);
++      asset.is_hls_stream = true;
++      asset.hls_segment_urls = std::move(unique_seg_urls);
++      asset.variant_count = static_cast<int>(asset.hls_segment_urls.size());
++      asset.order = min_order;
++      asset.frame_id = frame_id;
++      assets.push_back(std::move(asset));
++    }
++  }
++
+   // Keep original discovery order as the baseline.
+   SortAssets(assets, SortOrder::kPageOrder);
+   return assets;
+--- a/chrome/browser/ui/views/side_panel/page_media/page_media_asset.h
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_asset.h
+@@ -72,6 +72,8 @@ struct PageMediaCandidate {
+ 
+   // True if this specific URL is currently displayed in a DOM <img>/<video>.
+   bool is_rendered_dom = false;
++  // True if this candidate is an individual HLS media segment (.ts/.m4s).
++  bool is_hls_segment = false;
+ 
+   int width = 0;
+   int height = 0;
+@@ -123,10 +125,20 @@ struct PageMediaAsset {
+   bool higher_quality_from_code = false;
+   bool from_dom = false;
+   bool dimensions_estimated = false;
++  // True when this asset is an HLS playlist (.m3u8) or a collapsed group of
++  // observed MPEG-TS/fMP4 segments that can be downloaded and merged.
++  bool is_hls_stream = false;
++  // Populated when no .m3u8 playlist was observed and individual .ts/.m4s
++  // segments were collapsed into one downloadable stream asset.
++  std::vector<GURL> hls_segment_urls;
+   int variant_count = 1;
+   int order = 0;
+   FrameId frame_id;
+ 
++  bool is_mergeable_hls() const {
++    return is_hls_stream || !hls_segment_urls.empty();
++  }
++
+   int64_t pixel_area() const {
+     return static_cast<int64_t>(width) * static_cast<int64_t>(height);
+   }
+--- a/chrome/browser/ui/views/side_panel/page_media/page_media_asset_unittest.cc
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_asset_unittest.cc
+@@ -7,6 +7,14 @@
+ #include <string>
+ #include <vector>
+ 
++#include "base/command_line.h"
++#include "base/files/file_path.h"
++#include "base/files/file_util.h"
++#include "base/files/scoped_temp_dir.h"
++#include "base/process/launch.h"
++#include "base/process/process.h"
++#include "base/time/time.h"
++#include "chrome/browser/ui/views/side_panel/page_media/page_media_hls.h"
+ #include "testing/gtest/include/gtest/gtest.h"
+ #include "url/gurl.h"
+ 
+@@ -211,5 +219,246 @@ TEST(PageMediaAssetTest, TypeAndSearchFi
+   EXPECT_EQ(list[1].filename, "harbour.webp");
+ }
+ 
++TEST(PageMediaHlsTest, ParsesMasterPlaylistAndSelectsBestVariantWithAudio) {
++  const std::string content =
++      "#EXTM3U\n"
++      "#EXT-X-VERSION:4\n"
++      "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aac\",NAME=\"English\","
++      "DEFAULT=YES,URI=\"audio/en.m3u8\"\n"
++      "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aac\",NAME=\"Norwegian\","
++      "DEFAULT=NO,URI=\"audio/no.m3u8\"\n"
++      "#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360,AUDIO=\"aac\"\n"
++      "360p/index.m3u8\n"
++      "#EXT-X-STREAM-INF:BANDWIDTH=4500000,RESOLUTION=1920x1080,"
++      "CODECS=\"avc1.640028,mp4a.40.2\",AUDIO=\"aac\"\n"
++      "1080p/index.m3u8\n"
++      "#EXT-X-STREAM-INF:BANDWIDTH=2400000,RESOLUTION=1280x720,AUDIO=\"aac\"\n"
++      "720p/index.m3u8\n";
++
++  const GURL base_url("https://cdn.example.com/videos/clip42/master.m3u8");
++  const HlsPlaylist parsed = ParseHlsPlaylist(content, base_url);
++  EXPECT_TRUE(parsed.valid);
++  EXPECT_TRUE(parsed.is_master);
++  EXPECT_FALSE(parsed.encrypted);
++  ASSERT_EQ(parsed.variants.size(), 3u);
++  ASSERT_EQ(parsed.audio_renditions.size(), 2u);
++
++  const auto best = SelectBestHlsVariant(parsed);
++  ASSERT_TRUE(best.has_value());
++  EXPECT_EQ(best->media_playlist_url,
++            GURL("https://cdn.example.com/videos/clip42/1080p/index.m3u8"));
++  EXPECT_EQ(best->audio_playlist_url,
++            GURL("https://cdn.example.com/videos/clip42/audio/en.m3u8"));
++  EXPECT_EQ(best->width, 1920);
++  EXPECT_EQ(best->height, 1080);
++  EXPECT_EQ(best->bandwidth, 4500000);
++}
++
++TEST(PageMediaHlsTest, ParsesMediaPlaylistWithByteRangesAndMap) {
++  const std::string content =
++      "#EXTM3U\r\n"
++      "#EXT-X-TARGETDURATION:6\r\n"
++      "#EXT-X-KEY:METHOD=NONE\r\n"
++      "#EXT-X-MAP:URI=\"init.mp4\",BYTERANGE=\"720@0\"\r\n"
++      "#EXTINF:6.000,\r\n"
++      "#EXT-X-BYTERANGE:1000@720\r\n"
++      "stream.m4s\r\n"
++      "#EXTINF:4.500,\r\n"
++      "#EXT-X-BYTERANGE:1500\r\n"
++      "stream.m4s\r\n"
++      "#EXT-X-ENDLIST\r\n";
++
++  const GURL base_url("https://cdn.example.com/hls/720p.m3u8");
++  const HlsPlaylist parsed = ParseHlsPlaylist(content, base_url);
++  EXPECT_TRUE(parsed.valid);
++  EXPECT_FALSE(parsed.is_master);
++  EXPECT_TRUE(parsed.is_vod);
++  EXPECT_TRUE(parsed.is_fmp4);
++  EXPECT_FALSE(parsed.encrypted);
++  EXPECT_NEAR(parsed.total_duration_seconds, 10.5, 0.01);
++  ASSERT_TRUE(parsed.init_segment.has_value());
++  EXPECT_EQ(parsed.init_segment->url,
++            GURL("https://cdn.example.com/hls/init.mp4"));
++  ASSERT_TRUE(parsed.init_segment->byte_range.has_value());
++  EXPECT_EQ(parsed.init_segment->byte_range->offset, 0);
++  EXPECT_EQ(parsed.init_segment->byte_range->length, 720);
++  ASSERT_EQ(parsed.segments.size(), 2u);
++  ASSERT_TRUE(parsed.segments[0].byte_range.has_value());
++  EXPECT_EQ(parsed.segments[0].byte_range->offset, 720);
++  EXPECT_EQ(parsed.segments[0].byte_range->length, 1000);
++  ASSERT_TRUE(parsed.segments[1].byte_range.has_value());
++  EXPECT_EQ(parsed.segments[1].byte_range->offset, 1720);
++  EXPECT_EQ(parsed.segments[1].byte_range->length, 1500);
++}
++
++TEST(PageMediaHlsTest, FlagsEncryptedMediaPlaylists) {
++  const std::string content =
++      "#EXTM3U\n"
++      "#EXT-X-KEY:METHOD=AES-128,URI=\"https://cdn.example.com/key.bin\"\n"
++      "#EXTINF:5.0,\n"
++      "seg0.ts\n"
++      "#EXT-X-ENDLIST\n";
++
++  const HlsPlaylist parsed = ParseHlsPlaylist(
++      content, GURL("https://cdn.example.com/hls/index.m3u8"));
++  EXPECT_TRUE(parsed.valid);
++  EXPECT_TRUE(parsed.encrypted);
++  EXPECT_EQ(parsed.encryption_method, "AES-128");
++}
++
++TEST(PageMediaHlsTest, SuppressesTsSegmentsWhenPlaylistPresent) {
++  PageMediaCandidate playlist;
++  playlist.url = GURL("https://cdn.example.com/hls/stream/master.m3u8");
++  playlist.kind = MediaKind::kVideo;
++  playlist.source = MediaSource::kNetwork;
++  playlist.mime_type = "application/vnd.apple.mpegurl";
++  playlist.order = 0;
++
++  std::vector<PageMediaCandidate> candidates = {playlist};
++  for (int i = 0; i < 10; ++i) {
++    PageMediaCandidate seg;
++    seg.url = GURL("https://cdn.example.com/hls/stream/seg" +
++                   std::to_string(i) + ".ts");
++    seg.kind = MediaKind::kVideo;
++    seg.source = MediaSource::kNetwork;
++    seg.mime_type = "video/mp2t";
++    seg.is_hls_segment = true;
++    seg.order = i + 1;
++    candidates.push_back(std::move(seg));
++  }
++
++  const std::vector<PageMediaAsset> assets =
++      MergeAndRankCandidates(std::move(candidates));
++  ASSERT_EQ(assets.size(), 1u);
++  EXPECT_EQ(assets[0].url, playlist.url);
++  EXPECT_EQ(assets[0].format_label, "HLS");
++  EXPECT_TRUE(assets[0].is_hls_stream);
++  EXPECT_TRUE(assets[0].hls_segment_urls.empty());
++}
++
++TEST(PageMediaHlsTest, CollapsesOrphanTsSegmentsInNaturalOrder) {
++  std::vector<PageMediaCandidate> candidates;
++  for (const char* name : {"seg10.ts", "seg2.ts", "seg1.ts", "seg2.ts"}) {
++    PageMediaCandidate seg;
++    seg.url = GURL(std::string("https://cdn.example.com/live/ch1/") + name);
++    seg.kind = MediaKind::kVideo;
++    seg.source = MediaSource::kNetwork;
++    seg.mime_type = "video/mp2t";
++    seg.is_hls_segment = true;
++    seg.byte_size = 1024;
++    candidates.push_back(std::move(seg));
++  }
++
++  const std::vector<PageMediaAsset> assets =
++      MergeAndRankCandidates(std::move(candidates));
++  ASSERT_EQ(assets.size(), 1u);
++  EXPECT_EQ(assets[0].format_label, "TS");
++  EXPECT_TRUE(assets[0].is_mergeable_hls());
++  EXPECT_EQ(assets[0].byte_size, 3072);
++  ASSERT_EQ(assets[0].hls_segment_urls.size(), 3u);
++  EXPECT_EQ(assets[0].hls_segment_urls[0],
++            GURL("https://cdn.example.com/live/ch1/seg1.ts"));
++  EXPECT_EQ(assets[0].hls_segment_urls[1],
++            GURL("https://cdn.example.com/live/ch1/seg2.ts"));
++  EXPECT_EQ(assets[0].hls_segment_urls[2],
++            GURL("https://cdn.example.com/live/ch1/seg10.ts"));
++}
++
++TEST(PageMediaHlsTest, SuggestsReadableOutputFilenames) {
++  EXPECT_EQ(SuggestedHlsOutputFilename(
++                GURL("https://cdn.example.com/v/master.m3u8"),
++                u"Harbour Sunset: Live / Stream", "mp4"),
++            "Harbour Sunset Live Stream.mp4");
++  EXPECT_EQ(SuggestedHlsOutputFilename(
++                GURL("https://cdn.example.com/v/documentary_clip.m3u8"),
++                u"Ignored Page Title", "ts"),
++            "documentary_clip.ts");
++}
++
++TEST(PageMediaHlsTest, ConcatenatesSegmentFilesInOrder) {
++  base::ScopedTempDir temp_dir;
++  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
++
++  const base::FilePath seg1 =
++      temp_dir.GetPath().Append(FILE_PATH_LITERAL("seg1.ts"));
++  const base::FilePath seg2 =
++      temp_dir.GetPath().Append(FILE_PATH_LITERAL("seg2.ts"));
++  const base::FilePath out =
++      temp_dir.GetPath().Append(FILE_PATH_LITERAL("merged.ts"));
++
++  ASSERT_TRUE(base::WriteFile(seg1, "ABC123"));
++  ASSERT_TRUE(base::WriteFile(seg2, "DEF456"));
++  ASSERT_TRUE(ConcatenateSegmentFiles({seg1, seg2}, out));
++
++  std::string merged;
++  ASSERT_TRUE(base::ReadFileToString(out, &merged));
++  EXPECT_EQ(merged, "ABC123DEF456");
++}
++
++TEST(PageMediaHlsTest, RemuxesConcatenatedTsToMp4WhenSystemFfmpegPresent) {
++  const base::FilePath ffmpeg = FindSystemFfmpeg();
++  if (ffmpeg.empty()) {
++    GTEST_SKIP() << "System ffmpeg not installed";
++  }
++
++  base::ScopedTempDir temp_dir;
++  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
++
++  // Generate two tiny valid MPEG-TS segments using system ffmpeg, concatenate
++  // them via our C++ helper, and remux losslessly to MP4.
++  const base::FilePath seg1 =
++      temp_dir.GetPath().Append(FILE_PATH_LITERAL("seg1.ts"));
++  const base::FilePath seg2 =
++      temp_dir.GetPath().Append(FILE_PATH_LITERAL("seg2.ts"));
++  const base::FilePath merged_ts =
++      temp_dir.GetPath().Append(FILE_PATH_LITERAL("merged.ts"));
++  const base::FilePath out_mp4 =
++      temp_dir.GetPath().Append(FILE_PATH_LITERAL("out.mp4"));
++
++  auto make_ts = [&](const base::FilePath& path) {
++    base::CommandLine cmd(ffmpeg);
++    cmd.AppendArg("-y");
++    cmd.AppendArg("-v");
++    cmd.AppendArg("error");
++    cmd.AppendArg("-nostdin");
++    cmd.AppendArg("-f");
++    cmd.AppendArg("lavfi");
++    cmd.AppendArg("-i");
++    cmd.AppendArg("color=c=blue:s=64x64:d=0.5");
++    cmd.AppendArg("-f");
++    cmd.AppendArg("lavfi");
++    cmd.AppendArg("-i");
++    cmd.AppendArg("anullsrc=r=44100:cl=stereo");
++    cmd.AppendArg("-t");
++    cmd.AppendArg("0.5");
++    cmd.AppendArg("-c:v");
++    cmd.AppendArg("mpeg2video");
++    cmd.AppendArg("-c:a");
++    cmd.AppendArg("aac");
++    cmd.AppendArg("-f");
++    cmd.AppendArg("mpegts");
++    cmd.AppendArgPath(path);
++    base::Process proc = base::LaunchProcess(cmd, base::LaunchOptions());
++    int code = -1;
++    return proc.IsValid() && proc.WaitForExitWithTimeout(base::Seconds(30), &code) &&
++           code == 0;
++  };
++
++  ASSERT_TRUE(make_ts(seg1));
++  ASSERT_TRUE(make_ts(seg2));
++  ASSERT_TRUE(ConcatenateSegmentFiles({seg1, seg2}, merged_ts));
++
++  std::string error;
++  ASSERT_TRUE(RemuxToMp4WithFfmpeg(ffmpeg, merged_ts, base::FilePath(), out_mp4,
++                                   &error))
++      << error;
++
++  std::string mp4_bytes;
++  ASSERT_TRUE(base::ReadFileToString(out_mp4, &mp4_bytes));
++  ASSERT_GE(mp4_bytes.size(), 12u);
++  // ISO BMFF MP4 files start with a size + "ftyp" box.
++  EXPECT_EQ(mp4_bytes.substr(4, 4), "ftyp");
++}
++
+ }  // namespace
+ }  // namespace page_media
+--- a/chrome/browser/ui/views/side_panel/page_media/page_media_extract_script.h
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_extract_script.h
+@@ -559,7 +559,7 @@ inline constexpr char16_t kPageMediaExtr
+     }
+   }
+ 
+-  const INLINE_URL_RE = /https?(?::\/\/|:\\\/\\\/)[^\s"'<>\\]*(?:\\\/[^\s"'<>\\]*)*(?:\.(?:jpe?g|png|webp|avif|gif|mp4|webm|mov)|cdninstagram\.com\/[^\s"'<>]*|fbcdn\.net\/[^\s"'<>]*)(?:[^\s"'<>]*)/gi;
++  const INLINE_URL_RE = /https?(?::\/\/|:\\\/\\\/)[^\s"'<>\\]*(?:\\\/[^\s"'<>\\]*)*(?:\.(?:jpe?g|png|webp|avif|gif|mp4|webm|mov|m3u8)|cdninstagram\.com\/[^\s"'<>]*|fbcdn\.net\/[^\s"'<>]*)(?:[^\s"'<>]*)/gi;
+ 
+   function scriptHasMediaHints(text) {
+     return text.includes('image_versions2') ||
+@@ -607,7 +607,8 @@ inline constexpr char16_t kPageMediaExtr
+         text.length <= 400000 &&
+         (text.includes('cdninstagram') || text.includes('fbcdn') ||
+          text.includes('.jpg') || text.includes('.webp') ||
+-         text.includes('.png') || text.includes('.mp4'))) {
++         text.includes('.png') || text.includes('.mp4') ||
++         text.includes('.m3u8'))) {
+       inlineScriptChars += text.length;
+       INLINE_URL_RE.lastIndex = 0;
+       let m;
+--- /dev/null
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_hls.cc
+@@ -0,0 +1,843 @@
++// Copyright 2026 The Helium Authors
++// You can use, redistribute, and/or modify this source code under
++// the terms of the GPL-3.0 license that can be found in the LICENSE file.
++
++#include "chrome/browser/ui/views/side_panel/page_media/page_media_hls.h"
++
++#include <algorithm>
++#include <cctype>
++#include <cstdint>
++#include <memory>
++#include <optional>
++#include <string>
++#include <string_view>
++#include <unordered_map>
++#include <utility>
++#include <vector>
++
++#include "base/command_line.h"
++#include "base/containers/span.h"
++#include "base/environment.h"
++#include "base/files/file.h"
++#include "base/files/file_util.h"
++#include "base/process/launch.h"
++#include "base/process/process.h"
++#include "base/strings/escape.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/strings/string_split.h"
++#include "base/strings/string_util.h"
++#include "base/strings/utf_string_conversions.h"
++#include "base/time/time.h"
++#include "build/build_config.h"
++
++#if BUILDFLAG(IS_POSIX)
++#include <unistd.h>
++#endif
++
++namespace page_media {
++namespace {
++
++constexpr size_t kCopyChunkBytes = 128 * 1024;
++constexpr base::TimeDelta kFfmpegTimeout = base::Minutes(5);
++
++std::string NormalizeMimeBase(std::string_view mime_type) {
++  const size_t semi = mime_type.find(';');
++  std::string_view base =
++      semi == std::string_view::npos ? mime_type : mime_type.substr(0, semi);
++  return base::ToLowerASCII(base::TrimWhitespaceASCII(base, base::TRIM_ALL));
++}
++
++std::string_view LastPathSegment(std::string_view path) {
++  while (!path.empty() && path.back() == '/') {
++    path.remove_suffix(1);
++  }
++  const size_t slash = path.rfind('/');
++  return slash == std::string_view::npos ? path : path.substr(slash + 1);
++}
++
++std::string LowerPathExtension(std::string_view path) {
++  const std::string_view seg = LastPathSegment(path);
++  const size_t dot = seg.rfind('.');
++  if (dot == std::string_view::npos || dot + 1 >= seg.size()) {
++    return std::string();
++  }
++  std::string ext = base::ToLowerASCII(seg.substr(dot + 1));
++  if (ext.size() > 6) {
++    return std::string();
++  }
++  return ext;
++}
++
++// Parses an RFC 8216 attribute list (KEY=VALUE or KEY="QUOTED,VALUE").
++std::unordered_map<std::string, std::string> ParseAttributeList(
++    std::string_view input) {
++  std::unordered_map<std::string, std::string> attrs;
++  size_t i = 0;
++  const size_t n = input.size();
++  while (i < n) {
++    while (i < n && (input[i] == ',' || input[i] == ' ' || input[i] == '\t')) {
++      ++i;
++    }
++    if (i >= n) {
++      break;
++    }
++    const size_t eq = input.find('=', i);
++    if (eq == std::string_view::npos) {
++      break;
++    }
++    std::string key = base::ToUpperASCII(
++        base::TrimWhitespaceASCII(input.substr(i, eq - i), base::TRIM_ALL));
++    i = eq + 1;
++    std::string val;
++    if (i < n && input[i] == '"') {
++      ++i;
++      const size_t close = input.find('"', i);
++      if (close == std::string_view::npos) {
++        val = std::string(input.substr(i));
++        i = n;
++      } else {
++        val = std::string(input.substr(i, close - i));
++        i = close + 1;
++      }
++      while (i < n && input[i] != ',') {
++        ++i;
++      }
++    } else {
++      const size_t comma = input.find(',', i);
++      if (comma == std::string_view::npos) {
++        val = std::string(
++            base::TrimWhitespaceASCII(input.substr(i), base::TRIM_ALL));
++        i = n;
++      } else {
++        val = std::string(base::TrimWhitespaceASCII(input.substr(i, comma - i),
++                                                    base::TRIM_ALL));
++        i = comma + 1;
++      }
++    }
++    if (!key.empty()) {
++      attrs[std::move(key)] = std::move(val);
++    }
++  }
++  return attrs;
++}
++
++std::optional<HlsByteRange> ParseByteRange(std::string_view value,
++                                           int64_t previous_end) {
++  const size_t at = value.find('@');
++  int64_t length = 0;
++  int64_t offset = previous_end;
++  if (at == std::string_view::npos) {
++    if (!base::StringToInt64(value, &length) || length <= 0 || offset < 0) {
++      return std::nullopt;
++    }
++  } else {
++    if (!base::StringToInt64(value.substr(0, at), &length) ||
++        !base::StringToInt64(value.substr(at + 1), &offset) || length <= 0 ||
++        offset < 0) {
++      return std::nullopt;
++    }
++  }
++  return HlsByteRange{.offset = offset, .length = length};
++}
++
++void ParseResolution(std::string_view value, int* width, int* height) {
++  const size_t x = value.find_first_of("xX");
++  if (x == std::string_view::npos) {
++    return;
++  }
++  int w = 0;
++  int h = 0;
++  if (base::StringToInt(value.substr(0, x), &w) &&
++      base::StringToInt(value.substr(x + 1), &h) && w > 0 && h > 0) {
++    *width = w;
++    *height = h;
++  }
++}
++
++bool IsGenericPlaylistStem(std::string_view stem) {
++  const std::string lower = base::ToLowerASCII(stem);
++  return lower.empty() || lower == "index" || lower == "master" ||
++         lower == "playlist" || lower == "chunklist" || lower == "manifest" ||
++         lower == "stream" || lower == "media" || lower == "video" ||
++         lower == "hls" || lower == "prog_index";
++}
++
++std::string SanitizeFilenameStem(std::string_view raw) {
++  std::string out;
++  out.reserve(std::min<size_t>(raw.size(), 80));
++  bool last_space = false;
++  for (unsigned char c : raw) {
++    if (c < 0x20 || c == 0x7f) {
++      continue;
++    }
++    if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' ||
++        c == '"' || c == '<' || c == '>' || c == '|') {
++      if (!out.empty() && !last_space) {
++        out.push_back(' ');
++        last_space = true;
++      }
++      continue;
++    }
++    if (std::isspace(c)) {
++      if (!out.empty() && !last_space) {
++        out.push_back(' ');
++        last_space = true;
++      }
++      continue;
++    }
++    out.push_back(static_cast<char>(c));
++    last_space = false;
++    if (out.size() >= 76) {
++      break;
++    }
++  }
++  // Ensure we didn't split a multi-byte UTF-8 sequence at the end.
++  while (!out.empty() &&
++         (static_cast<unsigned char>(out.back()) & 0xC0) == 0x80) {
++    out.pop_back();
++  }
++  if (!out.empty() &&
++      (static_cast<unsigned char>(out.back()) & 0x80) != 0) {
++    // Check if the leading byte is complete; if not, trim it.
++    const unsigned char lead = static_cast<unsigned char>(out.back());
++    if ((lead & 0xC0) == 0xC0) {
++      out.pop_back();
++    }
++  }
++  base::TrimString(out, " ._-", &out);
++  return out;
++}
++
++bool IsExecutableFile(const base::FilePath& path) {
++  if (path.empty() || !base::PathExists(path) || base::DirectoryExists(path)) {
++    return false;
++  }
++#if BUILDFLAG(IS_POSIX)
++  return access(path.value().c_str(), X_OK) == 0;
++#else
++  return true;
++#endif
++}
++
++bool RunFfmpegRemuxCommand(const base::FilePath& ffmpeg_path,
++                           const base::FilePath& video_input,
++                           const base::FilePath& audio_input,
++                           const base::FilePath& output_mp4,
++                           bool use_aac_bsf,
++                           int* exit_code_out) {
++  base::CommandLine cmd(ffmpeg_path);
++  cmd.AppendArg("-y");
++  cmd.AppendArg("-v");
++  cmd.AppendArg("error");
++  cmd.AppendArg("-nostdin");
++  cmd.AppendArg("-i");
++  cmd.AppendArgPath(video_input);
++  if (!audio_input.empty()) {
++    cmd.AppendArg("-i");
++    cmd.AppendArgPath(audio_input);
++    cmd.AppendArg("-map");
++    cmd.AppendArg("0:v:0");
++    cmd.AppendArg("-map");
++    cmd.AppendArg("1:a:0");
++  }
++  cmd.AppendArg("-c");
++  cmd.AppendArg("copy");
++  if (use_aac_bsf) {
++    cmd.AppendArg("-bsf:a");
++    cmd.AppendArg("aac_adtstoasc");
++  }
++  cmd.AppendArg("-movflags");
++  cmd.AppendArg("+faststart");
++  cmd.AppendArgPath(output_mp4);
++
++  base::LaunchOptions options;
++#if BUILDFLAG(IS_WIN)
++  options.start_hidden = true;
++#endif
++  base::Process process = base::LaunchProcess(cmd, options);
++  if (!process.IsValid()) {
++    if (exit_code_out) {
++      *exit_code_out = -1;
++    }
++    return false;
++  }
++  int exit_code = -1;
++  if (!process.WaitForExitWithTimeout(kFfmpegTimeout, &exit_code)) {
++    process.Terminate(/*exit_code=*/1, /*wait=*/false);
++    if (exit_code_out) {
++      *exit_code_out = -2;
++    }
++    return false;
++  }
++  if (exit_code_out) {
++    *exit_code_out = exit_code;
++  }
++  if (exit_code != 0) {
++    return false;
++  }
++  std::optional<int64_t> size = base::GetFileSize(output_mp4);
++  return size.has_value() && *size > 0;
++}
++
++}  // namespace
++
++HlsSegment::HlsSegment() = default;
++HlsSegment::HlsSegment(const HlsSegment&) = default;
++HlsSegment& HlsSegment::operator=(const HlsSegment&) = default;
++HlsSegment::HlsSegment(HlsSegment&&) noexcept = default;
++HlsSegment& HlsSegment::operator=(HlsSegment&&) noexcept = default;
++HlsSegment::~HlsSegment() = default;
++
++HlsAudioRendition::HlsAudioRendition() = default;
++HlsAudioRendition::HlsAudioRendition(const HlsAudioRendition&) = default;
++HlsAudioRendition& HlsAudioRendition::operator=(const HlsAudioRendition&) =
++    default;
++HlsAudioRendition::HlsAudioRendition(HlsAudioRendition&&) noexcept = default;
++HlsAudioRendition& HlsAudioRendition::operator=(HlsAudioRendition&&) noexcept =
++    default;
++HlsAudioRendition::~HlsAudioRendition() = default;
++
++HlsVariant::HlsVariant() = default;
++HlsVariant::HlsVariant(const HlsVariant&) = default;
++HlsVariant& HlsVariant::operator=(const HlsVariant&) = default;
++HlsVariant::HlsVariant(HlsVariant&&) noexcept = default;
++HlsVariant& HlsVariant::operator=(HlsVariant&&) noexcept = default;
++HlsVariant::~HlsVariant() = default;
++
++HlsPlaylist::HlsPlaylist() = default;
++HlsPlaylist::HlsPlaylist(const HlsPlaylist&) = default;
++HlsPlaylist& HlsPlaylist::operator=(const HlsPlaylist&) = default;
++HlsPlaylist::HlsPlaylist(HlsPlaylist&&) noexcept = default;
++HlsPlaylist& HlsPlaylist::operator=(HlsPlaylist&&) noexcept = default;
++HlsPlaylist::~HlsPlaylist() = default;
++
++bool IsHlsPlaylistMimeType(std::string_view mime_type) {
++  const std::string base = NormalizeMimeBase(mime_type);
++  return base == "application/vnd.apple.mpegurl" ||
++         base == "application/x-mpegurl" || base == "audio/mpegurl" ||
++         base == "audio/x-mpegurl" || base == "vnd.apple.mpegurl";
++}
++
++bool IsHlsPlaylistUrl(const GURL& url) {
++  return url.is_valid() && url.SchemeIsHTTPOrHTTPS() &&
++         LowerPathExtension(url.path()) == "m3u8";
++}
++
++bool IsHlsSegmentMimeType(std::string_view mime_type) {
++  const std::string base = NormalizeMimeBase(mime_type);
++  return base == "video/mp2t" || base == "video/iso.segment";
++}
++
++bool IsHlsSegmentUrl(const GURL& url) {
++  if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {
++    return false;
++  }
++  const std::string ext = LowerPathExtension(url.path());
++  return ext == "ts" || ext == "m2ts" || ext == "mts" || ext == "m4s";
++}
++
++std::string HlsSegmentGroupKey(const GURL& url) {
++  if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {
++    return std::string();
++  }
++  std::string_view path = url.path();
++  const size_t slash = path.rfind('/');
++  std::string_view dir =
++      slash == std::string_view::npos ? "/" : path.substr(0, slash + 1);
++  return base::ToLowerASCII(url.DeprecatedGetOriginAsURL().spec()) +
++         std::string(dir);
++}
++
++bool NaturalSegmentUrlLess(const GURL& a, const GURL& b) {
++  const std::string_view sa = LastPathSegment(a.path());
++  const std::string_view sb = LastPathSegment(b.path());
++  size_t ia = 0;
++  size_t ib = 0;
++  while (ia < sa.size() && ib < sb.size()) {
++    const bool da = std::isdigit(static_cast<unsigned char>(sa[ia])) != 0;
++    const bool db = std::isdigit(static_cast<unsigned char>(sb[ib])) != 0;
++    if (da && db) {
++      size_t ea = ia;
++      while (ea < sa.size() &&
++             std::isdigit(static_cast<unsigned char>(sa[ea]))) {
++        ++ea;
++      }
++      size_t eb = ib;
++      while (eb < sb.size() &&
++             std::isdigit(static_cast<unsigned char>(sb[eb]))) {
++        ++eb;
++      }
++      std::string_view na = sa.substr(ia, ea - ia);
++      std::string_view nb = sb.substr(ib, eb - ib);
++      // Compare numerically (ignoring leading zeros), tie-breaking by length.
++      std::string_view ta = na;
++      while (ta.size() > 1 && ta.front() == '0') {
++        ta.remove_prefix(1);
++      }
++      std::string_view tb = nb;
++      while (tb.size() > 1 && tb.front() == '0') {
++        tb.remove_prefix(1);
++      }
++      if (ta.size() != tb.size()) {
++        return ta.size() < tb.size();
++      }
++      if (ta != tb) {
++        return ta < tb;
++      }
++      ia = ea;
++      ib = eb;
++    } else {
++      const char ca = base::ToLowerASCII(sa[ia]);
++      const char cb = base::ToLowerASCII(sb[ib]);
++      if (ca != cb) {
++        return ca < cb;
++      }
++      ++ia;
++      ++ib;
++    }
++  }
++  if (ia != sa.size() || ib != sb.size()) {
++    return (sa.size() - ia) < (sb.size() - ib);
++  }
++  return a.spec() < b.spec();
++}
++
++HlsPlaylist ParseHlsPlaylist(std::string_view content, const GURL& base_url) {
++  HlsPlaylist playlist;
++  if (!base_url.is_valid() || !base_url.SchemeIsHTTPOrHTTPS()) {
++    return playlist;
++  }
++
++  // Strip optional UTF-8 BOM.
++  if (content.starts_with("\xEF\xBB\xBF")) {
++    content.remove_prefix(3);
++  }
++
++  bool saw_extm3u = false;
++  bool expecting_variant_uri = false;
++  HlsVariant pending_variant;
++
++  bool has_pending_extinf = false;
++  double pending_duration = 0.0;
++  std::optional<HlsByteRange> pending_byte_range;
++  int64_t next_implicit_offset = 0;
++
++  const std::vector<std::string_view> lines = base::SplitStringPiece(
++      content, "\n", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL);
++
++  for (std::string_view raw_line : lines) {
++    if (!raw_line.empty() && raw_line.back() == '\r') {
++      raw_line.remove_suffix(1);
++    }
++    const std::string_view line =
++        base::TrimWhitespaceASCII(raw_line, base::TRIM_ALL);
++    if (line.empty()) {
++      continue;
++    }
++
++    if (line == "#EXTM3U") {
++      saw_extm3u = true;
++      continue;
++    }
++
++    if (line.starts_with("#EXT-X-STREAM-INF:")) {
++      playlist.is_master = true;
++      pending_variant = HlsVariant();
++      const auto attrs = ParseAttributeList(line.substr(18));
++      if (auto it = attrs.find("BANDWIDTH"); it != attrs.end()) {
++        base::StringToInt64(it->second, &pending_variant.bandwidth);
++      }
++      if (pending_variant.bandwidth <= 0) {
++        if (auto it = attrs.find("AVERAGE-BANDWIDTH"); it != attrs.end()) {
++          base::StringToInt64(it->second, &pending_variant.bandwidth);
++        }
++      }
++      if (auto it = attrs.find("RESOLUTION"); it != attrs.end()) {
++        ParseResolution(it->second, &pending_variant.width,
++                        &pending_variant.height);
++      }
++      if (auto it = attrs.find("AUDIO"); it != attrs.end()) {
++        pending_variant.audio_group = it->second;
++      }
++      if (auto it = attrs.find("CODECS"); it != attrs.end()) {
++        pending_variant.codecs = it->second;
++      }
++      expecting_variant_uri = true;
++      continue;
++    }
++
++    if (line.starts_with("#EXT-X-MEDIA:")) {
++      const auto attrs = ParseAttributeList(line.substr(13));
++      auto type_it = attrs.find("TYPE");
++      auto uri_it = attrs.find("URI");
++      if (type_it != attrs.end() &&
++          base::ToUpperASCII(type_it->second) == "AUDIO" &&
++          uri_it != attrs.end() && !uri_it->second.empty()) {
++        const GURL resolved = base_url.Resolve(uri_it->second);
++        if (resolved.is_valid() && resolved.SchemeIsHTTPOrHTTPS()) {
++          HlsAudioRendition audio;
++          audio.uri = resolved;
++          if (auto it = attrs.find("GROUP-ID"); it != attrs.end()) {
++            audio.group_id = it->second;
++          }
++          if (auto it = attrs.find("NAME"); it != attrs.end()) {
++            audio.name = it->second;
++          }
++          if (auto it = attrs.find("LANGUAGE"); it != attrs.end()) {
++            audio.language = it->second;
++          }
++          if (auto it = attrs.find("DEFAULT"); it != attrs.end()) {
++            audio.is_default = (base::ToUpperASCII(it->second) == "YES");
++          }
++          if (auto it = attrs.find("AUTOSELECT"); it != attrs.end()) {
++            audio.autoselect = (base::ToUpperASCII(it->second) == "YES");
++          }
++          playlist.audio_renditions.push_back(std::move(audio));
++        }
++      }
++      continue;
++    }
++
++    if (line.starts_with("#EXT-X-KEY:")) {
++      const auto attrs = ParseAttributeList(line.substr(11));
++      if (auto it = attrs.find("METHOD"); it != attrs.end()) {
++        const std::string method = base::ToUpperASCII(it->second);
++        if (!method.empty() && method != "NONE") {
++          playlist.encrypted = true;
++          playlist.encryption_method = method;
++        }
++      }
++      continue;
++    }
++
++    if (line.starts_with("#EXT-X-MAP:")) {
++      const auto attrs = ParseAttributeList(line.substr(11));
++      if (auto uri_it = attrs.find("URI");
++          uri_it != attrs.end() && !uri_it->second.empty()) {
++        const GURL resolved = base_url.Resolve(uri_it->second);
++        if (resolved.is_valid() && resolved.SchemeIsHTTPOrHTTPS()) {
++          HlsSegment init;
++          init.url = resolved;
++          if (auto br_it = attrs.find("BYTERANGE"); br_it != attrs.end()) {
++            init.byte_range = ParseByteRange(br_it->second, 0);
++          }
++          playlist.init_segment = std::move(init);
++          playlist.is_fmp4 = true;
++        }
++      }
++      continue;
++    }
++
++    if (line.starts_with("#EXT-X-BYTERANGE:")) {
++      pending_byte_range =
++          ParseByteRange(line.substr(17), next_implicit_offset);
++      if (pending_byte_range) {
++        next_implicit_offset =
++            pending_byte_range->offset + pending_byte_range->length;
++      }
++      continue;
++    }
++
++    if (line.starts_with("#EXTINF:")) {
++      std::string_view rest = line.substr(8);
++      const size_t comma = rest.find(',');
++      if (comma != std::string_view::npos) {
++        rest = rest.substr(0, comma);
++      }
++      double dur = 0.0;
++      if (base::StringToDouble(base::TrimWhitespaceASCII(rest, base::TRIM_ALL),
++                               &dur) &&
++          dur >= 0.0) {
++        pending_duration = dur;
++      } else {
++        pending_duration = 0.0;
++      }
++      has_pending_extinf = true;
++      continue;
++    }
++
++    if (line == "#EXT-X-ENDLIST") {
++      playlist.is_vod = true;
++      continue;
++    }
++
++    if (line.starts_with("#")) {
++      continue;
++    }
++
++    // URI line.
++    const GURL resolved = base_url.Resolve(line);
++    if (expecting_variant_uri) {
++      expecting_variant_uri = false;
++      if (resolved.is_valid() && resolved.SchemeIsHTTPOrHTTPS()) {
++        pending_variant.url = resolved;
++        playlist.variants.push_back(std::move(pending_variant));
++      }
++      continue;
++    }
++
++    if (has_pending_extinf || saw_extm3u) {
++      if (resolved.is_valid() && resolved.SchemeIsHTTPOrHTTPS()) {
++        HlsSegment seg;
++        seg.url = resolved;
++        seg.duration_seconds = has_pending_extinf ? pending_duration : 0.0;
++        seg.byte_range = pending_byte_range;
++        playlist.total_duration_seconds += seg.duration_seconds;
++        if (!playlist.is_fmp4) {
++          const std::string ext = LowerPathExtension(resolved.path());
++          if (ext == "m4s" || ext == "mp4" || ext == "m4v") {
++            playlist.is_fmp4 = true;
++          }
++        }
++        playlist.segments.push_back(std::move(seg));
++      }
++      has_pending_extinf = false;
++      pending_duration = 0.0;
++      pending_byte_range.reset();
++    }
++  }
++
++  playlist.valid = saw_extm3u &&
++                   (!playlist.variants.empty() || !playlist.segments.empty() ||
++                    playlist.encrypted);
++  return playlist;
++}
++
++std::optional<SelectedHlsVariant> SelectBestHlsVariant(
++    const HlsPlaylist& master) {
++  if (!master.valid || !master.is_master || master.variants.empty()) {
++    return std::nullopt;
++  }
++
++  const HlsVariant* best = &master.variants.front();
++  for (const HlsVariant& v : master.variants) {
++    const int64_t best_area =
++        static_cast<int64_t>(best->width) * static_cast<int64_t>(best->height);
++    const int64_t v_area =
++        static_cast<int64_t>(v.width) * static_cast<int64_t>(v.height);
++    if (v_area != best_area) {
++      if (v_area > best_area) {
++        best = &v;
++      }
++      continue;
++    }
++    if (v.bandwidth > best->bandwidth) {
++      best = &v;
++    }
++  }
++
++  SelectedHlsVariant selected;
++  selected.media_playlist_url = best->url;
++  selected.width = best->width;
++  selected.height = best->height;
++  selected.bandwidth = best->bandwidth;
++
++  if (!best->audio_group.empty()) {
++    const HlsAudioRendition* chosen_audio = nullptr;
++    for (const HlsAudioRendition& a : master.audio_renditions) {
++      if (a.group_id != best->audio_group || !a.uri.is_valid()) {
++        continue;
++      }
++      if (!chosen_audio || (a.is_default && !chosen_audio->is_default) ||
++          (!chosen_audio->is_default && a.autoselect &&
++           !chosen_audio->autoselect)) {
++        chosen_audio = &a;
++      }
++    }
++    if (chosen_audio) {
++      selected.audio_playlist_url = chosen_audio->uri;
++    }
++  }
++
++  return selected;
++}
++
++std::string SuggestedHlsOutputFilename(const GURL& url,
++                                       std::u16string_view page_title,
++                                       std::string_view extension) {
++  std::string ext = base::ToLowerASCII(extension);
++  if (ext.empty()) {
++    ext = "ts";
++  }
++
++  std::string stem;
++  if (url.is_valid() && url.SchemeIsHTTPOrHTTPS()) {
++    const std::string_view seg = LastPathSegment(url.path());
++    if (!seg.empty()) {
++      std::string decoded = base::UnescapeBinaryURLComponent(seg);
++      const size_t dot = decoded.rfind('.');
++      if (dot != std::string::npos && dot > 0) {
++        decoded.resize(dot);
++      }
++      if (!IsGenericPlaylistStem(decoded)) {
++        stem = SanitizeFilenameStem(decoded);
++      }
++    }
++  }
++
++  if (stem.empty() && !page_title.empty()) {
++    stem = SanitizeFilenameStem(base::UTF16ToUTF8(page_title));
++  }
++
++  if (stem.empty() && url.is_valid() && url.SchemeIsHTTPOrHTTPS()) {
++    std::string_view path = url.path();
++    while (!path.empty() && path.back() == '/') {
++      path.remove_suffix(1);
++    }
++    const size_t last_slash = path.rfind('/');
++    if (last_slash != std::string_view::npos && last_slash > 0) {
++      const std::string_view parent = LastPathSegment(path.substr(0, last_slash));
++      std::string decoded = base::UnescapeBinaryURLComponent(parent);
++      if (!IsGenericPlaylistStem(decoded)) {
++        stem = SanitizeFilenameStem(decoded);
++      }
++    }
++  }
++
++  if (stem.empty()) {
++    stem = "video";
++  }
++  return stem + "." + ext;
++}
++
++bool ConcatenateSegmentFiles(const std::vector<base::FilePath>& input_files,
++                             const base::FilePath& output_path) {
++  if (input_files.empty() || output_path.empty()) {
++    return false;
++  }
++
++  base::File out(output_path,
++                 base::File::FLAG_CREATE_ALWAYS | base::File::FLAG_WRITE);
++  if (!out.IsValid()) {
++    return false;
++  }
++
++  std::vector<uint8_t> buffer(kCopyChunkBytes);
++  int64_t total_written = 0;
++
++  for (const base::FilePath& input_path : input_files) {
++    base::File in(input_path, base::File::FLAG_OPEN | base::File::FLAG_READ);
++    if (!in.IsValid()) {
++      out.Close();
++      base::DeleteFile(output_path);
++      return false;
++    }
++    while (true) {
++      std::optional<size_t> bytes_read =
++          in.ReadAtCurrentPos(base::span<uint8_t>(buffer));
++      if (!bytes_read.has_value()) {
++        out.Close();
++        base::DeleteFile(output_path);
++        return false;
++      }
++      if (*bytes_read == 0) {
++        break;
++      }
++      if (!out.WriteAtCurrentPosAndCheck(
++              base::span<const uint8_t>(buffer).first(*bytes_read))) {
++        out.Close();
++        base::DeleteFile(output_path);
++        return false;
++      }
++      total_written += static_cast<int64_t>(*bytes_read);
++    }
++  }
++
++  out.Close();
++  if (total_written <= 0) {
++    base::DeleteFile(output_path);
++    return false;
++  }
++  return true;
++}
++
++base::FilePath FindSystemFfmpeg() {
++#if BUILDFLAG(IS_MAC)
++  const base::FilePath::CharType* const kCommonPaths[] = {
++      FILE_PATH_LITERAL("/opt/homebrew/bin/ffmpeg"),
++      FILE_PATH_LITERAL("/usr/local/bin/ffmpeg"),
++      FILE_PATH_LITERAL("/opt/local/bin/ffmpeg"),
++  };
++  for (const auto* candidate : kCommonPaths) {
++    base::FilePath path(candidate);
++    if (IsExecutableFile(path)) {
++      return path;
++    }
++  }
++#elif BUILDFLAG(IS_POSIX)
++  const base::FilePath::CharType* const kCommonPaths[] = {
++      FILE_PATH_LITERAL("/usr/bin/ffmpeg"),
++      FILE_PATH_LITERAL("/usr/local/bin/ffmpeg"),
++  };
++  for (const auto* candidate : kCommonPaths) {
++    base::FilePath path(candidate);
++    if (IsExecutableFile(path)) {
++      return path;
++    }
++  }
++#endif
++
++  std::unique_ptr<base::Environment> env = base::Environment::Create();
++  std::optional<std::string> path_env = env->GetVar("PATH");
++  if (!path_env || path_env->empty()) {
++    return base::FilePath();
++  }
++
++#if BUILDFLAG(IS_WIN)
++  constexpr char kSep = ';';
++  constexpr base::FilePath::CharType kExe[] = FILE_PATH_LITERAL("ffmpeg.exe");
++#else
++  constexpr char kSep = ':';
++  constexpr base::FilePath::CharType kExe[] = FILE_PATH_LITERAL("ffmpeg");
++#endif
++
++  for (std::string_view dir : base::SplitStringPiece(
++           *path_env, std::string_view(&kSep, 1), base::TRIM_WHITESPACE,
++           base::SPLIT_WANT_NONEMPTY)) {
++    base::FilePath candidate = base::FilePath::FromUTF8Unsafe(dir).Append(kExe);
++    if (IsExecutableFile(candidate)) {
++      return candidate;
++    }
++  }
++  return base::FilePath();
++}
++
++bool RemuxToMp4WithFfmpeg(const base::FilePath& ffmpeg_path,
++                          const base::FilePath& video_input,
++                          const base::FilePath& audio_input,
++                          const base::FilePath& output_mp4,
++                          std::string* error_out) {
++  if (!IsExecutableFile(ffmpeg_path) || video_input.empty() ||
++      output_mp4.empty()) {
++    if (error_out) {
++      *error_out = "FFmpeg binary or input file missing";
++    }
++    return false;
++  }
++
++  int exit_code = -1;
++  if (RunFfmpegRemuxCommand(ffmpeg_path, video_input, audio_input, output_mp4,
++                            /*use_aac_bsf=*/false, &exit_code)) {
++    return true;
++  }
++
++  // Some older FFmpeg builds require explicit ADTS-to-ASC conversion when
++  // copying AAC audio from MPEG-TS into MP4.
++  base::DeleteFile(output_mp4);
++  if (audio_input.empty() &&
++      RunFfmpegRemuxCommand(ffmpeg_path, video_input, base::FilePath(),
++                            output_mp4, /*use_aac_bsf=*/true, &exit_code)) {
++    return true;
++  }
++
++  base::DeleteFile(output_mp4);
++  if (error_out) {
++    *error_out = exit_code == -2
++                     ? "FFmpeg remux timed out"
++                     : "FFmpeg exited with code " +
++                           base::NumberToString(exit_code);
++  }
++  return false;
++}
++
++}  // namespace page_media
+--- /dev/null
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_hls.h
+@@ -0,0 +1,155 @@
++// Copyright 2026 The Helium Authors
++// You can use, redistribute, and/or modify this source code under
++// the terms of the GPL-3.0 license that can be found in the LICENSE file.
++
++#ifndef CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PAGE_MEDIA_PAGE_MEDIA_HLS_H_
++#define CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PAGE_MEDIA_PAGE_MEDIA_HLS_H_
++
++#include <cstdint>
++#include <optional>
++#include <string>
++#include <string_view>
++#include <vector>
++
++#include "base/files/file_path.h"
++#include "url/gurl.h"
++
++namespace page_media {
++
++struct HlsByteRange {
++  int64_t offset = 0;
++  int64_t length = 0;
++};
++
++struct HlsSegment {
++  HlsSegment();
++  HlsSegment(const HlsSegment&);
++  HlsSegment& operator=(const HlsSegment&);
++  HlsSegment(HlsSegment&&) noexcept;
++  HlsSegment& operator=(HlsSegment&&) noexcept;
++  ~HlsSegment();
++
++  GURL url;
++  double duration_seconds = 0.0;
++  std::optional<HlsByteRange> byte_range;
++};
++
++struct HlsAudioRendition {
++  HlsAudioRendition();
++  HlsAudioRendition(const HlsAudioRendition&);
++  HlsAudioRendition& operator=(const HlsAudioRendition&);
++  HlsAudioRendition(HlsAudioRendition&&) noexcept;
++  HlsAudioRendition& operator=(HlsAudioRendition&&) noexcept;
++  ~HlsAudioRendition();
++
++  std::string group_id;
++  std::string name;
++  std::string language;
++  GURL uri;
++  bool is_default = false;
++  bool autoselect = false;
++};
++
++struct HlsVariant {
++  HlsVariant();
++  HlsVariant(const HlsVariant&);
++  HlsVariant& operator=(const HlsVariant&);
++  HlsVariant(HlsVariant&&) noexcept;
++  HlsVariant& operator=(HlsVariant&&) noexcept;
++  ~HlsVariant();
++
++  GURL url;
++  int64_t bandwidth = 0;
++  int width = 0;
++  int height = 0;
++  std::string audio_group;
++  std::string codecs;
++};
++
++struct HlsPlaylist {
++  HlsPlaylist();
++  HlsPlaylist(const HlsPlaylist&);
++  HlsPlaylist& operator=(const HlsPlaylist&);
++  HlsPlaylist(HlsPlaylist&&) noexcept;
++  HlsPlaylist& operator=(HlsPlaylist&&) noexcept;
++  ~HlsPlaylist();
++
++  bool valid = false;
++  bool is_master = false;
++  bool is_vod = false;
++  bool is_fmp4 = false;
++  bool encrypted = false;
++  std::string encryption_method;
++  double total_duration_seconds = 0.0;
++
++  std::optional<HlsSegment> init_segment;
++  std::vector<HlsSegment> segments;
++  std::vector<HlsVariant> variants;
++  std::vector<HlsAudioRendition> audio_renditions;
++};
++
++struct SelectedHlsVariant {
++  GURL media_playlist_url;
++  GURL audio_playlist_url;
++  int width = 0;
++  int height = 0;
++  int64_t bandwidth = 0;
++};
++
++// Returns true if `mime_type` identifies an HLS playlist (.m3u8).
++bool IsHlsPlaylistMimeType(std::string_view mime_type);
++
++// Returns true if `url` path ends with .m3u8.
++bool IsHlsPlaylistUrl(const GURL& url);
++
++// Returns true if `mime_type` identifies an HLS MPEG-TS or fMP4 segment.
++bool IsHlsSegmentMimeType(std::string_view mime_type);
++
++// Returns true if `url` path has a typical HLS segment extension (.ts, .m2ts,
++// .mts, .m4s).
++bool IsHlsSegmentUrl(const GURL& url);
++
++// Returns a grouping key (origin + parent directory) used to collapse orphan
++// .ts segments when no .m3u8 playlist was observed.
++std::string HlsSegmentGroupKey(const GURL& url);
++
++// Natural comparison of segment URLs (so seg2.ts sorts before seg10.ts).
++bool NaturalSegmentUrlLess(const GURL& a, const GURL& b);
++
++// Parses an HLS master or media playlist and resolves URIs against `base_url`.
++HlsPlaylist ParseHlsPlaylist(std::string_view content, const GURL& base_url);
++
++// Chooses the highest-quality variant from a master playlist, along with any
++// matching external audio rendition playlist.
++std::optional<SelectedHlsVariant> SelectBestHlsVariant(
++    const HlsPlaylist& master);
++
++// Builds a sanitized output filename with `extension` (e.g. "ts" or "mp4"),
++// deriving a meaningful stem from `page_title` or parent path when the URL
++// filename is generic (e.g. "index.m3u8" or "master.m3u8").
++std::string SuggestedHlsOutputFilename(const GURL& url,
++                                       std::u16string_view page_title,
++                                       std::string_view extension);
++
++// Concatenates `input_files` sequentially in C++ into `output_path` without
++// buffering entire files in memory. Returns true if at least one byte was
++// written cleanly.
++bool ConcatenateSegmentFiles(const std::vector<base::FilePath>& input_files,
++                             const base::FilePath& output_path);
++
++// Locates a system `ffmpeg` binary (checking standard macOS Homebrew/MacPorts
++// paths as well as PATH). Must be called on a thread that allows blocking I/O.
++base::FilePath FindSystemFfmpeg();
++
++// Losslessly remuxes `video_input` (and optional separate `audio_input`) into
++// `output_mp4` using `ffmpeg_path` (`-c copy -movflags +faststart`). Must be
++// called on a thread that allows blocking I/O.
++bool RemuxToMp4WithFfmpeg(const base::FilePath& ffmpeg_path,
++                          const base::FilePath& video_input,
++                          const base::FilePath& audio_input,
++                          const base::FilePath& output_mp4,
++                          std::string* error_out = nullptr);
++
++}  // namespace page_media
++
++#endif  // CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PAGE_MEDIA_PAGE_MEDIA_HLS_H_
+--- /dev/null
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_hls_downloader.cc
+@@ -0,0 +1,614 @@
++// Copyright 2026 The Helium Authors
++// You can use, redistribute, and/or modify this source code under
++// the terms of the GPL-3.0 license that can be found in the LICENSE file.
++
++#include "chrome/browser/ui/views/side_panel/page_media/page_media_hls_downloader.h"
++
++#include <algorithm>
++#include <cinttypes>
++#include <cstdint>
++#include <memory>
++#include <optional>
++#include <string>
++#include <unordered_map>
++#include <utility>
++#include <vector>
++
++#include "base/files/file_path.h"
++#include "base/files/file_util.h"
++#include "base/functional/bind.h"
++#include "base/memory/weak_ptr.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/strings/stringprintf.h"
++#include "base/strings/utf_string_conversions.h"
++#include "base/task/thread_pool.h"
++#include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/ui/views/sharing_hub/screenshot/image_context_save.h"
++#include "chrome/browser/ui/views/side_panel/page_media/page_media_hls.h"
++#include "chrome/grit/generated_resources.h"
++#include "content/public/browser/web_contents.h"
++#include "content/public/common/referrer.h"
++#include "net/http/http_request_headers.h"
++#include "net/traffic_annotation/network_traffic_annotation.h"
++#include "services/network/public/cpp/resource_request.h"
++#include "services/network/public/cpp/shared_url_loader_factory.h"
++#include "services/network/public/cpp/simple_url_loader.h"
++#include "services/network/public/mojom/fetch_api.mojom.h"
++#include "services/network/public/mojom/referrer_policy.mojom.h"
++#include "services/network/public/mojom/url_response_head.mojom.h"
++#include "ui/base/l10n/l10n_util.h"
++
++namespace page_media {
++namespace {
++
++constexpr size_t kMaxConcurrentSegmentDownloads = 4;
++constexpr size_t kMaxHlsSegments = 5000;
++
++constexpr net::NetworkTrafficAnnotationTag kHlsTrafficAnnotation =
++    net::DefineNetworkTrafficAnnotation("helium_page_media_hls_download", R"(
++      semantics {
++        sender: "Helium Page Media Sidebar"
++        description:
++          "Downloads unencrypted HLS playlists and media segments from the "
++          "active page so they can be concatenated locally into a single video "
++          "file."
++        trigger:
++          "The user clicks Download on an HLS video in the Page Media sidebar."
++        data: "None."
++        destination: WEBSITE
++      }
++      policy {
++        cookies_allowed: YES
++        cookies_store: "user"
++        setting:
++          "Only triggered by explicit user download action."
++        policy_exception_justification: "Not implemented."
++      })");
++
++struct FinalizeTask {
++  base::FilePath temp_dir;
++  std::vector<base::FilePath> video_files;
++  std::vector<base::FilePath> audio_files;
++  base::FilePath target_directory;
++  GURL source_url;
++  std::u16string page_title;
++  bool is_fmp4 = false;
++  bool rewrap_to_mp4 = false;
++  base::FilePath ffmpeg_path;
++};
++
++struct FinalizeResult {
++  bool success = false;
++  bool ffmpeg_fallback_to_raw = false;
++  base::FilePath saved_path;
++  std::string error;
++};
++
++base::FilePath CreateTempWorkDir() {
++  base::FilePath dir;
++  if (!base::CreateNewTempDirectory(FILE_PATH_LITERAL("helium_hls_"), &dir)) {
++    return base::FilePath();
++  }
++  return dir;
++}
++
++void CleanupTempDir(base::FilePath dir) {
++  if (!dir.empty()) {
++    base::DeletePathRecursively(dir);
++  }
++}
++
++FinalizeResult FinalizeMergedOutput(FinalizeTask task) {
++  FinalizeResult result;
++
++  if (task.temp_dir.empty() || task.video_files.empty() ||
++      task.target_directory.empty()) {
++    result.error = "Missing downloaded segments";
++    CleanupTempDir(task.temp_dir);
++    return result;
++  }
++
++  const base::FilePath merged_video = task.temp_dir.Append(
++      task.is_fmp4 ? FILE_PATH_LITERAL("merged_video.mp4")
++                   : FILE_PATH_LITERAL("merged_video.ts"));
++  if (!ConcatenateSegmentFiles(task.video_files, merged_video)) {
++    result.error = "Failed to concatenate video segments";
++    CleanupTempDir(task.temp_dir);
++    return result;
++  }
++
++  base::FilePath merged_audio;
++  if (!task.audio_files.empty()) {
++    merged_audio = task.temp_dir.Append(
++        task.is_fmp4 ? FILE_PATH_LITERAL("merged_audio.m4a")
++                     : FILE_PATH_LITERAL("merged_audio.ts"));
++    if (!ConcatenateSegmentFiles(task.audio_files, merged_audio)) {
++      merged_audio.clear();
++    }
++  }
++
++  base::FilePath ready_file = merged_video;
++  std::string output_ext = task.is_fmp4 ? "mp4" : "ts";
++
++  if (task.rewrap_to_mp4 && !task.ffmpeg_path.empty()) {
++    const base::FilePath remuxed =
++        task.temp_dir.Append(FILE_PATH_LITERAL("remuxed.mp4"));
++    std::string ffmpeg_error;
++    if (RemuxToMp4WithFfmpeg(task.ffmpeg_path, merged_video, merged_audio,
++                             remuxed, &ffmpeg_error)) {
++      ready_file = remuxed;
++      output_ext = "mp4";
++    } else {
++      // Preserve the concatenated stream rather than throwing away the download.
++      result.ffmpeg_fallback_to_raw = true;
++    }
++  }
++
++  if (!base::CreateDirectory(task.target_directory)) {
++    result.error = "Could not create download directory";
++    CleanupTempDir(task.temp_dir);
++    return result;
++  }
++
++  const std::string filename =
++      SuggestedHlsOutputFilename(task.source_url, task.page_title, output_ext);
++  const base::FilePath desired =
++      task.target_directory.Append(base::FilePath::FromUTF8Unsafe(filename));
++  const base::FilePath unique_dest = base::GetUniquePath(desired);
++  if (unique_dest.empty() || !base::Move(ready_file, unique_dest)) {
++    result.error = "Could not move merged video into download folder";
++    CleanupTempDir(task.temp_dir);
++    return result;
++  }
++
++  CleanupTempDir(task.temp_dir);
++  result.success = true;
++  result.saved_path = unique_dest;
++  return result;
++}
++
++class HlsDownloadJob {
++ public:
++  explicit HlsDownloadJob(HlsDownloadRequest request)
++      : request_(std::move(request)) {}
++
++  void Start() {
++    if (!request_.url_loader_factory || request_.target_directory.empty()) {
++      Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
++      return;
++    }
++
++    ReportProgress(
++        l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FETCHING_PLAYLIST));
++    base::ThreadPool::PostTaskAndReplyWithResult(
++        FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
++        base::BindOnce(&CreateTempWorkDir),
++        base::BindOnce(&HlsDownloadJob::OnTempDirCreated,
++                       weak_factory_.GetWeakPtr()));
++  }
++
++ private:
++  struct SegmentJob {
++    bool is_audio = false;
++    size_t track_index = 0;
++    HlsSegment segment;
++    base::FilePath dest_path;
++  };
++
++  std::unique_ptr<network::ResourceRequest> BuildRequest(
++      const GURL& url,
++      const std::optional<HlsByteRange>& byte_range) const {
++    auto req = std::make_unique<network::ResourceRequest>();
++    req->url = url;
++    req->method = "GET";
++    req->credentials_mode = network::mojom::CredentialsMode::kInclude;
++    req->site_for_cookies = request_.isolation_info.site_for_cookies();
++    if (!request_.isolation_info.IsEmpty()) {
++      req->trusted_params = network::ResourceRequest::TrustedParams();
++      req->trusted_params->isolation_info = request_.isolation_info;
++    }
++    if (request_.page_url.is_valid()) {
++      const content::Referrer sanitized = content::Referrer::SanitizeForRequest(
++          url,
++          content::Referrer(
++              request_.page_url,
++              network::mojom::ReferrerPolicy::kStrictOriginWhenCrossOrigin));
++      req->referrer = sanitized.url;
++      req->referrer_policy = content::Referrer::ReferrerPolicyForUrlRequest(
++          sanitized.policy);
++    }
++    if (byte_range && byte_range->length > 0) {
++      const int64_t end = byte_range->offset + byte_range->length - 1;
++      req->headers.SetHeader(
++          net::HttpRequestHeaders::kRange,
++          base::StringPrintf("bytes=%" PRId64 "-%" PRId64, byte_range->offset,
++                             end));
++    }
++    return req;
++  }
++
++  void ReportProgress(const std::u16string& status) {
++    if (request_.on_progress) {
++      request_.on_progress.Run(status);
++    }
++  }
++
++  void OnTempDirCreated(base::FilePath dir) {
++    if (dir.empty()) {
++      Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
++      return;
++    }
++    temp_dir_ = std::move(dir);
++
++    // If this asset is a collapsed set of observed .ts segments (no .m3u8),
++    // download them directly in sequence.
++    if (!request_.asset.hls_segment_urls.empty()) {
++      for (const GURL& seg_url : request_.asset.hls_segment_urls) {
++        if (video_segments_.size() >= kMaxHlsSegments) {
++          break;
++        }
++        HlsSegment seg;
++        seg.url = seg_url;
++        video_segments_.push_back(std::move(seg));
++      }
++      BeginSegmentDownloads();
++      return;
++    }
++
++    FetchPlaylist(
++        request_.asset.url,
++        base::BindOnce(&HlsDownloadJob::OnPrimaryPlaylistFetched,
++                       weak_factory_.GetWeakPtr(), request_.asset.url));
++  }
++
++  void FetchPlaylist(
++      const GURL& url,
++      base::OnceCallback<void(GURL final_url, std::optional<std::string> body)>
++          callback) {
++    auto req = BuildRequest(url, std::nullopt);
++    playlist_loader_ =
++        network::SimpleURLLoader::Create(std::move(req), kHlsTrafficAnnotation);
++    playlist_loader_->SetRetryOptions(
++        1, network::SimpleURLLoader::RETRY_ON_NETWORK_CHANGE |
++               network::SimpleURLLoader::RETRY_ON_5XX);
++    playlist_loader_->DownloadToString(
++        request_.url_loader_factory.get(),
++        base::BindOnce(&HlsDownloadJob::OnPlaylistDownloadDone,
++                       weak_factory_.GetWeakPtr(), url, std::move(callback)),
++        network::SimpleURLLoader::kMaxBoundedStringDownloadSize);
++  }
++
++  void OnPlaylistDownloadDone(
++      GURL requested_url,
++      base::OnceCallback<void(GURL, std::optional<std::string>)> callback,
++      std::optional<std::string> body) {
++    GURL final_url = requested_url;
++    if (playlist_loader_ && playlist_loader_->GetFinalURL().is_valid()) {
++      final_url = playlist_loader_->GetFinalURL();
++    }
++    playlist_loader_.reset();
++    std::move(callback).Run(std::move(final_url), std::move(body));
++  }
++
++  void OnPrimaryPlaylistFetched(GURL requested_url,
++                                GURL final_url,
++                                std::optional<std::string> body) {
++    if (!body || body->empty()) {
++      Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
++      return;
++    }
++
++    HlsPlaylist playlist = ParseHlsPlaylist(*body, final_url);
++    if (!playlist.valid) {
++      Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
++      return;
++    }
++    if (playlist.encrypted) {
++      Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_ENCRYPTED));
++      return;
++    }
++
++    if (playlist.is_master) {
++      std::optional<SelectedHlsVariant> best = SelectBestHlsVariant(playlist);
++      if (!best || !best->media_playlist_url.is_valid()) {
++        Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
++        return;
++      }
++      if (request_.rewrap_to_mp4 && !request_.ffmpeg_path.empty() &&
++          best->audio_playlist_url.is_valid()) {
++        pending_audio_playlist_url_ = best->audio_playlist_url;
++      }
++      FetchPlaylist(
++          best->media_playlist_url,
++          base::BindOnce(&HlsDownloadJob::OnMediaPlaylistFetched,
++                         weak_factory_.GetWeakPtr(), /*is_audio=*/false));
++      return;
++    }
++
++    ApplyMediaPlaylist(std::move(playlist), /*is_audio=*/false);
++    BeginSegmentDownloads();
++  }
++
++  void OnMediaPlaylistFetched(bool is_audio,
++                              GURL final_url,
++                              std::optional<std::string> body) {
++    if (!body || body->empty()) {
++      if (is_audio) {
++        // Proceed with video-only if optional external audio fetch failed.
++        BeginSegmentDownloads();
++        return;
++      }
++      Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
++      return;
++    }
++
++    HlsPlaylist playlist = ParseHlsPlaylist(*body, final_url);
++    if (!playlist.valid || playlist.is_master) {
++      if (is_audio) {
++        BeginSegmentDownloads();
++        return;
++      }
++      Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
++      return;
++    }
++    if (playlist.encrypted) {
++      Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_ENCRYPTED));
++      return;
++    }
++
++    ApplyMediaPlaylist(std::move(playlist), is_audio);
++
++    if (!is_audio && pending_audio_playlist_url_.is_valid()) {
++      GURL audio_url = std::move(pending_audio_playlist_url_);
++      FetchPlaylist(audio_url,
++                    base::BindOnce(&HlsDownloadJob::OnMediaPlaylistFetched,
++                                   weak_factory_.GetWeakPtr(),
++                                   /*is_audio=*/true));
++      return;
++    }
++
++    BeginSegmentDownloads();
++  }
++
++  void ApplyMediaPlaylist(HlsPlaylist playlist, bool is_audio) {
++    auto& target = is_audio ? audio_segments_ : video_segments_;
++    if (!is_audio && playlist.is_fmp4) {
++      is_fmp4_ = true;
++    }
++    if (playlist.init_segment) {
++      target.push_back(std::move(*playlist.init_segment));
++    }
++    for (HlsSegment& seg : playlist.segments) {
++      if (target.size() >= kMaxHlsSegments) {
++        break;
++      }
++      target.push_back(std::move(seg));
++    }
++  }
++
++  void BeginSegmentDownloads() {
++    if (video_segments_.empty()) {
++      Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
++      return;
++    }
++
++    video_files_.resize(video_segments_.size());
++    audio_files_.resize(audio_segments_.size());
++
++    for (size_t i = 0; i < video_segments_.size(); ++i) {
++      SegmentJob job;
++      job.is_audio = false;
++      job.track_index = i;
++      job.segment = video_segments_[i];
++      job.dest_path = temp_dir_.Append(base::FilePath::FromUTF8Unsafe(
++          base::StringPrintf("v_%06zu.seg", i)));
++      pending_jobs_.push_back(std::move(job));
++    }
++    for (size_t i = 0; i < audio_segments_.size(); ++i) {
++      SegmentJob job;
++      job.is_audio = true;
++      job.track_index = i;
++      job.segment = audio_segments_[i];
++      job.dest_path = temp_dir_.Append(base::FilePath::FromUTF8Unsafe(
++          base::StringPrintf("a_%06zu.seg", i)));
++      pending_jobs_.push_back(std::move(job));
++    }
++
++    total_segments_ = pending_jobs_.size();
++    UpdateDownloadProgress();
++    PumpSegmentQueue();
++  }
++
++  void UpdateDownloadProgress() {
++    ReportProgress(l10n_util::GetStringFUTF16(
++        IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOADING_PROGRESS,
++        base::NumberToString16(completed_segments_),
++        base::NumberToString16(total_segments_)));
++  }
++
++  void PumpSegmentQueue() {
++    if (failed_) {
++      return;
++    }
++    while (active_loaders_.size() < kMaxConcurrentSegmentDownloads &&
++           next_job_index_ < pending_jobs_.size()) {
++      const size_t job_idx = next_job_index_++;
++      const SegmentJob& job = pending_jobs_[job_idx];
++      auto req = BuildRequest(job.segment.url, job.segment.byte_range);
++      auto loader = network::SimpleURLLoader::Create(std::move(req),
++                                                     kHlsTrafficAnnotation);
++      loader->SetRetryOptions(
++          1, network::SimpleURLLoader::RETRY_ON_NETWORK_CHANGE |
++                 network::SimpleURLLoader::RETRY_ON_5XX);
++      network::SimpleURLLoader* raw_loader = loader.get();
++      active_loaders_[job_idx] = std::move(loader);
++      raw_loader->DownloadToFile(
++          request_.url_loader_factory.get(),
++          base::BindOnce(&HlsDownloadJob::OnSegmentDownloaded,
++                         weak_factory_.GetWeakPtr(), job_idx),
++          job.dest_path);
++    }
++
++    if (active_loaders_.empty() && next_job_index_ >= pending_jobs_.size()) {
++      BeginFinalize();
++    }
++  }
++
++  void OnSegmentDownloaded(size_t job_idx, base::FilePath path) {
++    active_loaders_.erase(job_idx);
++    if (failed_) {
++      return;
++    }
++
++    const SegmentJob& job = pending_jobs_[job_idx];
++    if (path.empty()) {
++      if (!job.is_audio) {
++        active_loaders_.clear();
++        Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
++        return;
++      }
++      // Audio failure: clear audio track and continue with video-only.
++      audio_failed_ = true;
++    } else if (job.is_audio) {
++      audio_files_[job.track_index] = std::move(path);
++    } else {
++      video_files_[job.track_index] = std::move(path);
++    }
++
++    ++completed_segments_;
++    UpdateDownloadProgress();
++    PumpSegmentQueue();
++  }
++
++  void BeginFinalize() {
++    if (request_.rewrap_to_mp4 && !request_.ffmpeg_path.empty()) {
++      ReportProgress(
++          l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_REWRAPPING));
++    } else {
++      ReportProgress(
++          l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_MERGING));
++    }
++
++    FinalizeTask task;
++    task.temp_dir = std::move(temp_dir_);
++    task.video_files = std::move(video_files_);
++    if (!audio_failed_) {
++      bool all_audio_ok = !audio_files_.empty();
++      for (const base::FilePath& f : audio_files_) {
++        if (f.empty()) {
++          all_audio_ok = false;
++          break;
++        }
++      }
++      if (all_audio_ok) {
++        task.audio_files = std::move(audio_files_);
++      }
++    }
++    task.target_directory = request_.target_directory;
++    task.source_url = request_.asset.url;
++    task.page_title = request_.page_title;
++    task.is_fmp4 = is_fmp4_;
++    task.rewrap_to_mp4 = request_.rewrap_to_mp4;
++    task.ffmpeg_path = request_.ffmpeg_path;
++
++    base::ThreadPool::PostTaskAndReplyWithResult(
++        FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
++        base::BindOnce(&FinalizeMergedOutput, std::move(task)),
++        base::BindOnce(&HlsDownloadJob::OnFinalized,
++                       weak_factory_.GetWeakPtr()));
++  }
++
++  void OnFinalized(FinalizeResult result) {
++    if (!result.success) {
++      Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
++      return;
++    }
++
++    const base::FilePath saved_path = result.saved_path;
++    const std::u16string filename =
++        base::UTF8ToUTF16(saved_path.BaseName().AsUTF8Unsafe());
++    std::u16string status_msg =
++        result.ffmpeg_fallback_to_raw
++            ? l10n_util::GetStringFUTF16(
++                  IDS_HELIUM_PAGE_MEDIA_HLS_SAVED_FALLBACK, filename)
++            : l10n_util::GetStringFUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_SAVED,
++                                         filename);
++
++    if (request_.web_contents) {
++      Profile* profile = Profile::FromBrowserContext(
++          request_.web_contents->GetBrowserContext());
++      if (profile) {
++        sharing_hub::WriteContextSidecarForSavedFile(
++            profile, saved_path, request_.asset.url, request_.page_url,
++            request_.page_title,
++            base::BindOnce(&HlsDownloadJob::OnSidecarWritten,
++                           weak_factory_.GetWeakPtr(), saved_path, status_msg));
++        return;
++      }
++    }
++
++    Finish(/*success=*/true, saved_path, status_msg);
++  }
++
++  void OnSidecarWritten(base::FilePath saved_path,
++                        std::u16string status_msg,
++                        bool /*sidecar_ok*/) {
++    Finish(/*success=*/true, saved_path, status_msg);
++  }
++
++  void Fail(const std::u16string& message) {
++    failed_ = true;
++    playlist_loader_.reset();
++    active_loaders_.clear();
++    if (!temp_dir_.empty()) {
++      base::ThreadPool::PostTask(
++          FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
++          base::BindOnce(&CleanupTempDir, std::move(temp_dir_)));
++    }
++    Finish(/*success=*/false, base::FilePath(), message);
++  }
++
++  void Finish(bool success,
++              const base::FilePath& saved_path,
++              const std::u16string& message) {
++    if (request_.on_complete) {
++      std::move(request_.on_complete).Run(success, saved_path, message);
++    }
++    delete this;
++  }
++
++  HlsDownloadRequest request_;
++  base::FilePath temp_dir_;
++  bool is_fmp4_ = false;
++  bool failed_ = false;
++  bool audio_failed_ = false;
++  GURL pending_audio_playlist_url_;
++  std::unique_ptr<network::SimpleURLLoader> playlist_loader_;
++  std::vector<HlsSegment> video_segments_;
++  std::vector<HlsSegment> audio_segments_;
++  std::vector<SegmentJob> pending_jobs_;
++  std::vector<base::FilePath> video_files_;
++  std::vector<base::FilePath> audio_files_;
++  size_t next_job_index_ = 0;
++  size_t total_segments_ = 0;
++  size_t completed_segments_ = 0;
++  std::unordered_map<size_t, std::unique_ptr<network::SimpleURLLoader>>
++      active_loaders_;
++
++  base::WeakPtrFactory<HlsDownloadJob> weak_factory_{this};
++};
++
++}  // namespace
++
++HlsDownloadRequest::HlsDownloadRequest() = default;
++HlsDownloadRequest::HlsDownloadRequest(HlsDownloadRequest&&) noexcept = default;
++HlsDownloadRequest& HlsDownloadRequest::operator=(
++    HlsDownloadRequest&&) noexcept = default;
++HlsDownloadRequest::~HlsDownloadRequest() = default;
++
++void StartHlsDownload(HlsDownloadRequest request) {
++  auto* job = new HlsDownloadJob(std::move(request));
++  job->Start();
++}
++
++}  // namespace page_media
+--- /dev/null
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_hls_downloader.h
+@@ -0,0 +1,57 @@
++// Copyright 2026 The Helium Authors
++// You can use, redistribute, and/or modify this source code under
++// the terms of the GPL-3.0 license that can be found in the LICENSE file.
++
++#ifndef CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PAGE_MEDIA_PAGE_MEDIA_HLS_DOWNLOADER_H_
++#define CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PAGE_MEDIA_PAGE_MEDIA_HLS_DOWNLOADER_H_
++
++#include <string>
++
++#include "base/files/file_path.h"
++#include "base/functional/callback.h"
++#include "base/memory/scoped_refptr.h"
++#include "base/memory/weak_ptr.h"
++#include "chrome/browser/ui/views/side_panel/page_media/page_media_asset.h"
++#include "net/base/isolation_info.h"
++#include "url/gurl.h"
++
++namespace content {
++class WebContents;
++}  // namespace content
++
++namespace network {
++class SharedURLLoaderFactory;
++}  // namespace network
++
++namespace page_media {
++
++struct HlsDownloadRequest {
++  HlsDownloadRequest();
++  HlsDownloadRequest(HlsDownloadRequest&&) noexcept;
++  HlsDownloadRequest& operator=(HlsDownloadRequest&&) noexcept;
++  ~HlsDownloadRequest();
++
++  PageMediaAsset asset;
++  GURL page_url;
++  std::u16string page_title;
++  net::IsolationInfo isolation_info;
++  scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory;
++  base::WeakPtr<content::WebContents> web_contents;
++  base::FilePath target_directory;
++  base::FilePath ffmpeg_path;
++  bool rewrap_to_mp4 = false;
++
++  base::RepeatingCallback<void(const std::u16string& status)> on_progress;
++  base::OnceCallback<void(bool success,
++                          const base::FilePath& saved_path,
++                          const std::u16string& status_message)>
++      on_complete;
++};
++
++// Starts an asynchronous, self-owned HLS download, C++ segment concatenation,
++// optional system FFmpeg MP4 rewrap, and Helium context sidecar write.
++void StartHlsDownload(HlsDownloadRequest request);
++
++}  // namespace page_media
++
++#endif  // CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PAGE_MEDIA_PAGE_MEDIA_HLS_DOWNLOADER_H_
+--- a/chrome/browser/ui/views/side_panel/page_media/page_media_side_panel_view.cc
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_side_panel_view.cc
+@@ -20,14 +20,18 @@
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/stringprintf.h"
+ #include "base/strings/utf_string_conversions.h"
++#include "base/task/thread_pool.h"
+ #include "base/time/time.h"
+ #include "build/build_config.h"
+ #include "cc/paint/paint_flags.h"
+ #include "chrome/app/vector_icons/vector_icons.h"
++#include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/views/side_panel/page_media/page_media_extract_script.h"
++#include "chrome/browser/ui/views/side_panel/page_media/page_media_hls.h"
++#include "chrome/browser/ui/views/side_panel/page_media/page_media_hls_downloader.h"
+ #include "chrome/common/chrome_isolated_world_ids.h"
+ #include "chrome/grit/generated_resources.h"
+ #include "components/download/public/common/download_source.h"
+@@ -38,6 +42,7 @@
+ #include "content/public/browser/page.h"
+ #include "content/public/browser/page_navigator.h"
+ #include "content/public/browser/render_frame_host.h"
++#include "content/public/browser/storage_partition.h"
+ #include "content/public/browser/web_contents.h"
+ #include "content/public/common/referrer.h"
+ #include "net/http/http_request_headers.h"
+@@ -104,6 +109,9 @@ constexpr size_t kMaxThumbnailCacheEntri
+ 
+ enum ContextMenuCommand {
+   kCmdDownload = 1,
++  kCmdDownloadHlsMp4,
++  kCmdDownloadHlsTs,
++  kCmdDownloadHlsMp4Disabled,
+   kCmdOpenNewTab,
+   kCmdCopyUrl,
+   kCmdSelectAll,
+@@ -170,6 +178,11 @@ std::u16string FormatDuration(double sec
+ }
+ 
+ std::u16string FormatAssetSubtitle(const PageMediaAsset& asset) {
++  if (!asset.hls_segment_urls.empty()) {
++    return l10n_util::GetStringFUTF16(
++        IDS_HELIUM_PAGE_MEDIA_HLS_SEGMENTS_SUBTITLE,
++        base::NumberToString16(asset.hls_segment_urls.size()));
++  }
+   if (asset.width > 0 && asset.height > 0) {
+     std::u16string dims = base::NumberToString16(asset.width) + u"\u00D7" +
+                           base::NumberToString16(asset.height);
+@@ -711,6 +724,12 @@ PageMediaSidePanelView::PageMediaSidePan
+ 
+   BuildLayout();
+ 
++  base::ThreadPool::PostTaskAndReplyWithResult(
++      FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
++      base::BindOnce(&FindSystemFfmpeg),
++      base::BindOnce(&PageMediaSidePanelView::OnFfmpegDetected,
++                     weak_factory_.GetWeakPtr()));
++
+   if (browser_ && browser_->GetTabStripModel()) {
+     browser_->GetTabStripModel()->AddObserver(this);
+   }
+@@ -908,6 +927,12 @@ void PageMediaSidePanelView::BuildLayout
+       l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_CLEAR_SELECTION)));
+   clear_selection_button_->SetStyle(ui::ButtonStyle::kText);
+ 
++  hls_format_button_ = footer->AddChildView(CreateFilterChip(
++      base::BindRepeating(&PageMediaSidePanelView::ToggleHlsRewrapFormat,
++                          base::Unretained(this)),
++      l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_REWRAP_MP4)));
++  hls_format_button_->SetVisible(false);
++
+   download_button_ =
+       footer->AddChildView(std::make_unique<views::MdTextButton>(
+           base::BindRepeating(&PageMediaSidePanelView::DownloadSelected,
+@@ -1032,6 +1057,16 @@ void PageMediaSidePanelView::ExecuteComm
+       }
+       break;
+     }
++    case kCmdDownloadHlsMp4:
++      if (const PageMediaAsset* asset = FindAssetById(context_menu_asset_id_)) {
++        DownloadAssets({*asset}, /*rewrap_hls_override=*/true);
++      }
++      break;
++    case kCmdDownloadHlsTs:
++      if (const PageMediaAsset* asset = FindAssetById(context_menu_asset_id_)) {
++        DownloadAssets({*asset}, /*rewrap_hls_override=*/false);
++      }
++      break;
+     case kCmdOpenNewTab:
+       if (const PageMediaAsset* asset = FindAssetById(context_menu_asset_id_)) {
+         OpenAssetInNewTab(*asset);
+@@ -1480,6 +1515,33 @@ void PageMediaSidePanelView::UpdateFoote
+                                  selected_count < visible_assets_.size());
+   clear_selection_button_->SetVisible(selected_count > 0);
+ 
++  bool has_visible_hls = false;
++  for (const PageMediaAsset* asset : visible_assets_) {
++    if (asset->is_mergeable_hls()) {
++      has_visible_hls = true;
++      break;
++    }
++  }
++  if (hls_format_button_) {
++    const bool show_hls_toggle = has_visible_hls && !ffmpeg_path_.empty();
++    hls_format_button_->SetVisible(show_hls_toggle);
++    if (show_hls_toggle) {
++      if (rewrap_hls_to_mp4_) {
++        hls_format_button_->SetText(
++            l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_REWRAP_MP4));
++        hls_format_button_->SetTooltipText(l10n_util::GetStringUTF16(
++            IDS_HELIUM_PAGE_MEDIA_HLS_REWRAP_MP4_TIP));
++        hls_format_button_->SetStyle(ui::ButtonStyle::kTonal);
++      } else {
++        hls_format_button_->SetText(
++            l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_RAW_TS));
++        hls_format_button_->SetTooltipText(
++            l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_RAW_TS_TIP));
++        hls_format_button_->SetStyle(ui::ButtonStyle::kDefault);
++      }
++    }
++  }
++
+   if (selected_count > 0) {
+     download_button_->SetText(l10n_util::GetStringFUTF16(
+         IDS_HELIUM_PAGE_MEDIA_DOWNLOAD_SELECTED_COUNT,
+@@ -1566,6 +1628,24 @@ void PageMediaSidePanelView::OnCardConte
+         l10n_util::GetStringFUTF16(
+             IDS_HELIUM_PAGE_MEDIA_DOWNLOAD_SELECTED_COUNT,
+             base::NumberToString16(selected_ids_.size())));
++  } else if (const PageMediaAsset* asset = FindAssetById(asset_id);
++             asset && asset->is_mergeable_hls()) {
++    if (!ffmpeg_path_.empty()) {
++      context_menu_model_->AddItemWithStringId(
++          kCmdDownloadHlsMp4, IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOAD_MP4);
++      context_menu_model_->AddItemWithStringId(
++          kCmdDownloadHlsTs, IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOAD_TS);
++    } else {
++      context_menu_model_->AddItemWithStringId(
++          kCmdDownloadHlsTs, IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOAD_TS);
++      context_menu_model_->AddItemWithStringId(
++          kCmdDownloadHlsMp4Disabled,
++          IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOAD_MP4_NEEDS_FFMPEG);
++      context_menu_model_->SetEnabledAt(
++          context_menu_model_->GetIndexOfCommandId(kCmdDownloadHlsMp4Disabled)
++              .value(),
++          false);
++    }
+   } else {
+     context_menu_model_->AddItemWithStringId(
+         kCmdDownload, IDS_HELIUM_SAVE_IMAGE_WITH_CONTEXT);
+@@ -1844,7 +1924,8 @@ void PageMediaSidePanelView::DownloadSel
+ }
+ 
+ void PageMediaSidePanelView::DownloadAssets(
+-    std::vector<PageMediaAsset> assets) {
++    std::vector<PageMediaAsset> assets,
++    std::optional<bool> rewrap_hls_override) {
+   content::WebContents* contents = web_contents();
+   if (!contents || assets.empty()) {
+     return;
+@@ -1873,7 +1954,11 @@ void PageMediaSidePanelView::DownloadAss
+       base::NumberToString16(active_batch_.total));
+   UpdateFooterState();
+ 
++  Profile* profile = Profile::FromBrowserContext(contents->GetBrowserContext());
+   const bool is_batch = assets.size() > 1;
++  const bool rewrap_hls =
++      rewrap_hls_override.value_or(rewrap_hls_to_mp4_) && !ffmpeg_path_.empty();
++
+   for (size_t i = 0; i < assets.size(); ++i) {
+     const PageMediaAsset& asset = assets[i];
+     content::RenderFrameHost* rfh = main_frame;
+@@ -1886,6 +1971,31 @@ void PageMediaSidePanelView::DownloadAss
+       }
+     }
+ 
++    if (asset.is_mergeable_hls() && profile) {
++      HlsDownloadRequest hls_req;
++      hls_req.asset = asset;
++      hls_req.page_url = page_url;
++      hls_req.page_title = page_title;
++      hls_req.isolation_info = rfh->GetIsolationInfoForSubresources();
++      hls_req.url_loader_factory =
++          rfh->GetStoragePartition()->GetURLLoaderFactoryForBrowserProcess();
++      hls_req.web_contents = contents->GetWeakPtr();
++      hls_req.target_directory =
++          sharing_hub::ResolveSavedMediaDirectory(profile);
++      hls_req.ffmpeg_path = ffmpeg_path_;
++      hls_req.rewrap_to_mp4 = rewrap_hls;
++      if (!is_batch) {
++        hls_req.on_progress = base::BindRepeating(
++            &PageMediaSidePanelView::OnHlsDownloadProgress,
++            weak_factory_.GetWeakPtr(), batch_id);
++      }
++      hls_req.on_complete = base::BindOnce(
++          &PageMediaSidePanelView::OnHlsDownloadFinished,
++          weak_factory_.GetWeakPtr(), batch_id, /*single_item=*/!is_batch);
++      StartHlsDownload(std::move(hls_req));
++      continue;
++    }
++
+     auto dl_params = rfh->CreateDownloadUrlParameters(
+         asset.url, kDownloadTrafficAnnotation);
+     dl_params->set_isolation_info(rfh->GetIsolationInfoForSubresources());
+@@ -1921,6 +2031,60 @@ void PageMediaSidePanelView::DownloadAss
+   }
+ }
+ 
++void PageMediaSidePanelView::OnHlsDownloadProgress(
++    int batch_id,
++    const std::u16string& status) {
++  if (batch_id != active_batch_.id) {
++    return;
++  }
++  transient_status_ = status;
++  UpdateFooterState();
++}
++
++void PageMediaSidePanelView::OnHlsDownloadFinished(
++    int batch_id,
++    bool single_item,
++    bool success,
++    const base::FilePath& /*saved_path*/,
++    const std::u16string& status_message) {
++  if (batch_id != active_batch_.id) {
++    return;
++  }
++  ++active_batch_.finished;
++  if (success) {
++    ++active_batch_.succeeded;
++    ++active_batch_.sidecar_count;
++  }
++  if (single_item && !status_message.empty()) {
++    transient_status_ = status_message;
++  } else if (active_batch_.finished < active_batch_.total) {
++    transient_status_ = l10n_util::GetStringFUTF16(
++        IDS_HELIUM_PAGE_MEDIA_SAVING_PROGRESS,
++        base::NumberToString16(active_batch_.finished),
++        base::NumberToString16(active_batch_.total));
++  } else {
++    transient_status_ = l10n_util::GetStringFUTF16(
++        IDS_HELIUM_PAGE_MEDIA_SAVED_SUMMARY,
++        base::NumberToString16(active_batch_.succeeded),
++        base::NumberToString16(active_batch_.total));
++  }
++  UpdateFooterState();
++}
++
++void PageMediaSidePanelView::OnFfmpegDetected(base::FilePath ffmpeg_path) {
++  ffmpeg_path_ = std::move(ffmpeg_path);
++  rewrap_hls_to_mp4_ = !ffmpeg_path_.empty();
++  UpdateFooterState();
++}
++
++void PageMediaSidePanelView::ToggleHlsRewrapFormat() {
++  if (ffmpeg_path_.empty()) {
++    return;
++  }
++  rewrap_hls_to_mp4_ = !rewrap_hls_to_mp4_;
++  UpdateFooterState();
++}
++
+ void PageMediaSidePanelView::OnBatchDownloadItemFinished(
+     int batch_id,
+     bool success,
+--- a/chrome/browser/ui/views/side_panel/page_media/page_media_side_panel_view.h
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_side_panel_view.h
+@@ -7,11 +7,13 @@
+ 
+ #include <deque>
+ #include <memory>
++#include <optional>
+ #include <string>
+ #include <unordered_map>
+ #include <unordered_set>
+ #include <vector>
+ 
++#include "base/files/file_path.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/memory/weak_ptr.h"
+ #include "base/scoped_observation.h"
+@@ -176,10 +178,19 @@ class PageMediaSidePanelView : public vi
+   PageMediaAsset* FindMutableAssetById(const std::string& asset_id);
+ 
+   void DownloadSelected();
+-  void DownloadAssets(std::vector<PageMediaAsset> assets);
++  void DownloadAssets(std::vector<PageMediaAsset> assets,
++                      std::optional<bool> rewrap_hls_override = std::nullopt);
+   void OnBatchDownloadItemFinished(int batch_id,
+                                    bool success,
+                                    sharing_hub::SavedImageContext::Location loc);
++  void OnHlsDownloadProgress(int batch_id, const std::u16string& status);
++  void OnHlsDownloadFinished(int batch_id,
++                             bool single_item,
++                             bool success,
++                             const base::FilePath& saved_path,
++                             const std::u16string& status_message);
++  void OnFfmpegDetected(base::FilePath ffmpeg_path);
++  void ToggleHlsRewrapFormat();
+   void OpenAssetInNewTab(const PageMediaAsset& asset);
+   void CopyAssetUrl(const PageMediaAsset& asset);
+ 
+@@ -210,6 +221,7 @@ class PageMediaSidePanelView : public vi
+   raw_ptr<views::MdTextButton> empty_show_all_button_ = nullptr;
+ 
+   raw_ptr<views::Label> status_label_ = nullptr;
++  raw_ptr<views::MdTextButton> hls_format_button_ = nullptr;
+   raw_ptr<views::MdTextButton> select_all_button_ = nullptr;
+   raw_ptr<views::MdTextButton> clear_selection_button_ = nullptr;
+   raw_ptr<views::MdTextButton> download_button_ = nullptr;
+@@ -244,9 +256,11 @@ class PageMediaSidePanelView : public vi
+   std::deque<ThumbnailFetchRequest> thumbnail_queue_;
+   size_t active_thumbnail_fetches_ = 0;
+ 
+-  // Batch download feedback.
++  // Batch download feedback & optional system FFmpeg path for HLS -> MP4.
+   ActiveBatch active_batch_;
+   std::u16string transient_status_;
++  base::FilePath ffmpeg_path_;
++  bool rewrap_hls_to_mp4_ = false;
+ 
+   base::WeakPtrFactory<PageMediaSidePanelView> weak_factory_{this};
+ };
+--- a/chrome/browser/ui/views/side_panel/page_media/page_media_tab_helper.cc
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_tab_helper.cc
+@@ -9,6 +9,7 @@
+ #include <string>
+ 
+ #include "base/strings/string_util.h"
++#include "chrome/browser/ui/views/side_panel/page_media/page_media_hls.h"
+ #include "content/public/browser/global_request_id.h"
+ #include "content/public/browser/page.h"
+ #include "content/public/browser/render_frame_host.h"
+@@ -21,8 +22,14 @@ namespace page_media {
+ namespace {
+ 
+ constexpr size_t kMaxTrackedNetworkResources = 1500;
++constexpr size_t kMaxTrackedHlsSegments = 2000;
+ 
+-std::optional<MediaKind> ClassifyResource(
++struct ClassifiedResource {
++  MediaKind kind;
++  bool is_hls_segment = false;
++};
++
++std::optional<ClassifiedResource> ClassifyResource(
+     const GURL& url,
+     const std::string& mime_type,
+     network::mojom::RequestDestination destination) {
+@@ -30,7 +37,18 @@ std::optional<MediaKind> ClassifyResourc
+     return std::nullopt;
+   }
+ 
++  // HLS playlists (.m3u8) are often served as application/vnd.apple.mpegurl,
++  // application/x-mpegurl, or audio/mpegurl; detect them before filtering
++  // generic audio/* resources.
++  if (IsHlsPlaylistMimeType(mime_type) || IsHlsPlaylistUrl(url)) {
++    return ClassifiedResource{MediaKind::kVideo, /*is_hls_segment=*/false};
++  }
++
+   const std::string lower_mime = base::ToLowerASCII(mime_type);
++  if (IsHlsSegmentMimeType(lower_mime)) {
++    return ClassifiedResource{MediaKind::kVideo, /*is_hls_segment=*/true};
++  }
++
+   if (lower_mime.starts_with("audio/")) {
+     return std::nullopt;
+   }
+@@ -38,25 +56,34 @@ std::optional<MediaKind> ClassifyResourc
+     return std::nullopt;
+   }
+   if (lower_mime.starts_with("video/")) {
+-    return MediaKind::kVideo;
++    return ClassifiedResource{MediaKind::kVideo, IsHlsSegmentUrl(url)};
+   }
+   if (lower_mime.starts_with("image/")) {
+-    return MediaKind::kImage;
++    return ClassifiedResource{MediaKind::kImage, /*is_hls_segment=*/false};
+   }
+ 
+   if (destination == network::mojom::RequestDestination::kVideo) {
+-    return MediaKind::kVideo;
++    return ClassifiedResource{MediaKind::kVideo, IsHlsSegmentUrl(url)};
+   }
+   if (destination == network::mojom::RequestDestination::kImage) {
+-    return MediaKind::kImage;
++    return ClassifiedResource{MediaKind::kImage, /*is_hls_segment=*/false};
++  }
++
++  // Some DASH/MSE/HLS fetches arrive with destination kEmpty or kScript/xhr
++  // and mime_type application/octet-stream (or empty). Avoid matching
++  // TypeScript source files served as text/* or application/javascript.
++  const bool binary_or_empty_mime =
++      lower_mime.empty() ||
++      lower_mime.starts_with("application/octet-stream") ||
++      lower_mime.starts_with("binary/");
++  if (binary_or_empty_mime && IsHlsSegmentUrl(url)) {
++    return ClassifiedResource{MediaKind::kVideo, /*is_hls_segment=*/true};
+   }
+ 
+-  // Some DASH/MSE video fetches arrive with destination kEmpty or kScript/xhr
+-  // and mime_type application/octet-stream, so check common video extensions.
+   const std::string lower_path = base::ToLowerASCII(url.path());
+   if (lower_path.ends_with(".mp4") || lower_path.ends_with(".m4v") ||
+       lower_path.ends_with(".webm") || lower_path.ends_with(".mov")) {
+-    return MediaKind::kVideo;
++    return ClassifiedResource{MediaKind::kVideo, /*is_hls_segment=*/false};
+   }
+   return std::nullopt;
+ }
+@@ -87,6 +114,8 @@ std::vector<PageMediaCandidate> PageMedi
+ void PageMediaTabHelper::PrimaryPageChanged(content::Page& page) {
+   resources_.clear();
+   index_by_url_.clear();
++  non_segment_count_ = 0;
++  hls_segment_count_ = 0;
+   next_order_ = 0;
+ }
+ 
+@@ -137,14 +166,14 @@ void PageMediaTabHelper::RecordResource(
+   }
+ 
+   const GURL url = NormalizeMediaUrl(raw_url);
+-  const std::optional<MediaKind> kind =
++  const std::optional<ClassifiedResource> classified =
+       ClassifyResource(url, mime_type, destination);
+-  if (!kind) {
++  if (!classified) {
+     return;
+   }
+ 
+   const std::string key =
+-      (*kind == MediaKind::kVideo ? "v:" : "i:") + url.spec();
++      (classified->kind == MediaKind::kVideo ? "v:" : "i:") + url.spec();
+   if (auto it = index_by_url_.find(key); it != index_by_url_.end()) {
+     PageMediaCandidate& existing = resources_[it->second];
+     if (byte_size > existing.byte_size) {
+@@ -153,17 +182,29 @@ void PageMediaTabHelper::RecordResource(
+     if (existing.mime_type.empty() && !mime_type.empty()) {
+       existing.mime_type = mime_type;
+     }
++    if (classified->is_hls_segment) {
++      existing.is_hls_segment = true;
++    }
+     return;
+   }
+ 
+-  if (resources_.size() >= kMaxTrackedNetworkResources) {
+-    return;
++  if (classified->is_hls_segment) {
++    if (hls_segment_count_ >= kMaxTrackedHlsSegments) {
++      return;
++    }
++    ++hls_segment_count_;
++  } else {
++    if (non_segment_count_ >= kMaxTrackedNetworkResources) {
++      return;
++    }
++    ++non_segment_count_;
+   }
+ 
+   PageMediaCandidate candidate;
+   candidate.url = url;
+-  candidate.kind = *kind;
++  candidate.kind = classified->kind;
+   candidate.source = MediaSource::kNetwork;
++  candidate.is_hls_segment = classified->is_hls_segment;
+   candidate.mime_type = mime_type;
+   candidate.byte_size = byte_size;
+   candidate.order = 100000 + next_order_++;
+--- a/chrome/browser/ui/views/side_panel/page_media/page_media_tab_helper.h
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_tab_helper.h
+@@ -78,6 +78,8 @@ class PageMediaTabHelper
+ 
+   std::vector<PageMediaCandidate> resources_;
+   std::unordered_map<std::string, size_t> index_by_url_;
++  size_t non_segment_count_ = 0;
++  size_t hls_segment_count_ = 0;
+   int next_order_ = 0;
+   base::ObserverList<Observer> observers_;
+ 
