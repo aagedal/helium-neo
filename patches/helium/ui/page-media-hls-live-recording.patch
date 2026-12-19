@@ -1,0 +1,4489 @@
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -413,22 +413,50 @@
+       <message name="IDS_HELIUM_PAGE_MEDIA_SAVING_PROGRESS" desc="Status shown while saving selected media assets with context metadata.">Saving <ph name="DONE">$1<ex>2</ex></ph> of <ph name="TOTAL">$2<ex>5</ex></ph>…</message>
+       <message name="IDS_HELIUM_PAGE_MEDIA_SAVED_SUMMARY" desc="Status shown after saving selected media assets with context metadata.">Saved <ph name="SUCCEEDED">$1<ex>5</ex></ph> of <ph name="TOTAL">$2<ex>5</ex></ph> with context</message>
+       <message name="IDS_HELIUM_PAGE_MEDIA_URL_COPIED" desc="Status shown after copying a media URL to the clipboard.">Media URL copied</message>
+-      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_SEGMENTS_SUBTITLE" desc="Subtitle on a grouped HLS TS stream card showing how many segments were observed."><ph name="COUNT">$1<ex>42</ex></ph> segments</message>
+-      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_REWRAP_MP4" desc="Toggle chip enabling lossless MP4 rewrapping for HLS downloads via system FFmpeg.">HLS → MP4 (FFmpeg)</message>
+-      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_REWRAP_MP4_TIP" desc="Tooltip explaining the HLS to MP4 FFmpeg rewrap toggle.">Rewrap merged HLS streams to MP4 using system FFmpeg without re-encoding</message>
+-      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_RAW_TS" desc="Toggle chip selecting direct C++ TS concatenation for HLS downloads without FFmpeg.">HLS → Raw TS</message>
+-      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_RAW_TS_TIP" desc="Tooltip explaining direct C++ HLS segment concatenation.">Concatenate HLS segments directly as a unified .ts file without FFmpeg</message>
+-      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOAD_MP4" desc="Context menu action downloading and rewrapping an HLS stream into MP4 using system FFmpeg.">Download &amp; Rewrap as MP4 (FFmpeg)</message>
+-      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOAD_TS" desc="Context menu action downloading and concatenating an HLS stream into a unified TS file.">Download &amp; Merge as TS</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_SEGMENTS_SUBTITLE" desc="Subtitle on a grouped HLS TS stream card showing how many segments were observed.">Video stream · <ph name="COUNT">$1<ex>42</ex></ph> segments</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_LIVE_SUBTITLE" desc="Subtitle on a live HLS video stream card when dimensions are unknown.">Live video stream</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_LIVE_DIMS_SUBTITLE" desc="Subtitle on a live HLS video stream card showing live status and resolution.">Live video · <ph name="DIMS">$1<ex>800×600</ex></ph></message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_VIDEO_STREAM_SUBTITLE" desc="Subtitle on a non-live HLS (.m3u8) video card explaining it is a video stream.">Video stream (m3u8)</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_VIDEO_DIMS_SUBTITLE" desc="Subtitle on a non-live HLS video card showing resolution.">Video stream · <ph name="DIMS">$1<ex>1920×1080</ex></ph></message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_LIVE_TIP_HEADER" desc="Tooltip header on a live HLS (.m3u8) video card explaining it is a live video stream.">Live video stream (HLS / .m3u8)</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_VIDEO_TIP_HEADER" desc="Tooltip header on an HLS (.m3u8) video card explaining it is a video stream.">Video stream (HLS / .m3u8)</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_CARD_LIVE_VIDEO" desc="Placeholder caption inside a live HLS video card before a thumbnail is loaded.">Live Video</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_CARD_VIDEO_STREAM" desc="Placeholder caption inside an HLS video card before a thumbnail is loaded.">Video Stream</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_CARD_RECORDING" desc="Placeholder caption inside an HLS video card while recording is active.">Recording</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_FORMAT_CHIP_HLS" desc="Format filter chip label for HLS (.m3u8) streaming video files.">Video (HLS)</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_FORMAT_CHIP_HLS_TIP" desc="Tooltip explaining the Video (HLS) filter chip covers .m3u8 streaming video playlists.">Streaming video playlists (.m3u8)</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_FORMAT_CHIP_TS" desc="Format filter chip label for MPEG-TS streaming video segments.">Video (TS)</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_REWRAP_MP4" desc="Toggle chip enabling lossless MP4 rewrapping for HLS video downloads via system FFmpeg.">Video → MP4 (FFmpeg)</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_REWRAP_MP4_TIP" desc="Tooltip explaining the HLS to MP4 FFmpeg rewrap toggle.">Save streaming video (.m3u8 / HLS) as an MP4 using system FFmpeg without re-encoding</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_RAW_TS" desc="Toggle chip selecting direct C++ TS concatenation for HLS video downloads without FFmpeg.">Video → Raw TS</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_RAW_TS_TIP" desc="Tooltip explaining direct C++ HLS segment concatenation.">Concatenate streaming video (.m3u8 / HLS) segments directly as a unified .ts file without FFmpeg</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOAD_SINGLE_TIP" desc="Tooltip for the single-asset download button on an HLS video stream card.">Download video stream</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_RECORD_SINGLE_TIP" desc="Tooltip for the single-asset record button on a live HLS video stream card.">Record live video stream</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_STOP_AND_SAVE_TIP" desc="Tooltip for stopping and saving an active live HLS video recording.">Stop &amp; save recording</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_STOP_DOWNLOAD_TIP" desc="Tooltip for stopping an active HLS video download.">Stop video download</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOAD_MP4" desc="Context menu action downloading and rewrapping an HLS video stream into MP4 using system FFmpeg.">Download Video as MP4 (FFmpeg)</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOAD_TS" desc="Context menu action downloading and concatenating an HLS video stream into a unified TS file.">Download Video as TS</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_RECORD_MP4" desc="Context menu action recording a live HLS video stream into MP4 using system FFmpeg.">Record Live Video as MP4 (FFmpeg)</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_RECORD_TS" desc="Context menu action recording a live HLS video stream into a unified TS file.">Record Live Video as TS</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_STOP_AND_SAVE_MENU" desc="Context menu action stopping an active live HLS recording and saving the video.">Stop &amp; Save Recording</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_STOP_DOWNLOAD_MENU" desc="Context menu action stopping an active HLS video download.">Stop Video Download</message>
+       <message name="IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOAD_MP4_NEEDS_FFMPEG" desc="Disabled context menu hint noting FFmpeg enables direct MP4 rewrapping.">Rewrap as MP4 (install FFmpeg to enable)</message>
+-      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_FETCHING_PLAYLIST" desc="Status shown while fetching an HLS playlist.">Fetching HLS playlist…</message>
+-      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOADING_PROGRESS" desc="Status shown while downloading HLS segments.">Downloading HLS: <ph name="DONE">$1<ex>12</ex></ph> / <ph name="TOTAL">$2<ex>80</ex></ph> segments…</message>
+-      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_MERGING" desc="Status shown while concatenating downloaded HLS segments.">Merging HLS segments…</message>
+-      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_REWRAPPING" desc="Status shown while rewrapping a merged HLS stream to MP4 with FFmpeg.">Rewrapping HLS to MP4 with FFmpeg…</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_RECORDING_TITLE" desc="Accessible title of the floating overlay shown while recording a live HLS video stream.">Recording live video</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_STOP_BUTTON" desc="Compact button label stopping an active HLS download or recording.">Stop</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_STOP_AND_SAVE_BUTTON" desc="Compact button label stopping an active live HLS recording and saving captured video.">Stop &amp; Save</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_FETCHING_PLAYLIST" desc="Status shown while fetching an HLS video playlist.">Fetching video stream…</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_RECORDING_STARTING" desc="Status shown while recording a live HLS video stream before the first segment finishes.">Recording live · <ph name="ELAPSED">$1<ex>0:03</ex></ph></message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_RECORDING_PROGRESS" desc="Status shown while recording a live HLS video stream with captured segment count.">Recording live · <ph name="ELAPSED">$1<ex>0:28</ex></ph> (<ph name="SEGMENTS">$2<ex>3</ex></ph> segs)</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOADING_PROGRESS" desc="Status shown while downloading HLS video segments.">Downloading video: <ph name="DONE">$1<ex>12</ex></ph> / <ph name="TOTAL">$2<ex>80</ex></ph> segments…</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_MERGING" desc="Status shown while concatenating downloaded HLS video segments.">Saving video segments…</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_REWRAPPING" desc="Status shown while rewrapping a merged HLS video stream to MP4 with FFmpeg.">Saving MP4 with FFmpeg…</message>
+       <message name="IDS_HELIUM_PAGE_MEDIA_HLS_SAVED" desc="Status shown after saving a merged HLS video."><ph name="FILE">$1<ex>video.mp4</ex></ph> saved</message>
+       <message name="IDS_HELIUM_PAGE_MEDIA_HLS_SAVED_FALLBACK" desc="Status shown when FFmpeg rewrap failed and the concatenated TS file was saved instead.">Saved <ph name="FILE">$1<ex>video.ts</ex></ph> (FFmpeg rewrap failed)</message>
+-      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_ENCRYPTED" desc="Error status when an HLS stream uses encryption.">Encrypted HLS stream is not supported</message>
+-      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_FAILED" desc="Error status when an HLS stream download fails.">Failed to download HLS stream</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_STOPPED" desc="Status shown when an HLS download or recording is stopped without saved segments.">Video download stopped</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_ENCRYPTED" desc="Error status when an HLS stream uses encryption.">Encrypted HLS video stream is not supported</message>
++      <message name="IDS_HELIUM_PAGE_MEDIA_HLS_FAILED" desc="Error status when an HLS stream download fails.">Failed to download video stream</message>
++      <message name="IDS_HELIUM_DOWNLOAD_OVERLAY_HLS_SUBTITLE" desc="Subtitle shown under a downloaded .m3u8 filename in the download overlay to clarify it is a video stream playlist.">Video stream (HLS)</message>
++      <message name="IDS_HELIUM_DOWNLOAD_OVERLAY_HLS_DOWNLOAD_VIDEO" desc="Tooltip for the download overlay button that downloads or records the video from a downloaded .m3u8 playlist.">Download or record video stream</message>
+       <message name="IDS_HELIUM_MOBILE_PREVIEW_FULL_HEIGHT" desc="Toggle mobile emulation with the full pane height.">Mobile preview (402 wide, full height)</message>
+       <message name="IDS_HELIUM_MOBILE_PREVIEW" desc="Toggle clean mobile device emulation for this tab.">Mobile preview (402 × 874)</message>
+       <message name="IDS_HELIUM_CREATE_PREVIEW_WORKSPACE" desc="Create a pinned tab group containing desktop and mobile copies of this page.">Create desktop/mobile workspace</message>
+--- a/chrome/browser/ui/browser_window/internal/browser_window_features.cc
++++ b/chrome/browser/ui/browser_window/internal/browser_window_features.cc
+@@ -924,7 +924,8 @@
+ 
+   page_media_side_panel_coordinator_ =
+       GetUserDataFactory().CreateInstance<PageMediaSidePanelCoordinator>(
+-          *browser, browser->GetUnownedUserDataHost(), *side_panel_registry_);
++          *browser, browser, browser->GetUnownedUserDataHost(),
++          *side_panel_registry_);
+ 
+   // TODO(webium): Consider supporting additional side panels beyond reading
+   // list and bookmarks.
+--- a/chrome/browser/ui/views/download/BUILD.gn
++++ b/chrome/browser/ui/views/download/BUILD.gn
+@@ -97,6 +97,8 @@
+       "//chrome/browser/ui/immersive:immersive_mode_controller",
+       "//chrome/browser/ui/tabs:tab_strip",
+       "//chrome/browser/ui/views/controls",
++      "//chrome/browser/ui/views/side_panel:page_media_asset",
++      "//chrome/browser/ui/views/side_panel:page_media_hls_launcher",
+       "//chrome/browser/ui/views/toolbar",
+       "//components/autofill/content/browser",
+       "//components/constrained_window",
+--- a/chrome/browser/ui/views/download/bubble/helium_download_overlay.cc
++++ b/chrome/browser/ui/views/download/bubble/helium_download_overlay.cc
+@@ -19,6 +19,8 @@
+ #include "chrome/browser/download/drag_download_item.h"
+ #include "chrome/browser/icon_manager.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
++#include "chrome/browser/ui/views/side_panel/page_media/page_media_hls.h"
++#include "chrome/browser/ui/views/side_panel/page_media/page_media_hls_launcher.h"
+ #include "chrome/grit/generated_resources.h"
+ #include "components/vector_icons/vector_icons.h"
+ #include "ui/base/l10n/l10n_util.h"
+@@ -46,6 +48,7 @@
+ constexpr int kButtonIconSize = 18;
+ constexpr int kMaxNameWidth = 220;
+ constexpr base::TimeDelta kCloseDelay = base::Seconds(6);
++constexpr base::TimeDelta kHlsCloseDelay = base::Seconds(10);
+ constexpr char kSuppressedKey[] = "helium_download_overlay_suppressed";
+ constexpr char kExtraActionKey[] = "helium_download_overlay_extra_action";
+ 
+@@ -178,8 +181,10 @@
+       overlay, base::BindOnce(&HeliumDownloadOverlay::OnClosed,
+                               overlay->weak_factory_.GetWeakPtr()));
+   overlay->widget_->ShowInactive();
++  const bool is_hls = page_media::IsHlsPlaylistUrl(item->GetURL()) ||
++                      page_media::IsHlsPlaylistMimeType(item->GetMimeType());
+   overlay->close_timer_.Start(
+-      FROM_HERE, kCloseDelay,
++      FROM_HERE, is_hls ? kHlsCloseDelay : kCloseDelay,
+       base::BindOnce(&HeliumDownloadOverlay::Close,
+                      overlay->weak_factory_.GetWeakPtr()));
+ }
+@@ -223,12 +228,38 @@
+   icon_view_ = contents->AddChildView(std::make_unique<views::ImageView>());
+   icon_view_->SetImageSize({kFileIconSize, kFileIconSize});
+ 
+-  auto* name =
+-      contents->AddChildView(std::make_unique<views::Label>(file_name));
+-  name->SetElideBehavior(gfx::ELIDE_MIDDLE);
+-  name->SetMaximumWidthSingleLine(kMaxNameWidth);
+-  name->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+-  name->SetProperty(views::kMarginsKey, gfx::Insets::TLBR(0, 0, 0, 4));
++  const bool is_hls_playlist =
++      page_media::IsHlsPlaylistUrl(item_->GetURL()) ||
++      page_media::IsHlsPlaylistMimeType(item_->GetMimeType());
++
++  if (is_hls_playlist) {
++    auto* text_col = contents->AddChildView(std::make_unique<views::View>());
++    auto* text_layout =
++        text_col->SetLayoutManager(std::make_unique<views::BoxLayout>(
++            views::BoxLayout::Orientation::kVertical, gfx::Insets(), 1));
++    text_layout->set_cross_axis_alignment(
++        views::BoxLayout::CrossAxisAlignment::kStart);
++    text_col->SetProperty(views::kMarginsKey, gfx::Insets::TLBR(0, 0, 0, 4));
++
++    auto* name =
++        text_col->AddChildView(std::make_unique<views::Label>(file_name));
++    name->SetElideBehavior(gfx::ELIDE_MIDDLE);
++    name->SetMaximumWidthSingleLine(kMaxNameWidth);
++    name->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++
++    auto* subtitle = text_col->AddChildView(std::make_unique<views::Label>(
++        l10n_util::GetStringUTF16(IDS_HELIUM_DOWNLOAD_OVERLAY_HLS_SUBTITLE),
++        views::style::CONTEXT_LABEL, views::style::STYLE_CAPTION));
++    subtitle->SetEnabledColor(ui::kColorLabelForegroundSecondary);
++    subtitle->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++  } else {
++    auto* name =
++        contents->AddChildView(std::make_unique<views::Label>(file_name));
++    name->SetElideBehavior(gfx::ELIDE_MIDDLE);
++    name->SetMaximumWidthSingleLine(kMaxNameWidth);
++    name->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++    name->SetProperty(views::kMarginsKey, gfx::Insets::TLBR(0, 0, 0, 4));
++  }
+ 
+   auto* open =
+       contents->AddChildView(views::CreateVectorImageButtonWithNativeTheme(
+@@ -273,6 +304,22 @@
+             *action->icon, kButtonIconSize));
+     button->SetTooltipText(action->tooltip);
+     button->GetViewAccessibility().SetName(action->tooltip);
++  } else if (is_hls_playlist &&
++             page_media::PageMediaHlsLauncher::From(browser_view_->browser())) {
++    auto* separator =
++        contents->AddChildView(std::make_unique<views::Separator>());
++    separator->SetOrientation(views::Separator::Orientation::kVertical);
++    separator->SetPreferredLength(kButtonIconSize);
++    separator->SetProperty(views::kMarginsKey, gfx::Insets::VH(0, 4));
++    auto* hls_button =
++        contents->AddChildView(views::CreateVectorImageButtonWithNativeTheme(
++            base::BindRepeating(&HeliumDownloadOverlay::DownloadHlsStream,
++                                weak_factory_.GetWeakPtr()),
++            vector_icons::kVideocamIcon, kButtonIconSize));
++    const std::u16string tip = l10n_util::GetStringUTF16(
++        IDS_HELIUM_DOWNLOAD_OVERLAY_HLS_DOWNLOAD_VIDEO);
++    hls_button->SetTooltipText(tip);
++    hls_button->GetViewAccessibility().SetName(tip);
+   }
+ 
+   SetContentsView(std::move(contents));
+@@ -402,6 +449,22 @@
+   }
+ }
+ 
++void HeliumDownloadOverlay::DownloadHlsStream() {
++  if (closing_ || !item_ || !browser_view_) {
++    return;
++  }
++  const GURL playlist_url = item_->GetURL();
++  const GURL referrer_url = item_->GetReferrerUrl();
++  const std::u16string title =
++      item_->GetFileNameToReportUser().LossyDisplayName();
++  page_media::PageMediaHlsLauncher* launcher =
++      page_media::PageMediaHlsLauncher::From(browser_view_->browser());
++  Close();
++  if (launcher && playlist_url.is_valid()) {
++    launcher->StartHlsDownloadFromUrl(playlist_url, referrer_url, title);
++  }
++}
++
+ void HeliumDownloadOverlay::SetHovered(bool hovered) {
+   if (hovered) {
+     close_timer_.Stop();
+--- a/chrome/browser/ui/views/download/bubble/helium_download_overlay.h
++++ b/chrome/browser/ui/views/download/bubble/helium_download_overlay.h
+@@ -71,6 +71,7 @@
+   void ShowInFolder();
+   void StartDrag();
+   void RunExtraAction();
++  void DownloadHlsStream();
+   void SetHovered(bool hovered);
+   void OnFileIconLoaded(gfx::Image icon);
+   void Close();
+--- a/chrome/browser/ui/views/side_panel/BUILD.gn
++++ b/chrome/browser/ui/views/side_panel/BUILD.gn
+@@ -17,9 +17,23 @@
+     "page_media/page_media_hls.h",
+   ]
+   public_deps = [
+-    "//base",
+-    "//url",
+-  ]
++    ":page_media_hls_launcher",
++    "//base",
++    "//url",
++  ]
++}
++
++source_set("page_media_hls_launcher") {
++  sources = [
++    "page_media/page_media_hls_launcher.cc",
++    "page_media/page_media_hls_launcher.h",
++  ]
++  public_deps = [
++    "//base",
++    "//ui/base/unowned_user_data",
++    "//url",
++  ]
++  deps = [ "//chrome/browser/ui/browser_window" ]
+ }
+ 
+ source_set("page_media_model") {
+@@ -72,6 +86,8 @@
+     "history_clusters/history_clusters_tab_helper.h",
+     "page_media/page_media_hls_downloader.cc",
+     "page_media/page_media_hls_downloader.h",
++    "page_media/page_media_hls_recording_overlay.cc",
++    "page_media/page_media_hls_recording_overlay.h",
+     "page_media/page_media_side_panel_coordinator.cc",
+     "page_media/page_media_side_panel_coordinator.h",
+     "page_media/page_media_side_panel_view.cc",
+@@ -104,6 +120,7 @@
+     "tabs_from_other_devices/tabs_from_other_devices_side_panel_metrics.h",
+   ]
+   public_deps = [
++    ":page_media_hls_launcher",
+     "//base",
+     "//chrome/browser:primitives",
+     "//chrome/browser/history_clusters",
+@@ -231,6 +248,7 @@
+     "//ui/base/clipboard",
+     "//ui/compositor",
+     "//ui/gfx:color_utils",
++    "//ui/gfx/codec",
+     "//ui/gfx/geometry:geometry_skia",
+     "//ui/webui",
+   ]
+--- a/chrome/browser/ui/views/side_panel/page_media/page_media_asset.cc
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_asset.cc
+@@ -913,6 +913,9 @@
+           ContainsCaseInsensitive(asset.mime_type, term) ||
+           (term == "video" && asset.kind == MediaKind::kVideo) ||
+           (term == "image" && asset.kind == MediaKind::kImage) ||
++          (term == "live" && asset.is_live_stream) ||
++          ((term == "stream" || term == "m3u8" || term == "hls") &&
++           asset.is_mergeable_hls()) ||
+           ((term == "hd" || term == "code") && asset.higher_quality_from_code);
+       if (!match) {
+         return false;
+--- a/chrome/browser/ui/views/side_panel/page_media/page_media_asset.h
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_asset.h
+@@ -128,6 +128,10 @@
+   // True when this asset is an HLS playlist (.m3u8) or a collapsed group of
+   // observed MPEG-TS/fMP4 segments that can be downloaded and merged.
+   bool is_hls_stream = false;
++  // Populated asynchronously once an .m3u8 playlist has been probed.
++  bool hls_probed = false;
++  bool is_live_stream = false;
++  bool hls_encrypted = false;
+   // Populated when no .m3u8 playlist was observed and individual .ts/.m4s
+   // segments were collapsed into one downloadable stream asset.
+   std::vector<GURL> hls_segment_urls;
+--- a/chrome/browser/ui/views/side_panel/page_media/page_media_asset_unittest.cc
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_asset_unittest.cc
+@@ -460,5 +460,119 @@
+   EXPECT_EQ(mp4_bytes.substr(4, 4), "ftyp");
+ }
+ 
++TEST(PageMediaHlsTest, DetectsLiveSlidingWindowPlaylist) {
++  const std::string content =
++      "#EXTM3U\r\n"
++      "#EXT-X-VERSION:3\r\n"
++      "#EXT-X-TARGETDURATION:12\r\n"
++      "#EXT-X-MEDIA-SEQUENCE:97299\r\n"
++      "#EXTINF:8.079967,\r\n"
++      "hls_1_stream_1_orig97299.ts\r\n"
++      "#EXTINF:12.119944,\r\n"
++      "hls_1_stream_1_orig97300.ts\r\n"
++      "#EXTINF:8.079967,\r\n"
++      "hls_1_stream_1_orig97301.ts\r\n";
++
++  const HlsPlaylist parsed = ParseHlsPlaylist(
++      content,
++      GURL("https://kamera.vegvesen.no/public/1129037_1/hls_1_stream_1_orig.m3u8"));
++  EXPECT_TRUE(parsed.valid);
++  EXPECT_FALSE(parsed.is_master);
++  EXPECT_FALSE(parsed.is_vod);
++  EXPECT_TRUE(parsed.is_live());
++  EXPECT_DOUBLE_EQ(parsed.target_duration_seconds, 12.0);
++  EXPECT_EQ(parsed.media_sequence, 97299);
++  ASSERT_EQ(parsed.segments.size(), 3u);
++  EXPECT_EQ(
++      parsed.segments[0].url,
++      GURL("https://kamera.vegvesen.no/public/1129037_1/hls_1_stream_1_orig97299.ts"));
++}
++
++TEST(PageMediaHlsTest, TreatsVodPlaylistTypeAsNonLive) {
++  const std::string content =
++      "#EXTM3U\n"
++      "#EXT-X-TARGETDURATION:6\n"
++      "#EXT-X-PLAYLIST-TYPE:VOD\n"
++      "#EXTINF:6.0,\n"
++      "seg0.ts\n";
++  const HlsPlaylist parsed = ParseHlsPlaylist(
++      content, GURL("https://cdn.example.com/vod/index.m3u8"));
++  EXPECT_TRUE(parsed.valid);
++  EXPECT_TRUE(parsed.is_vod);
++  EXPECT_FALSE(parsed.is_live());
++  EXPECT_EQ(parsed.playlist_type, "VOD");
++}
++
++TEST(PageMediaHlsTest, FormatsHlsDurations) {
++  EXPECT_EQ(FormatHlsDuration(0.0), "0:00");
++  EXPECT_EQ(FormatHlsDuration(28.4), "0:28");
++  EXPECT_EQ(FormatHlsDuration(222.0), "3:42");
++  EXPECT_EQ(FormatHlsDuration(3912.0), "1:05:12");
++}
++
++TEST(PageMediaHlsTest, SearchFilterMatchesLiveAndStreamTerms) {
++  PageMediaAsset live_hls;
++  live_hls.kind = MediaKind::kVideo;
++  live_hls.url =
++      GURL("https://kamera.vegvesen.no/public/1129037_1/manifest.m3u8");
++  live_hls.filename = "manifest.m3u8";
++  live_hls.format_label = "HLS";
++  live_hls.is_hls_stream = true;
++  live_hls.is_live_stream = true;
++
++  PageMediaFilter filter;
++  filter.search_query = "live video";
++  EXPECT_TRUE(MatchesFilter(live_hls, filter));
++  filter.search_query = "stream";
++  EXPECT_TRUE(MatchesFilter(live_hls, filter));
++  filter.search_query = "m3u8";
++  EXPECT_TRUE(MatchesFilter(live_hls, filter));
++}
++
++TEST(PageMediaHlsTest, ExtractsPngThumbnailFromTsWhenSystemFfmpegPresent) {
++  const base::FilePath ffmpeg = FindSystemFfmpeg();
++  if (ffmpeg.empty()) {
++    GTEST_SKIP() << "System ffmpeg not installed";
++  }
++
++  base::ScopedTempDir temp_dir;
++  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
++  const base::FilePath seg =
++      temp_dir.GetPath().Append(FILE_PATH_LITERAL("frame.ts"));
++
++  base::CommandLine cmd(ffmpeg);
++  cmd.AppendArg("-y");
++  cmd.AppendArg("-v");
++  cmd.AppendArg("error");
++  cmd.AppendArg("-nostdin");
++  cmd.AppendArg("-f");
++  cmd.AppendArg("lavfi");
++  cmd.AppendArg("-i");
++  cmd.AppendArg("color=c=red:s=160x90:d=0.5");
++  cmd.AppendArg("-t");
++  cmd.AppendArg("0.5");
++  cmd.AppendArg("-c:v");
++  cmd.AppendArg("mpeg2video");
++  cmd.AppendArg("-f");
++  cmd.AppendArg("mpegts");
++  cmd.AppendArgPath(seg);
++  base::Process proc = base::LaunchProcess(cmd, base::LaunchOptions());
++  int code = -1;
++  ASSERT_TRUE(proc.IsValid() &&
++              proc.WaitForExitWithTimeout(base::Seconds(30), &code) &&
++              code == 0);
++
++  std::vector<uint8_t> png_bytes;
++  std::string error;
++  ASSERT_TRUE(ExtractVideoThumbnailPngWithFfmpeg(ffmpeg, seg, 320, &png_bytes,
++                                                 &error))
++      << error;
++  ASSERT_GE(png_bytes.size(), 8u);
++  EXPECT_EQ(png_bytes[0], 0x89);
++  EXPECT_EQ(png_bytes[1], 0x50);
++  EXPECT_EQ(png_bytes[2], 0x4E);
++  EXPECT_EQ(png_bytes[3], 0x47);
++}
++
+ }  // namespace
+ }  // namespace page_media
+--- a/chrome/browser/ui/views/side_panel/page_media/page_media_hls.cc
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_hls.cc
+@@ -6,6 +6,7 @@
+ 
+ #include <algorithm>
+ #include <cctype>
++#include <cmath>
+ #include <cstdint>
+ #include <memory>
+ #include <optional>
+@@ -20,12 +21,14 @@
+ #include "base/environment.h"
+ #include "base/files/file.h"
+ #include "base/files/file_util.h"
++#include "base/files/scoped_temp_dir.h"
+ #include "base/process/launch.h"
+ #include "base/process/process.h"
+ #include "base/strings/escape.h"
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/string_split.h"
+ #include "base/strings/string_util.h"
++#include "base/strings/stringprintf.h"
+ #include "base/strings/utf_string_conversions.h"
+ #include "base/time/time.h"
+ #include "build/build_config.h"
+@@ -39,6 +42,7 @@
+ 
+ constexpr size_t kCopyChunkBytes = 128 * 1024;
+ constexpr base::TimeDelta kFfmpegTimeout = base::Minutes(5);
++constexpr base::TimeDelta kFfmpegThumbnailTimeout = base::Seconds(15);
+ 
+ std::string NormalizeMimeBase(std::string_view mime_type) {
+   const size_t semi = mime_type.find(';');
+@@ -556,6 +560,37 @@
+       continue;
+     }
+ 
++    if (line.starts_with("#EXT-X-TARGETDURATION:")) {
++      double target = 0.0;
++      if (base::StringToDouble(
++              base::TrimWhitespaceASCII(line.substr(22), base::TRIM_ALL),
++              &target) &&
++          std::isfinite(target) && target > 0.0) {
++        playlist.target_duration_seconds = std::clamp(target, 1.0, 60.0);
++      }
++      continue;
++    }
++
++    if (line.starts_with("#EXT-X-MEDIA-SEQUENCE:")) {
++      int64_t seq = 0;
++      if (base::StringToInt64(
++              base::TrimWhitespaceASCII(line.substr(22), base::TRIM_ALL),
++              &seq) &&
++          seq >= 0) {
++        playlist.media_sequence = seq;
++      }
++      continue;
++    }
++
++    if (line.starts_with("#EXT-X-PLAYLIST-TYPE:")) {
++      playlist.playlist_type = base::ToUpperASCII(
++          base::TrimWhitespaceASCII(line.substr(21), base::TRIM_ALL));
++      if (playlist.playlist_type == "VOD") {
++        playlist.is_vod = true;
++      }
++      continue;
++    }
++
+     if (line == "#EXT-X-ENDLIST") {
+       playlist.is_vod = true;
+       continue;
+@@ -840,4 +875,98 @@
+   return false;
+ }
+ 
++std::string FormatHlsDuration(double seconds) {
++  if (!std::isfinite(seconds) || seconds < 0.0) {
++    seconds = 0.0;
++  }
++  const int total = static_cast<int>(std::floor(seconds));
++  const int hours = total / 3600;
++  const int mins = (total % 3600) / 60;
++  const int secs = total % 60;
++  if (hours > 0) {
++    return base::StringPrintf("%d:%02d:%02d", hours, mins, secs);
++  }
++  return base::StringPrintf("%d:%02d", mins, secs);
++}
++
++bool ExtractVideoThumbnailPngWithFfmpeg(const base::FilePath& ffmpeg_path,
++                                        const base::FilePath& media_input,
++                                        int max_dimension,
++                                        std::vector<uint8_t>* png_bytes_out,
++                                        std::string* error_out) {
++  if (!png_bytes_out || !IsExecutableFile(ffmpeg_path) || media_input.empty() ||
++      !base::PathExists(media_input)) {
++    if (error_out) {
++      *error_out = "FFmpeg binary or media input missing";
++    }
++    return false;
++  }
++
++  base::ScopedTempDir temp_dir;
++  if (!temp_dir.CreateUniqueTempDir()) {
++    if (error_out) {
++      *error_out = "Could not create temporary directory for thumbnail";
++    }
++    return false;
++  }
++
++  const int clamped_dim = std::clamp(max_dimension, 32, 640);
++  const base::FilePath out_png =
++      temp_dir.GetPath().Append(FILE_PATH_LITERAL("thumb.png"));
++
++  base::CommandLine cmd(ffmpeg_path);
++  cmd.AppendArg("-y");
++  cmd.AppendArg("-v");
++  cmd.AppendArg("error");
++  cmd.AppendArg("-nostdin");
++  cmd.AppendArg("-i");
++  cmd.AppendArgPath(media_input);
++  cmd.AppendArg("-frames:v");
++  cmd.AppendArg("1");
++  cmd.AppendArg("-vf");
++  cmd.AppendArg(base::StringPrintf(
++      "scale='if(gte(iw,ih),min(%d,iw),-2)':'if(gte(iw,ih),-2,min(%d,ih))'",
++      clamped_dim, clamped_dim));
++  cmd.AppendArgPath(out_png);
++
++  base::LaunchOptions options;
++#if BUILDFLAG(IS_WIN)
++  options.start_hidden = true;
++#endif
++  base::Process process = base::LaunchProcess(cmd, options);
++  if (!process.IsValid()) {
++    if (error_out) {
++      *error_out = "Could not launch FFmpeg";
++    }
++    return false;
++  }
++
++  int exit_code = -1;
++  if (!process.WaitForExitWithTimeout(kFfmpegThumbnailTimeout, &exit_code)) {
++    process.Terminate(/*exit_code=*/1, /*wait=*/false);
++    if (error_out) {
++      *error_out = "FFmpeg thumbnail extraction timed out";
++    }
++    return false;
++  }
++  if (exit_code != 0) {
++    if (error_out) {
++      *error_out = "FFmpeg exited with code " + base::NumberToString(exit_code);
++    }
++    return false;
++  }
++
++  std::optional<std::vector<uint8_t>> bytes = base::ReadFileToBytes(out_png);
++  if (!bytes || bytes->size() < 8 || (*bytes)[0] != 0x89 ||
++      (*bytes)[1] != 0x50 || (*bytes)[2] != 0x4E || (*bytes)[3] != 0x47) {
++    if (error_out) {
++      *error_out = "FFmpeg did not produce a valid PNG thumbnail";
++    }
++    return false;
++  }
++
++  *png_bytes_out = std::move(*bytes);
++  return true;
++}
++
+ }  // namespace page_media
+--- a/chrome/browser/ui/views/side_panel/page_media/page_media_hls.h
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_hls.h
+@@ -80,12 +80,19 @@
+   bool is_fmp4 = false;
+   bool encrypted = false;
+   std::string encryption_method;
++  std::string playlist_type;
++  double target_duration_seconds = 6.0;
++  int64_t media_sequence = 0;
+   double total_duration_seconds = 0.0;
+ 
+   std::optional<HlsSegment> init_segment;
+   std::vector<HlsSegment> segments;
+   std::vector<HlsVariant> variants;
+   std::vector<HlsAudioRendition> audio_renditions;
++
++  // True when this is an unencrypted media playlist without #EXT-X-ENDLIST
++  // (or #EXT-X-PLAYLIST-TYPE:VOD), indicating an ongoing live/event stream.
++  bool is_live() const { return valid && !is_master && !is_vod && !encrypted; }
+ };
+ 
+ struct SelectedHlsVariant {
+@@ -150,6 +157,18 @@
+                           const base::FilePath& output_mp4,
+                           std::string* error_out = nullptr);
+ 
++// Formats a non-negative duration in seconds as M:SS (or H:MM:SS when >= 1h).
++std::string FormatHlsDuration(double seconds);
++
++// Extracts a single scaled PNG frame thumbnail (longest side <= `max_dimension`)
++// from a local video/TS/fMP4 media segment using system FFmpeg. Must be called
++// on a thread that allows blocking I/O.
++bool ExtractVideoThumbnailPngWithFfmpeg(const base::FilePath& ffmpeg_path,
++                                        const base::FilePath& media_input,
++                                        int max_dimension,
++                                        std::vector<uint8_t>* png_bytes_out,
++                                        std::string* error_out = nullptr);
++
+ }  // namespace page_media
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PAGE_MEDIA_PAGE_MEDIA_HLS_H_
+--- a/chrome/browser/ui/views/side_panel/page_media/page_media_hls_downloader.cc
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_hls_downloader.cc
+@@ -11,6 +11,7 @@
+ #include <optional>
+ #include <string>
+ #include <unordered_map>
++#include <unordered_set>
+ #include <utility>
+ #include <vector>
+ 
+@@ -22,12 +23,15 @@
+ #include "base/strings/stringprintf.h"
+ #include "base/strings/utf_string_conversions.h"
+ #include "base/task/thread_pool.h"
++#include "base/time/time.h"
++#include "base/timer/timer.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/ui/views/sharing_hub/screenshot/image_context_save.h"
+ #include "chrome/browser/ui/views/side_panel/page_media/page_media_hls.h"
+ #include "chrome/grit/generated_resources.h"
+ #include "content/public/browser/web_contents.h"
+ #include "content/public/common/referrer.h"
++#include "net/base/load_flags.h"
+ #include "net/http/http_request_headers.h"
+ #include "net/traffic_annotation/network_traffic_annotation.h"
+ #include "services/network/public/cpp/resource_request.h"
+@@ -43,6 +47,8 @@
+ 
+ constexpr size_t kMaxConcurrentSegmentDownloads = 4;
+ constexpr size_t kMaxHlsSegments = 5000;
++constexpr int kMaxConsecutiveLivePollFailures = 5;
++constexpr int kMaxConsecutiveLiveSegmentFailures = 6;
+ 
+ constexpr net::NetworkTrafficAnnotationTag kHlsTrafficAnnotation =
+     net::DefineNetworkTrafficAnnotation("helium_page_media_hls_download", R"(
+@@ -53,7 +59,7 @@
+           "active page so they can be concatenated locally into a single video "
+           "file."
+         trigger:
+-          "The user clicks Download on an HLS video in the Page Media sidebar."
++          "The user clicks Download or Record on an HLS video in Helium."
+         data: "None."
+         destination: WEBSITE
+       }
+@@ -98,6 +104,14 @@
+   }
+ }
+ 
++std::string SegmentDedupeKey(const HlsSegment& seg) {
++  if (seg.byte_range && seg.byte_range->length > 0) {
++    return base::StringPrintf("%s@%" PRId64 ":%" PRId64, seg.url.spec().c_str(),
++                              seg.byte_range->offset, seg.byte_range->length);
++  }
++  return seg.url.spec();
++}
++
+ FinalizeResult FinalizeMergedOutput(FinalizeTask task) {
+   FinalizeResult result;
+ 
+@@ -139,7 +153,7 @@
+       ready_file = remuxed;
+       output_ext = "mp4";
+     } else {
+-      // Preserve the concatenated stream rather than throwing away the download.
++      // Preserve the concatenated stream rather than throwing away the video.
+       result.ffmpeg_fallback_to_raw = true;
+     }
+   }
+@@ -172,13 +186,21 @@
+   explicit HlsDownloadJob(HlsDownloadRequest request)
+       : request_(std::move(request)) {}
+ 
++  base::WeakPtr<HlsDownloadJob> GetWeakPtr() {
++    return weak_factory_.GetWeakPtr();
++  }
++
++  bool is_live_recording() const { return is_live_recording_; }
++  bool can_stop() const { return !finalizing_ && !finished_; }
++
+   void Start() {
+     if (!request_.url_loader_factory || request_.target_directory.empty()) {
+       Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
+       return;
+     }
+ 
+-    ReportProgress(
++    ReportStatus(
++        HlsDownloadPhase::kFetchingPlaylist,
+         l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FETCHING_PLAYLIST));
+     base::ThreadPool::PostTaskAndReplyWithResult(
+         FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+@@ -187,21 +209,119 @@
+                        weak_factory_.GetWeakPtr()));
+   }
+ 
++  void StopAndSave() {
++    if (finished_ || finalizing_) {
++      return;
++    }
++    stop_requested_ = true;
++    StopNetworkActivity();
++
++    std::vector<base::FilePath> completed_video;
++    std::vector<base::FilePath> completed_audio;
++    CollectCompletedFiles(&completed_video, &completed_audio);
++
++    const bool has_usable_video =
++        completed_media_video_segments_ > 0 && !completed_video.empty() &&
++        (!has_video_init_segment_ ||
++         (!video_files_.empty() && !video_files_.front().empty()));
++
++    if (has_usable_video) {
++      BeginFinalize(std::move(completed_video), std::move(completed_audio));
++      return;
++    }
++
++    CleanupTempDirAsync();
++    HlsDownloadResult res;
++    res.success = false;
++    res.cancelled = true;
++    res.status_message =
++        l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_STOPPED);
++    Finish(std::move(res));
++  }
++
++  void Cancel(bool notify) {
++    if (finished_) {
++      return;
++    }
++    if (!notify) {
++      request_.on_progress.Reset();
++      request_.on_complete.Reset();
++    }
++    if (finalizing_) {
++      // Background finalize owns temp_dir_ and will clean it up; let it finish
++      // silently and delete this job when done.
++      return;
++    }
++    failed_ = true;
++    StopNetworkActivity();
++    CleanupTempDirAsync();
++    HlsDownloadResult res;
++    res.success = false;
++    res.cancelled = true;
++    res.status_message =
++        l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_STOPPED);
++    Finish(std::move(res));
++  }
++
+  private:
+   struct SegmentJob {
+     bool is_audio = false;
++    bool is_init = false;
+     size_t track_index = 0;
+     HlsSegment segment;
+     base::FilePath dest_path;
+   };
+ 
++  void StopNetworkActivity() {
++    live_video_poll_timer_.Stop();
++    live_audio_poll_timer_.Stop();
++    recording_tick_timer_.Stop();
++    playlist_loader_.reset();
++    audio_playlist_loader_.reset();
++    active_loaders_.clear();
++  }
++
++  void CleanupTempDirAsync() {
++    if (!temp_dir_.empty()) {
++      base::ThreadPool::PostTask(
++          FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
++          base::BindOnce(&CleanupTempDir, std::move(temp_dir_)));
++    }
++  }
++
++  void CollectCompletedFiles(std::vector<base::FilePath>* out_video,
++                             std::vector<base::FilePath>* out_audio) const {
++    out_video->clear();
++    out_audio->clear();
++    for (const base::FilePath& path : video_files_) {
++      if (!path.empty()) {
++        out_video->push_back(path);
++      }
++    }
++    if (!audio_failed_ && !audio_files_.empty()) {
++      const bool audio_init_ok =
++          !has_audio_init_segment_ || !audio_files_.front().empty();
++      if (audio_init_ok && completed_media_audio_segments_ > 0) {
++        for (const base::FilePath& path : audio_files_) {
++          if (!path.empty()) {
++            out_audio->push_back(path);
++          }
++        }
++      }
++    }
++  }
++
+   std::unique_ptr<network::ResourceRequest> BuildRequest(
+       const GURL& url,
+-      const std::optional<HlsByteRange>& byte_range) const {
++      const std::optional<HlsByteRange>& byte_range,
++      bool bypass_cache = false) const {
+     auto req = std::make_unique<network::ResourceRequest>();
+     req->url = url;
+     req->method = "GET";
+     req->credentials_mode = network::mojom::CredentialsMode::kInclude;
++    if (bypass_cache) {
++      req->load_flags = net::LOAD_BYPASS_CACHE;
++    }
+     req->site_for_cookies = request_.isolation_info.site_for_cookies();
+     if (!request_.isolation_info.IsEmpty()) {
+       req->trusted_params = network::ResourceRequest::TrustedParams();
+@@ -227,13 +347,61 @@
+     return req;
+   }
+ 
+-  void ReportProgress(const std::u16string& status) {
+-    if (request_.on_progress) {
+-      request_.on_progress.Run(status);
++  void ReportStatus(HlsDownloadPhase phase, const std::u16string& status_text) {
++    if (!request_.on_progress) {
++      return;
++    }
++    HlsDownloadProgress progress;
++    progress.phase = phase;
++    progress.is_live = is_live_recording_;
++    progress.completed_segments = is_live_recording_
++                                      ? completed_media_video_segments_
++                                      : completed_segments_;
++    progress.total_segments = pending_jobs_.size();
++    progress.recorded_seconds = recorded_video_seconds_;
++    if (is_live_recording_ && !recording_start_time_.is_null()) {
++      progress.elapsed = base::TimeTicks::Now() - recording_start_time_;
++    }
++    progress.status_text = status_text;
++    request_.on_progress.Run(progress);
++  }
++
++  void ReportActiveProgress() {
++    if (finalizing_ || finished_) {
++      return;
++    }
++    if (is_live_recording_) {
++      const base::TimeDelta elapsed =
++          recording_start_time_.is_null()
++              ? base::TimeDelta()
++              : (base::TimeTicks::Now() - recording_start_time_);
++      const std::u16string time_str =
++          base::ASCIIToUTF16(FormatHlsDuration(elapsed.InSecondsF()));
++      std::u16string text;
++      if (completed_media_video_segments_ > 0) {
++        text = l10n_util::GetStringFUTF16(
++            IDS_HELIUM_PAGE_MEDIA_HLS_RECORDING_PROGRESS, time_str,
++            base::NumberToString16(completed_media_video_segments_));
++      } else {
++        text = l10n_util::GetStringFUTF16(
++            IDS_HELIUM_PAGE_MEDIA_HLS_RECORDING_STARTING, time_str);
++      }
++      ReportStatus(HlsDownloadPhase::kRecordingLive, text);
++    } else {
++      ReportStatus(
++          HlsDownloadPhase::kDownloadingVod,
++          l10n_util::GetStringFUTF16(
++              IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOADING_PROGRESS,
++              base::NumberToString16(completed_segments_),
++              base::NumberToString16(pending_jobs_.size())));
+     }
+   }
+ 
+   void OnTempDirCreated(base::FilePath dir) {
++    if (failed_ || stop_requested_ || finished_) {
++      CleanupTempDirAsync();
++      return;
++    }
+     if (dir.empty()) {
+       Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
+       return;
+@@ -249,50 +417,66 @@
+         }
+         HlsSegment seg;
+         seg.url = seg_url;
+-        video_segments_.push_back(std::move(seg));
+-      }
+-      BeginSegmentDownloads();
++        AppendSegment(/*is_audio=*/false, /*is_init=*/false, std::move(seg));
++      }
++      if (video_segments_.empty()) {
++        Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
++        return;
++      }
++      ReportActiveProgress();
++      PumpSegmentQueue();
+       return;
+     }
+ 
+     FetchPlaylist(
+-        request_.asset.url,
++        &playlist_loader_, request_.asset.url, /*bypass_cache=*/false,
+         base::BindOnce(&HlsDownloadJob::OnPrimaryPlaylistFetched,
+                        weak_factory_.GetWeakPtr(), request_.asset.url));
+   }
+ 
+   void FetchPlaylist(
++      std::unique_ptr<network::SimpleURLLoader>* loader_slot,
+       const GURL& url,
++      bool bypass_cache,
+       base::OnceCallback<void(GURL final_url, std::optional<std::string> body)>
+           callback) {
+-    auto req = BuildRequest(url, std::nullopt);
+-    playlist_loader_ =
++    auto req = BuildRequest(url, std::nullopt, bypass_cache);
++    *loader_slot =
+         network::SimpleURLLoader::Create(std::move(req), kHlsTrafficAnnotation);
+-    playlist_loader_->SetRetryOptions(
+-        1, network::SimpleURLLoader::RETRY_ON_NETWORK_CHANGE |
+-               network::SimpleURLLoader::RETRY_ON_5XX);
+-    playlist_loader_->DownloadToString(
+-        request_.url_loader_factory.get(),
+-        base::BindOnce(&HlsDownloadJob::OnPlaylistDownloadDone,
+-                       weak_factory_.GetWeakPtr(), url, std::move(callback)),
+-        network::SimpleURLLoader::kMaxBoundedStringDownloadSize);
++    (*loader_slot)
++        ->SetRetryOptions(1, network::SimpleURLLoader::RETRY_ON_NETWORK_CHANGE |
++                                 network::SimpleURLLoader::RETRY_ON_5XX);
++    (*loader_slot)
++        ->DownloadToString(
++            request_.url_loader_factory.get(),
++            base::BindOnce(&HlsDownloadJob::OnPlaylistDownloadDone,
++                           weak_factory_.GetWeakPtr(), loader_slot, url,
++                           std::move(callback)),
++            network::SimpleURLLoader::kMaxBoundedStringDownloadSize);
+   }
+ 
+   void OnPlaylistDownloadDone(
++      std::unique_ptr<network::SimpleURLLoader>* loader_slot,
+       GURL requested_url,
+       base::OnceCallback<void(GURL, std::optional<std::string>)> callback,
+       std::optional<std::string> body) {
+     GURL final_url = requested_url;
+-    if (playlist_loader_ && playlist_loader_->GetFinalURL().is_valid()) {
+-      final_url = playlist_loader_->GetFinalURL();
+-    }
+-    playlist_loader_.reset();
++    if (loader_slot && *loader_slot &&
++        (*loader_slot)->GetFinalURL().is_valid()) {
++      final_url = (*loader_slot)->GetFinalURL();
++    }
++    if (loader_slot) {
++      loader_slot->reset();
++    }
+     std::move(callback).Run(std::move(final_url), std::move(body));
+   }
+ 
+   void OnPrimaryPlaylistFetched(GURL requested_url,
+                                 GURL final_url,
+                                 std::optional<std::string> body) {
++    if (failed_ || stop_requested_ || finished_) {
++      return;
++    }
+     if (!body || body->empty()) {
+       Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
+       return;
+@@ -319,23 +503,24 @@
+         pending_audio_playlist_url_ = best->audio_playlist_url;
+       }
+       FetchPlaylist(
+-          best->media_playlist_url,
+-          base::BindOnce(&HlsDownloadJob::OnMediaPlaylistFetched,
++          &playlist_loader_, best->media_playlist_url, /*bypass_cache=*/false,
++          base::BindOnce(&HlsDownloadJob::OnInitialMediaPlaylistFetched,
+                          weak_factory_.GetWeakPtr(), /*is_audio=*/false));
+       return;
+     }
+ 
+-    ApplyMediaPlaylist(std::move(playlist), /*is_audio=*/false);
+-    BeginSegmentDownloads();
+-  }
+-
+-  void OnMediaPlaylistFetched(bool is_audio,
+-                              GURL final_url,
+-                              std::optional<std::string> body) {
++    HandleInitialVideoMediaPlaylist(std::move(playlist), final_url);
++  }
++
++  void OnInitialMediaPlaylistFetched(bool is_audio,
++                                     GURL final_url,
++                                     std::optional<std::string> body) {
++    if (failed_ || stop_requested_ || finished_) {
++      return;
++    }
+     if (!body || body->empty()) {
+       if (is_audio) {
+-        // Proceed with video-only if optional external audio fetch failed.
+-        BeginSegmentDownloads();
++        StartDownloadingAfterInitialPlaylists();
+         return;
+       }
+       Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
+@@ -345,7 +530,7 @@
+     HlsPlaylist playlist = ParseHlsPlaylist(*body, final_url);
+     if (!playlist.valid || playlist.is_master) {
+       if (is_audio) {
+-        BeginSegmentDownloads();
++        StartDownloadingAfterInitialPlaylists();
+         return;
+       }
+       Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
+@@ -356,78 +541,226 @@
+       return;
+     }
+ 
+-    ApplyMediaPlaylist(std::move(playlist), is_audio);
+-
+-    if (!is_audio && pending_audio_playlist_url_.is_valid()) {
++    if (!is_audio) {
++      HandleInitialVideoMediaPlaylist(std::move(playlist), final_url);
++    } else {
++      live_audio_playlist_url_ = final_url;
++      live_audio_target_duration_seconds_ = playlist.target_duration_seconds;
++      ApplyMediaPlaylist(std::move(playlist), /*is_audio=*/true);
++      StartDownloadingAfterInitialPlaylists();
++    }
++  }
++
++  void HandleInitialVideoMediaPlaylist(HlsPlaylist playlist,
++                                       const GURL& final_url) {
++    is_live_recording_ = playlist.is_live();
++    if (is_live_recording_) {
++      live_video_playlist_url_ = final_url;
++      live_target_duration_seconds_ = playlist.target_duration_seconds;
++      recording_start_time_ = base::TimeTicks::Now();
++    }
++    ApplyMediaPlaylist(std::move(playlist), /*is_audio=*/false);
++
++    if (pending_audio_playlist_url_.is_valid()) {
+       GURL audio_url = std::move(pending_audio_playlist_url_);
+-      FetchPlaylist(audio_url,
+-                    base::BindOnce(&HlsDownloadJob::OnMediaPlaylistFetched,
+-                                   weak_factory_.GetWeakPtr(),
+-                                   /*is_audio=*/true));
+-      return;
+-    }
+-
+-    BeginSegmentDownloads();
++      FetchPlaylist(
++          &audio_playlist_loader_, audio_url, /*bypass_cache=*/false,
++          base::BindOnce(&HlsDownloadJob::OnInitialMediaPlaylistFetched,
++                         weak_factory_.GetWeakPtr(), /*is_audio=*/true));
++      return;
++    }
++
++    StartDownloadingAfterInitialPlaylists();
++  }
++
++  void StartDownloadingAfterInitialPlaylists() {
++    if (video_segments_.empty()) {
++      Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
++      return;
++    }
++
++    if (is_live_recording_) {
++      recording_tick_timer_.Start(
++          FROM_HERE, base::Seconds(1),
++          base::BindRepeating(&HlsDownloadJob::ReportActiveProgress,
++                              weak_factory_.GetWeakPtr()));
++      ScheduleLiveVideoPoll();
++      if (live_audio_playlist_url_.is_valid()) {
++        ScheduleLiveAudioPoll();
++      }
++    }
++
++    ReportActiveProgress();
++    PumpSegmentQueue();
+   }
+ 
+   void ApplyMediaPlaylist(HlsPlaylist playlist, bool is_audio) {
+-    auto& target = is_audio ? audio_segments_ : video_segments_;
+     if (!is_audio && playlist.is_fmp4) {
+       is_fmp4_ = true;
+     }
+     if (playlist.init_segment) {
+-      target.push_back(std::move(*playlist.init_segment));
+-    }
++      bool& has_init =
++          is_audio ? has_audio_init_segment_ : has_video_init_segment_;
++      if (!has_init) {
++        has_init = true;
++        AppendSegment(is_audio, /*is_init=*/true,
++                      std::move(*playlist.init_segment));
++      }
++    }
++    auto& seen_keys =
++        is_audio ? seen_audio_segment_keys_ : seen_video_segment_keys_;
++    auto& target_segments = is_audio ? audio_segments_ : video_segments_;
+     for (HlsSegment& seg : playlist.segments) {
+-      if (target.size() >= kMaxHlsSegments) {
++      if (target_segments.size() >= kMaxHlsSegments) {
++        if (!is_audio && is_live_recording_) {
++          live_stream_ended_ = true;
++        }
+         break;
+       }
+-      target.push_back(std::move(seg));
+-    }
+-  }
+-
+-  void BeginSegmentDownloads() {
+-    if (video_segments_.empty()) {
+-      Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
+-      return;
+-    }
+-
+-    video_files_.resize(video_segments_.size());
+-    audio_files_.resize(audio_segments_.size());
+-
+-    for (size_t i = 0; i < video_segments_.size(); ++i) {
+-      SegmentJob job;
+-      job.is_audio = false;
+-      job.track_index = i;
+-      job.segment = video_segments_[i];
+-      job.dest_path = temp_dir_.Append(base::FilePath::FromUTF8Unsafe(
+-          base::StringPrintf("v_%06zu.seg", i)));
+-      pending_jobs_.push_back(std::move(job));
+-    }
+-    for (size_t i = 0; i < audio_segments_.size(); ++i) {
+-      SegmentJob job;
+-      job.is_audio = true;
+-      job.track_index = i;
+-      job.segment = audio_segments_[i];
+-      job.dest_path = temp_dir_.Append(base::FilePath::FromUTF8Unsafe(
+-          base::StringPrintf("a_%06zu.seg", i)));
+-      pending_jobs_.push_back(std::move(job));
+-    }
+-
+-    total_segments_ = pending_jobs_.size();
+-    UpdateDownloadProgress();
++      const std::string key = SegmentDedupeKey(seg);
++      if (seen_keys.insert(key).second) {
++        AppendSegment(is_audio, /*is_init=*/false, std::move(seg));
++      }
++    }
++  }
++
++  void AppendSegment(bool is_audio, bool is_init, HlsSegment segment) {
++    auto& segments = is_audio ? audio_segments_ : video_segments_;
++    auto& files = is_audio ? audio_files_ : video_files_;
++    const size_t track_index = segments.size();
++    segments.push_back(segment);
++    files.emplace_back();
++
++    SegmentJob job;
++    job.is_audio = is_audio;
++    job.is_init = is_init;
++    job.track_index = track_index;
++    job.segment = std::move(segment);
++    job.dest_path = temp_dir_.Append(base::FilePath::FromUTF8Unsafe(
++        base::StringPrintf("%c_%06zu.seg", is_audio ? 'a' : 'v', track_index)));
++    pending_jobs_.push_back(std::move(job));
++  }
++
++  void ScheduleLiveVideoPoll() {
++    if (!is_live_recording_ || live_stream_ended_ || stop_requested_ ||
++        failed_ || finalizing_ || finished_ ||
++        !live_video_playlist_url_.is_valid()) {
++      return;
++    }
++    const double delay_sec =
++        std::clamp(live_target_duration_seconds_ / 2.0, 2.0, 5.0);
++    live_video_poll_timer_.Start(
++        FROM_HERE, base::Seconds(delay_sec),
++        base::BindOnce(&HlsDownloadJob::PollLiveVideoPlaylist,
++                       weak_factory_.GetWeakPtr()));
++  }
++
++  void PollLiveVideoPlaylist() {
++    if (!is_live_recording_ || live_stream_ended_ || stop_requested_ ||
++        failed_ || finalizing_ || finished_) {
++      return;
++    }
++    FetchPlaylist(
++        &playlist_loader_, live_video_playlist_url_, /*bypass_cache=*/true,
++        base::BindOnce(&HlsDownloadJob::OnLiveVideoPlaylistPolled,
++                       weak_factory_.GetWeakPtr()));
++  }
++
++  void OnLiveVideoPlaylistPolled(GURL final_url,
++                                 std::optional<std::string> body) {
++    if (!is_live_recording_ || stop_requested_ || failed_ || finalizing_ ||
++        finished_) {
++      return;
++    }
++    if (!body || body->empty()) {
++      HandleLivePollFailure();
++      return;
++    }
++
++    HlsPlaylist playlist = ParseHlsPlaylist(*body, final_url);
++    if (!playlist.valid || playlist.is_master || playlist.encrypted) {
++      HandleLivePollFailure();
++      return;
++    }
++
++    consecutive_poll_failures_ = 0;
++    live_video_playlist_url_ = final_url;
++    live_target_duration_seconds_ = playlist.target_duration_seconds;
++    const bool stream_ended = playlist.is_vod;
++    ApplyMediaPlaylist(std::move(playlist), /*is_audio=*/false);
++
++    if (stream_ended) {
++      live_stream_ended_ = true;
++      live_audio_poll_timer_.Stop();
++    } else if (!live_stream_ended_) {
++      ScheduleLiveVideoPoll();
++    }
++
+     PumpSegmentQueue();
+   }
+ 
+-  void UpdateDownloadProgress() {
+-    ReportProgress(l10n_util::GetStringFUTF16(
+-        IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOADING_PROGRESS,
+-        base::NumberToString16(completed_segments_),
+-        base::NumberToString16(total_segments_)));
++  void HandleLivePollFailure() {
++    ++consecutive_poll_failures_;
++    if (consecutive_poll_failures_ >= kMaxConsecutiveLivePollFailures) {
++      if (completed_media_video_segments_ > 0) {
++        // Stream went offline after capturing segments: preserve recording.
++        StopAndSave();
++      } else {
++        Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
++      }
++      return;
++    }
++    ScheduleLiveVideoPoll();
++  }
++
++  void ScheduleLiveAudioPoll() {
++    if (!is_live_recording_ || live_stream_ended_ || audio_failed_ ||
++        stop_requested_ || failed_ || finalizing_ || finished_ ||
++        !live_audio_playlist_url_.is_valid()) {
++      return;
++    }
++    const double delay_sec =
++        std::clamp(live_audio_target_duration_seconds_ / 2.0, 2.0, 5.0);
++    live_audio_poll_timer_.Start(
++        FROM_HERE, base::Seconds(delay_sec),
++        base::BindOnce(&HlsDownloadJob::PollLiveAudioPlaylist,
++                       weak_factory_.GetWeakPtr()));
++  }
++
++  void PollLiveAudioPlaylist() {
++    if (!is_live_recording_ || live_stream_ended_ || audio_failed_ ||
++        stop_requested_ || failed_ || finalizing_ || finished_) {
++      return;
++    }
++    FetchPlaylist(
++        &audio_playlist_loader_, live_audio_playlist_url_,
++        /*bypass_cache=*/true,
++        base::BindOnce(&HlsDownloadJob::OnLiveAudioPlaylistPolled,
++                       weak_factory_.GetWeakPtr()));
++  }
++
++  void OnLiveAudioPlaylistPolled(GURL final_url,
++                                 std::optional<std::string> body) {
++    if (!is_live_recording_ || stop_requested_ || failed_ || finalizing_ ||
++        finished_ || audio_failed_) {
++      return;
++    }
++    if (body && !body->empty()) {
++      HlsPlaylist playlist = ParseHlsPlaylist(*body, final_url);
++      if (playlist.valid && !playlist.is_master && !playlist.encrypted) {
++        live_audio_playlist_url_ = final_url;
++        live_audio_target_duration_seconds_ = playlist.target_duration_seconds;
++        ApplyMediaPlaylist(std::move(playlist), /*is_audio=*/true);
++        PumpSegmentQueue();
++      }
++    }
++    if (!live_stream_ended_) {
++      ScheduleLiveAudioPoll();
++    }
+   }
+ 
+   void PumpSegmentQueue() {
+-    if (failed_) {
++    if (failed_ || stop_requested_ || finalizing_ || finished_) {
+       return;
+     }
+     while (active_loaders_.size() < kMaxConcurrentSegmentDownloads &&
+@@ -449,61 +782,87 @@
+           job.dest_path);
+     }
+ 
+-    if (active_loaders_.empty() && next_job_index_ >= pending_jobs_.size()) {
+-      BeginFinalize();
++    const bool queue_drained =
++        active_loaders_.empty() && next_job_index_ >= pending_jobs_.size();
++    if (queue_drained && (!is_live_recording_ || live_stream_ended_)) {
++      StopNetworkActivity();
++      std::vector<base::FilePath> completed_video;
++      std::vector<base::FilePath> completed_audio;
++      CollectCompletedFiles(&completed_video, &completed_audio);
++      if (completed_video.empty()) {
++        Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
++        return;
++      }
++      BeginFinalize(std::move(completed_video), std::move(completed_audio));
+     }
+   }
+ 
+   void OnSegmentDownloaded(size_t job_idx, base::FilePath path) {
+     active_loaders_.erase(job_idx);
+-    if (failed_) {
++    if (failed_ || stop_requested_ || finalizing_ || finished_) {
+       return;
+     }
+ 
+     const SegmentJob& job = pending_jobs_[job_idx];
+     if (path.empty()) {
+-      if (!job.is_audio) {
++      if (job.is_audio) {
++        audio_failed_ = true;
++      } else if (is_live_recording_) {
++        // Sliding-window live streams occasionally expire an older segment
++        // right as it rolls off the server buffer; tolerate transient misses.
++        ++consecutive_segment_failures_;
++        if (consecutive_segment_failures_ >=
++            kMaxConsecutiveLiveSegmentFailures) {
++          if (completed_media_video_segments_ > 0) {
++            StopAndSave();
++          } else {
++            Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
++          }
++          return;
++        }
++      } else {
+         active_loaders_.clear();
+         Fail(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FAILED));
+         return;
+       }
+-      // Audio failure: clear audio track and continue with video-only.
+-      audio_failed_ = true;
+     } else if (job.is_audio) {
+       audio_files_[job.track_index] = std::move(path);
++      if (!job.is_init) {
++        ++completed_media_audio_segments_;
++      }
+     } else {
++      consecutive_segment_failures_ = 0;
+       video_files_[job.track_index] = std::move(path);
++      if (!job.is_init) {
++        ++completed_media_video_segments_;
++        recorded_video_seconds_ += std::max(0.0, job.segment.duration_seconds);
++      }
+     }
+ 
+     ++completed_segments_;
+-    UpdateDownloadProgress();
++    ReportActiveProgress();
+     PumpSegmentQueue();
+   }
+ 
+-  void BeginFinalize() {
++  void BeginFinalize(std::vector<base::FilePath> video_files,
++                     std::vector<base::FilePath> audio_files) {
++    finalizing_ = true;
++    StopNetworkActivity();
++
+     if (request_.rewrap_to_mp4 && !request_.ffmpeg_path.empty()) {
+-      ReportProgress(
++      ReportStatus(
++          HlsDownloadPhase::kRewrapping,
+           l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_REWRAPPING));
+     } else {
+-      ReportProgress(
++      ReportStatus(
++          HlsDownloadPhase::kMerging,
+           l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_MERGING));
+     }
+ 
+     FinalizeTask task;
+     task.temp_dir = std::move(temp_dir_);
+-    task.video_files = std::move(video_files_);
+-    if (!audio_failed_) {
+-      bool all_audio_ok = !audio_files_.empty();
+-      for (const base::FilePath& f : audio_files_) {
+-        if (f.empty()) {
+-          all_audio_ok = false;
+-          break;
+-        }
+-      }
+-      if (all_audio_ok) {
+-        task.audio_files = std::move(audio_files_);
+-      }
+-    }
++    task.video_files = std::move(video_files);
++    task.audio_files = std::move(audio_files);
+     task.target_directory = request_.target_directory;
+     task.source_url = request_.asset.url;
+     task.page_title = request_.page_title;
+@@ -547,32 +906,38 @@
+       }
+     }
+ 
+-    Finish(/*success=*/true, saved_path, status_msg);
++    HlsDownloadResult done;
++    done.success = true;
++    done.saved_path = saved_path;
++    done.status_message = status_msg;
++    Finish(std::move(done));
+   }
+ 
+   void OnSidecarWritten(base::FilePath saved_path,
+                         std::u16string status_msg,
+                         bool /*sidecar_ok*/) {
+-    Finish(/*success=*/true, saved_path, status_msg);
++    HlsDownloadResult done;
++    done.success = true;
++    done.saved_path = saved_path;
++    done.status_message = status_msg;
++    Finish(std::move(done));
+   }
+ 
+   void Fail(const std::u16string& message) {
+     failed_ = true;
+-    playlist_loader_.reset();
+-    active_loaders_.clear();
+-    if (!temp_dir_.empty()) {
+-      base::ThreadPool::PostTask(
+-          FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
+-          base::BindOnce(&CleanupTempDir, std::move(temp_dir_)));
+-    }
+-    Finish(/*success=*/false, base::FilePath(), message);
+-  }
+-
+-  void Finish(bool success,
+-              const base::FilePath& saved_path,
+-              const std::u16string& message) {
++    StopNetworkActivity();
++    CleanupTempDirAsync();
++    HlsDownloadResult done;
++    done.success = false;
++    done.status_message = message;
++    Finish(std::move(done));
++  }
++
++  void Finish(HlsDownloadResult result) {
++    finished_ = true;
++    StopNetworkActivity();
+     if (request_.on_complete) {
+-      std::move(request_.on_complete).Run(success, saved_path, message);
++      std::move(request_.on_complete).Run(result);
+     }
+     delete this;
+   }
+@@ -580,25 +945,105 @@
+   HlsDownloadRequest request_;
+   base::FilePath temp_dir_;
+   bool is_fmp4_ = false;
++  bool is_live_recording_ = false;
++  bool live_stream_ended_ = false;
++  bool stop_requested_ = false;
++  bool finalizing_ = false;
++  bool finished_ = false;
+   bool failed_ = false;
+   bool audio_failed_ = false;
++  bool has_video_init_segment_ = false;
++  bool has_audio_init_segment_ = false;
++
+   GURL pending_audio_playlist_url_;
++  GURL live_video_playlist_url_;
++  GURL live_audio_playlist_url_;
++  double live_target_duration_seconds_ = 6.0;
++  double live_audio_target_duration_seconds_ = 6.0;
++  base::TimeTicks recording_start_time_;
++  int consecutive_poll_failures_ = 0;
++  int consecutive_segment_failures_ = 0;
++
++  base::OneShotTimer live_video_poll_timer_;
++  base::OneShotTimer live_audio_poll_timer_;
++  base::RepeatingTimer recording_tick_timer_;
++
+   std::unique_ptr<network::SimpleURLLoader> playlist_loader_;
++  std::unique_ptr<network::SimpleURLLoader> audio_playlist_loader_;
++
++  std::unordered_set<std::string> seen_video_segment_keys_;
++  std::unordered_set<std::string> seen_audio_segment_keys_;
+   std::vector<HlsSegment> video_segments_;
+   std::vector<HlsSegment> audio_segments_;
+   std::vector<SegmentJob> pending_jobs_;
+   std::vector<base::FilePath> video_files_;
+   std::vector<base::FilePath> audio_files_;
+   size_t next_job_index_ = 0;
+-  size_t total_segments_ = 0;
+   size_t completed_segments_ = 0;
++  size_t completed_media_video_segments_ = 0;
++  size_t completed_media_audio_segments_ = 0;
++  double recorded_video_seconds_ = 0.0;
+   std::unordered_map<size_t, std::unique_ptr<network::SimpleURLLoader>>
+       active_loaders_;
+ 
+   base::WeakPtrFactory<HlsDownloadJob> weak_factory_{this};
+ };
+ 
++class HlsDownloadHandleImpl : public HlsDownloadHandle {
++ public:
++  explicit HlsDownloadHandleImpl(base::WeakPtr<HlsDownloadJob> job)
++      : job_(std::move(job)) {}
++
++  ~HlsDownloadHandleImpl() override {
++    if (job_) {
++      job_->Cancel(/*notify=*/false);
++    }
++  }
++
++  void StopAndSave() override {
++    if (job_) {
++      job_->StopAndSave();
++    }
++  }
++
++  void Cancel() override {
++    if (job_) {
++      job_->Cancel(/*notify=*/true);
++    }
++  }
++
++  bool IsActive() const override { return static_cast<bool>(job_); }
++
++  bool IsLiveRecording() const override {
++    return job_ && job_->is_live_recording();
++  }
++
++  bool CanStop() const override { return job_ && job_->can_stop(); }
++
++ private:
++  base::WeakPtr<HlsDownloadJob> job_;
++};
++
+ }  // namespace
++
++HlsDownloadProgress::HlsDownloadProgress() = default;
++HlsDownloadProgress::HlsDownloadProgress(const HlsDownloadProgress&) = default;
++HlsDownloadProgress& HlsDownloadProgress::operator=(
++    const HlsDownloadProgress&) = default;
++HlsDownloadProgress::HlsDownloadProgress(HlsDownloadProgress&&) noexcept =
++    default;
++HlsDownloadProgress& HlsDownloadProgress::operator=(
++    HlsDownloadProgress&&) noexcept = default;
++HlsDownloadProgress::~HlsDownloadProgress() = default;
++
++HlsDownloadResult::HlsDownloadResult() = default;
++HlsDownloadResult::HlsDownloadResult(const HlsDownloadResult&) = default;
++HlsDownloadResult& HlsDownloadResult::operator=(const HlsDownloadResult&) =
++    default;
++HlsDownloadResult::HlsDownloadResult(HlsDownloadResult&&) noexcept = default;
++HlsDownloadResult& HlsDownloadResult::operator=(HlsDownloadResult&&) noexcept =
++    default;
++HlsDownloadResult::~HlsDownloadResult() = default;
+ 
+ HlsDownloadRequest::HlsDownloadRequest() = default;
+ HlsDownloadRequest::HlsDownloadRequest(HlsDownloadRequest&&) noexcept = default;
+@@ -606,9 +1051,12 @@
+     HlsDownloadRequest&&) noexcept = default;
+ HlsDownloadRequest::~HlsDownloadRequest() = default;
+ 
+-void StartHlsDownload(HlsDownloadRequest request) {
++std::unique_ptr<HlsDownloadHandle> StartHlsDownload(
++    HlsDownloadRequest request) {
+   auto* job = new HlsDownloadJob(std::move(request));
++  auto handle = std::make_unique<HlsDownloadHandleImpl>(job->GetWeakPtr());
+   job->Start();
++  return handle;
+ }
+ 
+ }  // namespace page_media
+--- a/chrome/browser/ui/views/side_panel/page_media/page_media_hls_downloader.h
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_hls_downloader.h
+@@ -5,12 +5,15 @@
+ #ifndef CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PAGE_MEDIA_PAGE_MEDIA_HLS_DOWNLOADER_H_
+ #define CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PAGE_MEDIA_PAGE_MEDIA_HLS_DOWNLOADER_H_
+ 
++#include <cstddef>
++#include <memory>
+ #include <string>
+ 
+ #include "base/files/file_path.h"
+ #include "base/functional/callback.h"
+ #include "base/memory/scoped_refptr.h"
+ #include "base/memory/weak_ptr.h"
++#include "base/time/time.h"
+ #include "chrome/browser/ui/views/side_panel/page_media/page_media_asset.h"
+ #include "net/base/isolation_info.h"
+ #include "url/gurl.h"
+@@ -24,6 +27,45 @@
+ }  // namespace network
+ 
+ namespace page_media {
++
++enum class HlsDownloadPhase {
++  kFetchingPlaylist,
++  kDownloadingVod,
++  kRecordingLive,
++  kMerging,
++  kRewrapping,
++};
++
++struct HlsDownloadProgress {
++  HlsDownloadProgress();
++  HlsDownloadProgress(const HlsDownloadProgress&);
++  HlsDownloadProgress& operator=(const HlsDownloadProgress&);
++  HlsDownloadProgress(HlsDownloadProgress&&) noexcept;
++  HlsDownloadProgress& operator=(HlsDownloadProgress&&) noexcept;
++  ~HlsDownloadProgress();
++
++  HlsDownloadPhase phase = HlsDownloadPhase::kFetchingPlaylist;
++  bool is_live = false;
++  size_t completed_segments = 0;
++  size_t total_segments = 0;
++  double recorded_seconds = 0.0;
++  base::TimeDelta elapsed;
++  std::u16string status_text;
++};
++
++struct HlsDownloadResult {
++  HlsDownloadResult();
++  HlsDownloadResult(const HlsDownloadResult&);
++  HlsDownloadResult& operator=(const HlsDownloadResult&);
++  HlsDownloadResult(HlsDownloadResult&&) noexcept;
++  HlsDownloadResult& operator=(HlsDownloadResult&&) noexcept;
++  ~HlsDownloadResult();
++
++  bool success = false;
++  bool cancelled = false;
++  base::FilePath saved_path;
++  std::u16string status_message;
++};
+ 
+ struct HlsDownloadRequest {
+   HlsDownloadRequest();
+@@ -41,16 +83,39 @@
+   base::FilePath ffmpeg_path;
+   bool rewrap_to_mp4 = false;
+ 
+-  base::RepeatingCallback<void(const std::u16string& status)> on_progress;
+-  base::OnceCallback<void(bool success,
+-                          const base::FilePath& saved_path,
+-                          const std::u16string& status_message)>
+-      on_complete;
++  base::RepeatingCallback<void(const HlsDownloadProgress& progress)>
++      on_progress;
++  base::OnceCallback<void(const HlsDownloadResult& result)> on_complete;
+ };
+ 
+-// Starts an asynchronous, self-owned HLS download, C++ segment concatenation,
++// Handle controlling an in-flight HLS VOD download or live stream recording.
++// Destroying the handle while the job is still running cancels it cleanly.
++class HlsDownloadHandle {
++ public:
++  HlsDownloadHandle(const HlsDownloadHandle&) = delete;
++  HlsDownloadHandle& operator=(const HlsDownloadHandle&) = delete;
++  virtual ~HlsDownloadHandle() = default;
++
++  // Stops a live recording (or active download) and saves all segments
++  // downloaded so far. If no media segments have completed yet, cancels
++  // cleanly without creating an empty file.
++  virtual void StopAndSave() = 0;
++
++  // Aborts the download/recording immediately and discards temporary files.
++  virtual void Cancel() = 0;
++
++  virtual bool IsActive() const = 0;
++  virtual bool IsLiveRecording() const = 0;
++  virtual bool CanStop() const = 0;
++
++ protected:
++  HlsDownloadHandle() = default;
++};
++
++// Starts an asynchronous HLS download (or continuous live stream recording when
++// the media playlist has no #EXT-X-ENDLIST), C++ segment concatenation,
+ // optional system FFmpeg MP4 rewrap, and Helium context sidecar write.
+-void StartHlsDownload(HlsDownloadRequest request);
++std::unique_ptr<HlsDownloadHandle> StartHlsDownload(HlsDownloadRequest request);
+ 
+ }  // namespace page_media
+ 
+--- /dev/null
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_hls_launcher.cc
+@@ -0,0 +1,19 @@
++// Copyright 2026 The Helium Authors
++// You can use, redistribute, and/or modify this source code under
++// the terms of the GPL-3.0 license that can be found in the LICENSE file.
++
++#include "chrome/browser/ui/views/side_panel/page_media/page_media_hls_launcher.h"
++
++#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
++
++namespace page_media {
++
++DEFINE_USER_DATA(PageMediaHlsLauncher);
++
++// static
++PageMediaHlsLauncher* PageMediaHlsLauncher::From(
++    BrowserWindowInterface* browser) {
++  return browser ? Get(browser->GetUnownedUserDataHost()) : nullptr;
++}
++
++}  // namespace page_media
+--- /dev/null
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_hls_launcher.h
+@@ -0,0 +1,36 @@
++// Copyright 2026 The Helium Authors
++// You can use, redistribute, and/or modify this source code under
++// the terms of the GPL-3.0 license that can be found in the LICENSE file.
++
++#ifndef CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PAGE_MEDIA_PAGE_MEDIA_HLS_LAUNCHER_H_
++#define CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PAGE_MEDIA_PAGE_MEDIA_HLS_LAUNCHER_H_
++
++#include <string>
++
++#include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
++#include "url/gurl.h"
++
++class BrowserWindowInterface;
++
++namespace page_media {
++
++// Window-scoped interface allowing download UI (such as HeliumDownloadOverlay
++// when a user downloads an .m3u8 playlist directly) to launch an HLS video
++// download or live recording without creating circular dependencies on
++// side_panel.
++class PageMediaHlsLauncher {
++ public:
++  virtual ~PageMediaHlsLauncher() = default;
++
++  static PageMediaHlsLauncher* From(BrowserWindowInterface* browser);
++
++  DECLARE_USER_DATA(PageMediaHlsLauncher);
++
++  virtual void StartHlsDownloadFromUrl(const GURL& playlist_url,
++                                       const GURL& referrer_url,
++                                       const std::u16string& title) = 0;
++};
++
++}  // namespace page_media
++
++#endif  // CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PAGE_MEDIA_PAGE_MEDIA_HLS_LAUNCHER_H_
+--- /dev/null
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_hls_recording_overlay.cc
+@@ -0,0 +1,251 @@
++// Copyright 2026 The Helium Authors
++// You can use, redistribute, and/or modify this source code under
++// the terms of the GPL-3.0 license that can be found in the LICENSE file.
++
++#include "chrome/browser/ui/views/side_panel/page_media/page_media_hls_recording_overlay.h"
++
++#include <utility>
++
++#include "base/functional/bind.h"
++#include "base/task/single_thread_task_runner.h"
++#include "base/time/time.h"
++#include "base/timer/timer.h"
++#include "cc/paint/paint_flags.h"
++#include "chrome/browser/ui/views/frame/browser_view.h"
++#include "chrome/grit/generated_resources.h"
++#include "components/vector_icons/vector_icons.h"
++#include "third_party/skia/include/core/SkColor.h"
++#include "ui/base/l10n/l10n_util.h"
++#include "ui/base/metadata/metadata_header_macros.h"
++#include "ui/base/metadata/metadata_impl_macros.h"
++#include "ui/base/models/image_model.h"
++#include "ui/base/mojom/dialog_button.mojom.h"
++#include "ui/color/color_id.h"
++#include "ui/color/color_provider.h"
++#include "ui/gfx/canvas.h"
++#include "ui/gfx/geometry/insets.h"
++#include "ui/gfx/geometry/point_f.h"
++#include "ui/gfx/geometry/size.h"
++#include "ui/views/controls/button/md_text_button.h"
++#include "ui/views/controls/label.h"
++#include "ui/views/layout/box_layout.h"
++#include "ui/views/style/typography.h"
++#include "ui/views/view.h"
++#include "ui/views/view_class_properties.h"
++
++namespace page_media {
++namespace {
++
++constexpr int kWindowInset = 16;
++constexpr int kCornerRadius = 12;
++constexpr int kMaxStatusWidth = 240;
++constexpr SkColor kRecordingRed = SkColorSetRGB(0xE5, 0x39, 0x35);
++
++}  // namespace
++
++// Pulsing red recording dot (for live HLS recording) or steady accent dot (for
++// VOD HLS download / saving).
++class RecordingDotIndicator : public views::View {
++  METADATA_HEADER(RecordingDotIndicator, views::View)
++
++ public:
++  RecordingDotIndicator() { SetPreferredSize(gfx::Size(12, 12)); }
++  RecordingDotIndicator(const RecordingDotIndicator&) = delete;
++  RecordingDotIndicator& operator=(const RecordingDotIndicator&) = delete;
++  ~RecordingDotIndicator() override = default;
++
++  void SetLiveRecording(bool is_live) {
++    if (is_live_ == is_live) {
++      return;
++    }
++    is_live_ = is_live;
++    if (is_live_) {
++      pulse_on_ = true;
++      pulse_timer_.Start(FROM_HERE, base::Milliseconds(650),
++                         base::BindRepeating(&RecordingDotIndicator::OnPulse,
++                                             base::Unretained(this)));
++    } else {
++      pulse_timer_.Stop();
++      pulse_on_ = true;
++    }
++    SchedulePaint();
++  }
++
++  void OnPaint(gfx::Canvas* canvas) override {
++    const gfx::PointF center(width() / 2.0f, height() / 2.0f);
++    cc::PaintFlags flags;
++    flags.setAntiAlias(true);
++    if (is_live_) {
++      // Outer soft halo when pulse is on.
++      if (pulse_on_) {
++        cc::PaintFlags halo;
++        halo.setAntiAlias(true);
++        halo.setColor(SkColorSetA(kRecordingRed, 72));
++        canvas->DrawCircle(center, 5.5f, halo);
++      }
++      flags.setColor(pulse_on_ ? kRecordingRed
++                               : SkColorSetA(kRecordingRed, 150));
++      canvas->DrawCircle(center, 3.6f, flags);
++    } else {
++      const ui::ColorProvider* cp = GetColorProvider();
++      flags.setColor(cp ? cp->GetColor(ui::kColorButtonBackgroundProminent)
++                        : SkColorSetRGB(0x1A, 0x73, 0xE8));
++      canvas->DrawCircle(center, 3.6f, flags);
++    }
++  }
++
++ private:
++  void OnPulse() {
++    pulse_on_ = !pulse_on_;
++    SchedulePaint();
++  }
++
++  bool is_live_ = false;
++  bool pulse_on_ = true;
++  base::RepeatingTimer pulse_timer_;
++};
++
++BEGIN_METADATA(RecordingDotIndicator)
++END_METADATA
++
++// static
++HlsRecordingOverlay* HlsRecordingOverlay::Show(
++    BrowserView* browser_view,
++    base::RepeatingClosure on_stop,
++    base::OnceClosure on_closed) {
++  if (!browser_view || !browser_view->GetWidget()) {
++    return nullptr;
++  }
++  auto* overlay = new HlsRecordingOverlay(browser_view, std::move(on_stop),
++                                          std::move(on_closed));
++  overlay->widget_ = views::BubbleDialogDelegate::CreateBubble(
++      overlay, base::BindOnce(&HlsRecordingOverlay::OnClosed,
++                              overlay->weak_factory_.GetWeakPtr()));
++  overlay->widget_->ShowInactive();
++  return overlay;
++}
++
++HlsRecordingOverlay::HlsRecordingOverlay(BrowserView* browser_view,
++                                         base::RepeatingClosure on_stop,
++                                         base::OnceClosure on_closed)
++    : views::BubbleDialogDelegate(browser_view, views::BubbleBorder::FLOAT),
++      browser_view_(browser_view),
++      on_stop_(std::move(on_stop)),
++      on_closed_(std::move(on_closed)) {
++  SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
++  SetShowCloseButton(false);
++  SetShowTitle(false);
++  set_margins(gfx::Insets::TLBR(8, 12, 8, 10));
++  set_corner_radius(kCornerRadius);
++  set_adjust_if_offscreen(false);
++  set_close_on_deactivate(false);
++  SetCanActivate(false);
++  SetTitle(l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_RECORDING_TITLE));
++
++  auto contents = std::make_unique<views::View>();
++  auto* layout = contents->SetLayoutManager(std::make_unique<views::BoxLayout>(
++      views::BoxLayout::Orientation::kHorizontal, gfx::Insets(), 8));
++  layout->set_cross_axis_alignment(
++      views::BoxLayout::CrossAxisAlignment::kCenter);
++
++  dot_indicator_ =
++      contents->AddChildView(std::make_unique<RecordingDotIndicator>());
++
++  status_label_ = contents->AddChildView(std::make_unique<views::Label>(
++      l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_FETCHING_PLAYLIST),
++      views::style::CONTEXT_LABEL, views::style::STYLE_BODY_4_MEDIUM));
++  status_label_->SetElideBehavior(gfx::ELIDE_TAIL);
++  status_label_->SetMaximumWidthSingleLine(kMaxStatusWidth);
++  status_label_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++
++  stop_button_ = contents->AddChildView(std::make_unique<views::MdTextButton>(
++      base::BindRepeating(&HlsRecordingOverlay::OnStopPressed,
++                          weak_factory_.GetWeakPtr()),
++      l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_STOP_BUTTON)));
++  stop_button_->SetImageModel(
++      views::Button::STATE_NORMAL,
++      ui::ImageModel::FromVectorIcon(vector_icons::kStopCircleIcon,
++                                     ui::kColorIcon, 14));
++  stop_button_->SetCustomPadding(gfx::Insets::VH(4, 8));
++  stop_button_->SetCornerRadius(6.0f);
++  stop_button_->SetMinSize(gfx::Size(0, 26));
++  stop_button_->SetStyle(ui::ButtonStyle::kTonal);
++
++  SetContentsView(std::move(contents));
++}
++
++HlsRecordingOverlay::~HlsRecordingOverlay() = default;
++
++void HlsRecordingOverlay::Update(const HlsDownloadProgress& progress,
++                                 const std::u16string& stream_title,
++                                 bool can_stop) {
++  if (closing_) {
++    return;
++  }
++  const bool is_live_active =
++      progress.is_live && progress.phase == HlsDownloadPhase::kRecordingLive;
++  dot_indicator_->SetLiveRecording(is_live_active);
++  status_label_->SetText(progress.status_text);
++  if (!stream_title.empty()) {
++    status_label_->SetTooltipText(stream_title + u"\n" + progress.status_text);
++  } else {
++    status_label_->SetTooltipText(progress.status_text);
++  }
++
++  const bool show_stop_and_save =
++      is_live_active && progress.completed_segments > 0;
++  stop_button_->SetText(l10n_util::GetStringUTF16(
++      show_stop_and_save ? IDS_HELIUM_PAGE_MEDIA_HLS_STOP_AND_SAVE_BUTTON
++                         : IDS_HELIUM_PAGE_MEDIA_HLS_STOP_BUTTON));
++  stop_button_->SetEnabled(can_stop);
++
++  if (widget_ && !widget_->IsClosed()) {
++    SizeToContents();
++  }
++}
++
++void HlsRecordingOverlay::CloseOverlay() {
++  if (closing_) {
++    return;
++  }
++  closing_ = true;
++  if (widget_ && !widget_->IsClosed()) {
++    widget_->Close();
++  }
++}
++
++gfx::Rect HlsRecordingOverlay::GetBubbleBounds() {
++  gfx::Rect bounds = views::BubbleDialogDelegate::GetBubbleBounds();
++  views::View* anchor = GetAnchorView();
++  if (!anchor) {
++    return bounds;
++  }
++  const gfx::Rect anchor_bounds = anchor->GetBoundsInScreen();
++  bounds.set_x(anchor_bounds.right() - bounds.width() - kWindowInset);
++  bounds.set_y(anchor_bounds.bottom() - bounds.height() - kWindowInset);
++  if (views::Widget* anchor_widget = anchor->GetWidget()) {
++    bounds.AdjustToFit(anchor_widget->GetWorkAreaBoundsInScreen());
++  }
++  return bounds;
++}
++
++void HlsRecordingOverlay::OnStopPressed() {
++  if (closing_) {
++    return;
++  }
++  if (on_stop_) {
++    on_stop_.Run();
++  }
++}
++
++void HlsRecordingOverlay::OnClosed(views::Widget::ClosedReason reason) {
++  closing_ = true;
++  browser_view_ = nullptr;
++  if (on_closed_) {
++    std::move(on_closed_).Run();
++  }
++  base::SingleThreadTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE,
++                                                                this);
++}
++
++}  // namespace page_media
+--- /dev/null
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_hls_recording_overlay.h
+@@ -0,0 +1,72 @@
++// Copyright 2026 The Helium Authors
++// You can use, redistribute, and/or modify this source code under
++// the terms of the GPL-3.0 license that can be found in the LICENSE file.
++
++#ifndef CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PAGE_MEDIA_PAGE_MEDIA_HLS_RECORDING_OVERLAY_H_
++#define CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PAGE_MEDIA_PAGE_MEDIA_HLS_RECORDING_OVERLAY_H_
++
++#include <memory>
++#include <string>
++
++#include "base/functional/callback.h"
++#include "base/memory/raw_ptr.h"
++#include "base/memory/weak_ptr.h"
++#include "chrome/browser/ui/views/side_panel/page_media/page_media_hls_downloader.h"
++#include "ui/views/bubble/bubble_dialog_delegate_view.h"
++#include "ui/views/widget/widget.h"
++
++class BrowserView;
++
++namespace views {
++class Label;
++class MdTextButton;
++}  // namespace views
++
++namespace page_media {
++
++class RecordingDotIndicator;
++
++// Compact floating indicator shown in the bottom-right corner of the browser
++// window while an HLS live recording or video download is active and the Page
++// Media sidebar is closed. Displays a pulsing recording indicator, elapsed
++// duration / progress, and a one-click Stop button.
++class HlsRecordingOverlay : public views::BubbleDialogDelegate {
++ public:
++  static HlsRecordingOverlay* Show(BrowserView* browser_view,
++                                   base::RepeatingClosure on_stop,
++                                   base::OnceClosure on_closed);
++
++  HlsRecordingOverlay(const HlsRecordingOverlay&) = delete;
++  HlsRecordingOverlay& operator=(const HlsRecordingOverlay&) = delete;
++  ~HlsRecordingOverlay() override;
++
++  void Update(const HlsDownloadProgress& progress,
++              const std::u16string& stream_title,
++              bool can_stop);
++  void CloseOverlay();
++
++  // views::BubbleDialogDelegate:
++  gfx::Rect GetBubbleBounds() override;
++
++ private:
++  HlsRecordingOverlay(BrowserView* browser_view,
++                      base::RepeatingClosure on_stop,
++                      base::OnceClosure on_closed);
++
++  void OnStopPressed();
++  void OnClosed(views::Widget::ClosedReason reason);
++
++  raw_ptr<BrowserView> browser_view_;
++  base::RepeatingClosure on_stop_;
++  base::OnceClosure on_closed_;
++  std::unique_ptr<views::Widget> widget_;
++  raw_ptr<RecordingDotIndicator> dot_indicator_ = nullptr;
++  raw_ptr<views::Label> status_label_ = nullptr;
++  raw_ptr<views::MdTextButton> stop_button_ = nullptr;
++  bool closing_ = false;
++  base::WeakPtrFactory<HlsRecordingOverlay> weak_factory_{this};
++};
++
++}  // namespace page_media
++
++#endif  // CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PAGE_MEDIA_PAGE_MEDIA_HLS_RECORDING_OVERLAY_H_
+--- a/chrome/browser/ui/views/side_panel/page_media/page_media_side_panel_coordinator.cc
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_side_panel_coordinator.cc
+@@ -4,14 +4,27 @@
+ 
+ #include "chrome/browser/ui/views/side_panel/page_media/page_media_side_panel_coordinator.h"
+ 
++#include <algorithm>
+ #include <memory>
++#include <utility>
+ 
+ #include "base/functional/bind.h"
++#include "base/strings/utf_string_conversions.h"
++#include "base/task/thread_pool.h"
++#include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/side_panel/side_panel_entry.h"
+ #include "chrome/browser/ui/side_panel/side_panel_entry_scope.h"
+ #include "chrome/browser/ui/side_panel/side_panel_registry.h"
++#include "chrome/browser/ui/tabs/tab_strip_model.h"
++#include "chrome/browser/ui/views/frame/browser_view.h"
++#include "chrome/browser/ui/views/sharing_hub/screenshot/image_context_save.h"
++#include "chrome/browser/ui/views/side_panel/page_media/page_media_hls.h"
++#include "chrome/browser/ui/views/side_panel/page_media/page_media_hls_recording_overlay.h"
+ #include "chrome/browser/ui/views/side_panel/page_media/page_media_side_panel_view.h"
++#include "content/public/browser/storage_partition.h"
++#include "content/public/browser/web_contents.h"
++#include "services/network/public/cpp/shared_url_loader_factory.h"
+ #include "ui/base/unowned_user_data/user_data_factory.h"
+ #include "ui/views/view.h"
+ 
+@@ -20,6 +33,33 @@
+ }  // namespace
+ 
+ DEFINE_USER_DATA(PageMediaSidePanelCoordinator);
++
++class PageMediaSidePanelCoordinator::HlsLauncherAdapter
++    : public page_media::PageMediaHlsLauncher {
++ public:
++  HlsLauncherAdapter(PageMediaSidePanelCoordinator* owner,
++                     ui::UnownedUserDataHost& host)
++      : owner_(owner), scoped_data_(host, *this) {}
++  ~HlsLauncherAdapter() override = default;
++
++  void StartHlsDownloadFromUrl(const GURL& playlist_url,
++                               const GURL& referrer_url,
++                               const std::u16string& title) override {
++    owner_->StartHlsDownloadFromUrl(playlist_url, referrer_url, title);
++  }
++
++ private:
++  raw_ptr<PageMediaSidePanelCoordinator> owner_;
++  ui::ScopedUnownedUserData<page_media::PageMediaHlsLauncher> scoped_data_;
++};
++
++PageMediaSidePanelCoordinator::ActiveHlsSession::ActiveHlsSession() = default;
++PageMediaSidePanelCoordinator::ActiveHlsSession::ActiveHlsSession(
++    ActiveHlsSession&&) noexcept = default;
++PageMediaSidePanelCoordinator::ActiveHlsSession&
++PageMediaSidePanelCoordinator::ActiveHlsSession::operator=(
++    ActiveHlsSession&&) noexcept = default;
++PageMediaSidePanelCoordinator::ActiveHlsSession::~ActiveHlsSession() = default;
+ 
+ // static
+ PageMediaSidePanelCoordinator* PageMediaSidePanelCoordinator::From(
+@@ -30,20 +70,292 @@
+ }
+ 
+ PageMediaSidePanelCoordinator::PageMediaSidePanelCoordinator(
++    BrowserWindowInterface* browser,
+     ui::UnownedUserDataHost& unowned_user_data_host,
+     SidePanelRegistry& global_registry)
+-    : scoped_unowned_user_data_(unowned_user_data_host, *this) {
++    : browser_(browser),
++      scoped_unowned_user_data_(unowned_user_data_host, *this),
++      hls_launcher_adapter_(
++          std::make_unique<HlsLauncherAdapter>(this, unowned_user_data_host)) {
+   global_registry.Register(std::make_unique<SidePanelEntry>(
+       SidePanelEntry::Key(SidePanelEntry::Id::kPageMedia),
+       base::BindRepeating(&PageMediaSidePanelCoordinator::CreatePageMediaView,
+                           base::Unretained(this)),
+       base::BindRepeating([]() { return kPageMediaDefaultContentWidth; })));
+-}
+-
+-PageMediaSidePanelCoordinator::~PageMediaSidePanelCoordinator() = default;
++
++  base::ThreadPool::PostTaskAndReplyWithResult(
++      FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
++      base::BindOnce(&page_media::FindSystemFfmpeg),
++      base::BindOnce(&PageMediaSidePanelCoordinator::OnFfmpegDetected,
++                     weak_factory_.GetWeakPtr()));
++}
++
++PageMediaSidePanelCoordinator::~PageMediaSidePanelCoordinator() {
++  if (recording_overlay_) {
++    recording_overlay_->CloseOverlay();
++    recording_overlay_ = nullptr;
++  }
++  active_sessions_.clear();
++}
++
++void PageMediaSidePanelCoordinator::StartHlsDownloadFromUrl(
++    const GURL& playlist_url,
++    const GURL& referrer_url,
++    const std::u16string& title) {
++  if (!browser_ || !playlist_url.is_valid() ||
++      !playlist_url.SchemeIsHTTPOrHTTPS()) {
++    return;
++  }
++  Profile* profile = browser_->GetProfile();
++  if (!profile) {
++    return;
++  }
++
++  content::WebContents* active_contents =
++      browser_->GetTabStripModel()
++          ? browser_->GetTabStripModel()->GetActiveWebContents()
++          : nullptr;
++
++  page_media::PageMediaAsset asset;
++  asset.id = "v:" + playlist_url.spec();
++  asset.url = playlist_url;
++  asset.kind = page_media::MediaKind::kVideo;
++  asset.format_label = "HLS";
++  asset.is_hls_stream = true;
++  asset.filename = page_media::FilenameForAsset(playlist_url, "HLS",
++                                                page_media::MediaKind::kVideo);
++
++  page_media::HlsDownloadRequest req;
++  req.asset = asset;
++  req.page_url = referrer_url.is_valid() ? referrer_url : playlist_url;
++  req.page_title = !title.empty() ? title : base::UTF8ToUTF16(asset.filename);
++  req.url_loader_factory =
++      profile->GetDefaultStoragePartition()
++          ->GetURLLoaderFactoryForBrowserProcess();
++  if (active_contents) {
++    req.web_contents = active_contents->GetWeakPtr();
++  }
++  req.target_directory = sharing_hub::ResolveSavedMediaDirectory(profile);
++  req.ffmpeg_path = ffmpeg_path_;
++  req.rewrap_to_mp4 = rewrap_hls_to_mp4_ && !ffmpeg_path_.empty();
++
++  StartHlsSession(std::move(req), asset.id, req.page_title, /*batch_id=*/0,
++                  /*single_item=*/true);
++}
++
++void PageMediaSidePanelCoordinator::AddHlsObserver(HlsObserver* observer) {
++  hls_observers_.AddObserver(observer);
++}
++
++void PageMediaSidePanelCoordinator::RemoveHlsObserver(HlsObserver* observer) {
++  hls_observers_.RemoveObserver(observer);
++}
++
++void PageMediaSidePanelCoordinator::SetPanelViewOpen(bool open) {
++  if (panel_view_open_ == open) {
++    return;
++  }
++  panel_view_open_ = open;
++  UpdateRecordingOverlay();
++}
++
++void PageMediaSidePanelCoordinator::ToggleHlsRewrapFormat() {
++  if (ffmpeg_path_.empty()) {
++    return;
++  }
++  rewrap_hls_to_mp4_ = !rewrap_hls_to_mp4_;
++  NotifyHlsStateChanged();
++}
++
++int PageMediaSidePanelCoordinator::StartHlsSession(
++    page_media::HlsDownloadRequest request,
++    std::string asset_id,
++    std::u16string title,
++    int batch_id,
++    bool single_item) {
++  // Avoid starting duplicate concurrent recordings of the exact same asset.
++  if (!asset_id.empty() && FindActiveSessionByAssetId(asset_id)) {
++    return 0;
++  }
++
++  const int session_id = next_session_id_++;
++  request.on_progress =
++      base::BindRepeating(&PageMediaSidePanelCoordinator::OnSessionProgress,
++                          weak_factory_.GetWeakPtr(), session_id);
++  request.on_complete =
++      base::BindOnce(&PageMediaSidePanelCoordinator::OnSessionCompleted,
++                     weak_factory_.GetWeakPtr(), session_id);
++
++  auto session = std::make_unique<ActiveHlsSession>();
++  session->session_id = session_id;
++  session->batch_id = batch_id;
++  session->asset_id = std::move(asset_id);
++  session->title = std::move(title);
++  session->single_item = single_item;
++
++  // Insert into active_sessions_ before StartHlsDownload so synchronous
++  // progress/completion callbacks find the entry safely.
++  active_sessions_.push_back(std::move(session));
++  std::unique_ptr<page_media::HlsDownloadHandle> handle =
++      page_media::StartHlsDownload(std::move(request));
++  for (auto& s : active_sessions_) {
++    if (s->session_id == session_id) {
++      s->handle = std::move(handle);
++      break;
++    }
++  }
++
++  UpdateRecordingOverlay();
++  NotifyHlsStateChanged();
++  return session_id;
++}
++
++void PageMediaSidePanelCoordinator::StopPrimaryHlsSession() {
++  const ActiveHlsSession* primary = GetPrimaryActiveSession();
++  if (!primary) {
++    return;
++  }
++  for (auto& session : active_sessions_) {
++    if (session.get() == primary) {
++      StopSessionInternal(session.get());
++      return;
++    }
++  }
++}
++
++void PageMediaSidePanelCoordinator::StopHlsSessionForAsset(
++    const std::string& asset_id) {
++  for (auto& session : active_sessions_) {
++    if (session->asset_id == asset_id) {
++      StopSessionInternal(session.get());
++      return;
++    }
++  }
++}
++
++const PageMediaSidePanelCoordinator::ActiveHlsSession*
++PageMediaSidePanelCoordinator::GetPrimaryActiveSession() const {
++  if (active_sessions_.empty()) {
++    return nullptr;
++  }
++  // Prefer an active live recording if one is running.
++  for (auto it = active_sessions_.rbegin(); it != active_sessions_.rend();
++       ++it) {
++    if ((*it)->progress.is_live) {
++      return it->get();
++    }
++  }
++  return active_sessions_.back().get();
++}
++
++const PageMediaSidePanelCoordinator::ActiveHlsSession*
++PageMediaSidePanelCoordinator::FindActiveSessionByAssetId(
++    const std::string& asset_id) const {
++  for (const auto& session : active_sessions_) {
++    if (session->asset_id == asset_id) {
++      return session.get();
++    }
++  }
++  return nullptr;
++}
+ 
+ std::unique_ptr<views::View> PageMediaSidePanelCoordinator::CreatePageMediaView(
+     SidePanelEntryScope& scope) {
+   return std::make_unique<page_media::PageMediaSidePanelView>(
+       &scope.GetBrowserWindowInterface());
+ }
++
++void PageMediaSidePanelCoordinator::OnFfmpegDetected(
++    base::FilePath ffmpeg_path) {
++  ffmpeg_path_ = std::move(ffmpeg_path);
++  rewrap_hls_to_mp4_ = !ffmpeg_path_.empty();
++  NotifyHlsStateChanged();
++}
++
++void PageMediaSidePanelCoordinator::OnSessionProgress(
++    int session_id,
++    const page_media::HlsDownloadProgress& progress) {
++  for (auto& session : active_sessions_) {
++    if (session->session_id == session_id) {
++      session->progress = progress;
++      break;
++    }
++  }
++  UpdateRecordingOverlay();
++  NotifyHlsStateChanged();
++}
++
++void PageMediaSidePanelCoordinator::OnSessionCompleted(
++    int session_id,
++    const page_media::HlsDownloadResult& result) {
++  int batch_id = 0;
++  bool single_item = true;
++  std::string asset_id;
++  for (auto it = active_sessions_.begin(); it != active_sessions_.end(); ++it) {
++    if ((*it)->session_id == session_id) {
++      batch_id = (*it)->batch_id;
++      single_item = (*it)->single_item;
++      asset_id = (*it)->asset_id;
++      active_sessions_.erase(it);
++      break;
++    }
++  }
++  UpdateRecordingOverlay();
++  for (auto& observer : hls_observers_) {
++    observer.OnHlsSessionCompleted(batch_id, single_item, asset_id, result);
++  }
++  NotifyHlsStateChanged();
++}
++
++void PageMediaSidePanelCoordinator::StopSessionInternal(
++    ActiveHlsSession* session) {
++  if (!session || !session->handle) {
++    return;
++  }
++  if (session->handle->IsLiveRecording()) {
++    session->handle->StopAndSave();
++  } else {
++    session->handle->Cancel();
++  }
++}
++
++void PageMediaSidePanelCoordinator::UpdateRecordingOverlay() {
++  const ActiveHlsSession* primary = GetPrimaryActiveSession();
++  if (!primary || panel_view_open_ || !browser_) {
++    if (recording_overlay_) {
++      recording_overlay_->CloseOverlay();
++      recording_overlay_ = nullptr;
++    }
++    return;
++  }
++
++  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser_);
++  if (!browser_view) {
++    return;
++  }
++
++  if (!recording_overlay_) {
++    recording_overlay_ = page_media::HlsRecordingOverlay::Show(
++        browser_view,
++        base::BindRepeating(
++            &PageMediaSidePanelCoordinator::StopPrimaryHlsSession,
++            weak_factory_.GetWeakPtr()),
++        base::BindOnce(
++            &PageMediaSidePanelCoordinator::OnRecordingOverlayClosed,
++            weak_factory_.GetWeakPtr()));
++  }
++  if (recording_overlay_) {
++    const bool can_stop = primary->handle && primary->handle->CanStop();
++    recording_overlay_->Update(primary->progress, primary->title, can_stop);
++  }
++}
++
++void PageMediaSidePanelCoordinator::OnRecordingOverlayClosed() {
++  recording_overlay_ = nullptr;
++}
++
++void PageMediaSidePanelCoordinator::NotifyHlsStateChanged() {
++  for (auto& observer : hls_observers_) {
++    observer.OnHlsStateChanged();
++  }
++}
+--- a/chrome/browser/ui/views/side_panel/page_media/page_media_side_panel_coordinator.h
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_side_panel_coordinator.h
+@@ -6,12 +6,26 @@
+ #define CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PAGE_MEDIA_PAGE_MEDIA_SIDE_PANEL_COORDINATOR_H_
+ 
+ #include <memory>
++#include <string>
++#include <vector>
+ 
++#include "base/files/file_path.h"
++#include "base/memory/raw_ptr.h"
++#include "base/memory/weak_ptr.h"
++#include "base/observer_list.h"
++#include "base/observer_list_types.h"
++#include "chrome/browser/ui/views/side_panel/page_media/page_media_hls_downloader.h"
++#include "chrome/browser/ui/views/side_panel/page_media/page_media_hls_launcher.h"
+ #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
++#include "url/gurl.h"
+ 
+ class BrowserWindowInterface;
+ class SidePanelEntryScope;
+ class SidePanelRegistry;
++
++namespace page_media {
++class HlsRecordingOverlay;
++}  // namespace page_media
+ 
+ namespace ui {
+ class UnownedUserDataHost;
+@@ -21,10 +35,37 @@
+ class View;
+ }  // namespace views
+ 
+-// Registers and manages the window-scoped Page Media side panel entry.
++// Registers and manages the window-scoped Page Media side panel entry and
++// owns active HLS download / live recording sessions for the browser window.
+ class PageMediaSidePanelCoordinator {
+  public:
+-  PageMediaSidePanelCoordinator(ui::UnownedUserDataHost& unowned_user_data_host,
++  struct ActiveHlsSession {
++    ActiveHlsSession();
++    ActiveHlsSession(ActiveHlsSession&&) noexcept;
++    ActiveHlsSession& operator=(ActiveHlsSession&&) noexcept;
++    ~ActiveHlsSession();
++
++    int session_id = 0;
++    int batch_id = 0;
++    std::string asset_id;
++    std::u16string title;
++    bool single_item = true;
++    page_media::HlsDownloadProgress progress;
++    std::unique_ptr<page_media::HlsDownloadHandle> handle;
++  };
++
++  class HlsObserver : public base::CheckedObserver {
++   public:
++    virtual void OnHlsStateChanged() {}
++    virtual void OnHlsSessionCompleted(
++        int batch_id,
++        bool single_item,
++        const std::string& asset_id,
++        const page_media::HlsDownloadResult& result) {}
++  };
++
++  PageMediaSidePanelCoordinator(BrowserWindowInterface* browser,
++                                ui::UnownedUserDataHost& unowned_user_data_host,
+                                 SidePanelRegistry& global_registry);
+   PageMediaSidePanelCoordinator(const PageMediaSidePanelCoordinator&) = delete;
+   PageMediaSidePanelCoordinator& operator=(
+@@ -35,11 +76,65 @@
+ 
+   DECLARE_USER_DATA(PageMediaSidePanelCoordinator);
+ 
++  void StartHlsDownloadFromUrl(const GURL& playlist_url,
++                               const GURL& referrer_url,
++                               const std::u16string& title);
++
++  void AddHlsObserver(HlsObserver* observer);
++  void RemoveHlsObserver(HlsObserver* observer);
++
++  void SetPanelViewOpen(bool open);
++
++  // Shared FFmpeg detection & format preference for this window.
++  const base::FilePath& ffmpeg_path() const { return ffmpeg_path_; }
++  bool rewrap_hls_to_mp4() const { return rewrap_hls_to_mp4_; }
++  void ToggleHlsRewrapFormat();
++
++  // Starts a tracked HLS download / live recording owned by this coordinator.
++  int StartHlsSession(page_media::HlsDownloadRequest request,
++                      std::string asset_id,
++                      std::u16string title,
++                      int batch_id,
++                      bool single_item);
++
++  // Stops the primary active session (or the session matching `asset_id`).
++  // Live recordings stop and save captured segments; VOD downloads cancel.
++  void StopPrimaryHlsSession();
++  void StopHlsSessionForAsset(const std::string& asset_id);
++
++  const ActiveHlsSession* GetPrimaryActiveSession() const;
++  const ActiveHlsSession* FindActiveSessionByAssetId(
++      const std::string& asset_id) const;
++
+  private:
+   std::unique_ptr<views::View> CreatePageMediaView(SidePanelEntryScope& scope);
+ 
++  void OnFfmpegDetected(base::FilePath ffmpeg_path);
++  void OnSessionProgress(int session_id,
++                         const page_media::HlsDownloadProgress& progress);
++  void OnSessionCompleted(int session_id,
++                          const page_media::HlsDownloadResult& result);
++  void StopSessionInternal(ActiveHlsSession* session);
++  void UpdateRecordingOverlay();
++  void OnRecordingOverlayClosed();
++  void NotifyHlsStateChanged();
++
++  class HlsLauncherAdapter;
++
++  raw_ptr<BrowserWindowInterface> browser_;
+   ui::ScopedUnownedUserData<PageMediaSidePanelCoordinator>
+       scoped_unowned_user_data_;
++  std::unique_ptr<HlsLauncherAdapter> hls_launcher_adapter_;
++
++  base::FilePath ffmpeg_path_;
++  bool rewrap_hls_to_mp4_ = false;
++  bool panel_view_open_ = false;
++  int next_session_id_ = 1;
++  std::vector<std::unique_ptr<ActiveHlsSession>> active_sessions_;
++  raw_ptr<page_media::HlsRecordingOverlay> recording_overlay_ = nullptr;
++  base::ObserverList<HlsObserver> hls_observers_;
++
++  base::WeakPtrFactory<PageMediaSidePanelCoordinator> weak_factory_{this};
+ };
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PAGE_MEDIA_PAGE_MEDIA_SIDE_PANEL_COORDINATOR_H_
+--- a/chrome/browser/ui/views/side_panel/page_media/page_media_side_panel_view.cc
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_side_panel_view.cc
+@@ -5,6 +5,7 @@
+ #include "chrome/browser/ui/views/side_panel/page_media/page_media_side_panel_view.h"
+ 
+ #include <algorithm>
++#include <cinttypes>
+ #include <cmath>
+ #include <limits>
+ #include <memory>
+@@ -15,6 +16,8 @@
+ #include <vector>
+ 
+ #include "base/containers/span.h"
++#include "base/files/file_util.h"
++#include "base/files/scoped_temp_dir.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
+ #include "base/strings/string_number_conversions.h"
+@@ -45,8 +48,13 @@
+ #include "content/public/browser/storage_partition.h"
+ #include "content/public/browser/web_contents.h"
+ #include "content/public/common/referrer.h"
++#include "net/base/load_flags.h"
+ #include "net/http/http_request_headers.h"
+ #include "net/traffic_annotation/network_traffic_annotation.h"
++#include "services/network/public/cpp/resource_request.h"
++#include "services/network/public/cpp/shared_url_loader_factory.h"
++#include "services/network/public/cpp/simple_url_loader.h"
++#include "services/network/public/mojom/fetch_api.mojom.h"
+ #include "services/network/public/mojom/referrer_policy.mojom.h"
+ #include "skia/ext/image_operations.h"
+ #include "third_party/blink/public/common/loader/network_utils.h"
+@@ -67,6 +75,7 @@
+ #include "ui/events/event.h"
+ #include "ui/events/keycodes/keyboard_codes.h"
+ #include "ui/gfx/canvas.h"
++#include "ui/gfx/codec/png_codec.h"
+ #include "ui/gfx/font_list.h"
+ #include "ui/gfx/geometry/insets.h"
+ #include "ui/gfx/geometry/rect.h"
+@@ -106,9 +115,17 @@
+ constexpr int kMaxThumbnailSide = 320;
+ constexpr size_t kMaxConcurrentThumbnails = 8;
+ constexpr size_t kMaxThumbnailCacheEntries = 400;
++constexpr size_t kMaxHlsProbesPerTab = 12;
++constexpr size_t kMaxHlsProbeBytes = 256 * 1024;
++constexpr size_t kMaxConcurrentHlsThumbnails = 2;
++constexpr size_t kMaxHlsThumbnailsPerTab = 6;
++constexpr int64_t kMaxHlsThumbnailSegmentBytes = 8 * 1024 * 1024;
++constexpr int64_t kMaxHlsThumbnailInitBytes = 2 * 1024 * 1024;
++constexpr SkColor kRecordingRed = SkColorSetRGB(0xE5, 0x39, 0x35);
+ 
+ enum ContextMenuCommand {
+   kCmdDownload = 1,
++  kCmdStopHls,
+   kCmdDownloadHlsMp4,
+   kCmdDownloadHlsTs,
+   kCmdDownloadHlsMp4Disabled,
+@@ -117,6 +134,28 @@
+   kCmdSelectAll,
+   kCmdClearSelection,
+ };
++
++constexpr net::NetworkTrafficAnnotationTag kHlsProbeTrafficAnnotation =
++    net::DefineNetworkTrafficAnnotation("helium_page_media_hls_probe", R"(
++      semantics {
++        sender: "Helium Page Media Sidebar"
++        description:
++          "Fetches HLS playlist metadata and a single media segment from the "
++          "active page to identify live vs on-demand videos and extract a "
++          "preview thumbnail."
++        trigger:
++          "The user opens the Page Media sidebar on a page containing an HLS "
++          "(.m3u8) video stream."
++        data: "None."
++        destination: WEBSITE
++      }
++      policy {
++        cookies_allowed: YES
++        cookies_store: "user"
++        setting:
++          "Only triggered while the Page Media sidebar is open."
++        policy_exception_justification: "Not implemented."
++      })");
+ 
+ constexpr net::NetworkTrafficAnnotationTag kDownloadTrafficAnnotation =
+     net::DefineNetworkTrafficAnnotation("helium_page_media_download", R"(
+@@ -183,22 +222,53 @@
+         IDS_HELIUM_PAGE_MEDIA_HLS_SEGMENTS_SUBTITLE,
+         base::NumberToString16(asset.hls_segment_urls.size()));
+   }
++  if (asset.is_live_stream) {
++    if (asset.width > 0 && asset.height > 0) {
++      std::u16string dims = base::NumberToString16(asset.width) + u"\u00D7" +
++                            base::NumberToString16(asset.height);
++      return l10n_util::GetStringFUTF16(
++          IDS_HELIUM_PAGE_MEDIA_HLS_LIVE_DIMS_SUBTITLE, dims);
++    }
++    return l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_LIVE_SUBTITLE);
++  }
+   if (asset.width > 0 && asset.height > 0) {
+     std::u16string dims = base::NumberToString16(asset.width) + u"\u00D7" +
+                           base::NumberToString16(asset.height);
+     if (asset.kind == MediaKind::kVideo && asset.duration_seconds > 0.0) {
+       return FormatDuration(asset.duration_seconds) + u" \u00B7 " + dims;
+     }
++    if (asset.is_mergeable_hls()) {
++      return l10n_util::GetStringFUTF16(
++          IDS_HELIUM_PAGE_MEDIA_HLS_VIDEO_DIMS_SUBTITLE, dims);
++    }
+     return dims;
+   }
+   if (asset.kind == MediaKind::kVideo && asset.duration_seconds > 0.0) {
++    if (asset.is_mergeable_hls()) {
++      return FormatDuration(asset.duration_seconds) + u" \u00B7 " +
++             l10n_util::GetStringUTF16(
++                 IDS_HELIUM_PAGE_MEDIA_HLS_VIDEO_STREAM_SUBTITLE);
++    }
+     return FormatDuration(asset.duration_seconds);
+   }
++  if (asset.is_mergeable_hls()) {
++    return l10n_util::GetStringUTF16(
++        IDS_HELIUM_PAGE_MEDIA_HLS_VIDEO_STREAM_SUBTITLE);
++  }
+   return base::UTF8ToUTF16(asset.filename);
+ }
+ 
+ std::u16string BuildCardTooltip(const PageMediaAsset& asset) {
+-  std::u16string tip = base::UTF8ToUTF16(asset.filename);
++  std::u16string tip;
++  if (asset.is_live_stream) {
++    tip = l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_LIVE_TIP_HEADER);
++    tip += u"\n" + base::UTF8ToUTF16(asset.filename);
++  } else if (asset.is_mergeable_hls()) {
++    tip = l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_VIDEO_TIP_HEADER);
++    tip += u"\n" + base::UTF8ToUTF16(asset.filename);
++  } else {
++    tip = base::UTF8ToUTF16(asset.filename);
++  }
+   if (asset.width > 0 && asset.height > 0) {
+     tip += u"\n" + base::NumberToString16(asset.width) + u"\u00D7" +
+            base::NumberToString16(asset.height) + u" " +
+@@ -206,6 +276,9 @@
+   } else {
+     tip += u"\n" + base::UTF8ToUTF16(asset.format_label);
+   }
++  if (asset.duration_seconds > 0.0 && !asset.is_live_stream) {
++    tip += u" \u00B7 " + FormatDuration(asset.duration_seconds);
++  }
+   if (asset.higher_quality_from_code) {
+     tip += u" \u00B7 " +
+            l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HD_FROM_CODE_TIP);
+@@ -222,6 +295,83 @@
+     tip += u"\n" + base::UTF8ToUTF16(spec);
+   }
+   return tip;
++}
++
++std::u16string FormatChipLabel(const std::string& format) {
++  if (format == "HLS") {
++    return l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_FORMAT_CHIP_HLS);
++  }
++  if (format == "TS") {
++    return l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_FORMAT_CHIP_TS);
++  }
++  return base::UTF8ToUTF16(format);
++}
++
++std::vector<uint8_t> ExtractHlsThumbnailOnBackgroundThread(
++    base::FilePath ffmpeg_path,
++    base::FilePath init_path,
++    base::FilePath segment_path,
++    bool is_fmp4) {
++  std::vector<uint8_t> png_bytes;
++  if (!ffmpeg_path.empty() && !segment_path.empty()) {
++    if (!init_path.empty()) {
++      base::ScopedTempDir temp_dir;
++      if (temp_dir.CreateUniqueTempDir()) {
++        const base::FilePath combined = temp_dir.GetPath().Append(
++            is_fmp4 ? FILE_PATH_LITERAL("sample.mp4")
++                    : FILE_PATH_LITERAL("sample.ts"));
++        if (ConcatenateSegmentFiles({init_path, segment_path}, combined)) {
++          ExtractVideoThumbnailPngWithFfmpeg(ffmpeg_path, combined,
++                                             kMaxThumbnailSide, &png_bytes);
++        }
++      }
++    } else {
++      ExtractVideoThumbnailPngWithFfmpeg(ffmpeg_path, segment_path,
++                                         kMaxThumbnailSide, &png_bytes);
++    }
++  }
++  if (!init_path.empty()) {
++    base::DeleteFile(init_path);
++  }
++  if (!segment_path.empty()) {
++    base::DeleteFile(segment_path);
++  }
++  return png_bytes;
++}
++
++std::unique_ptr<network::ResourceRequest> BuildHlsProbeRequest(
++    const GURL& url,
++    const GURL& page_url,
++    const net::IsolationInfo& isolation_info,
++    const std::optional<HlsByteRange>& byte_range) {
++  auto req = std::make_unique<network::ResourceRequest>();
++  req->url = url;
++  req->method = "GET";
++  req->credentials_mode = network::mojom::CredentialsMode::kInclude;
++  req->load_flags = net::LOAD_SKIP_CACHE_VALIDATION;
++  req->site_for_cookies = isolation_info.site_for_cookies();
++  if (!isolation_info.IsEmpty()) {
++    req->trusted_params = network::ResourceRequest::TrustedParams();
++    req->trusted_params->isolation_info = isolation_info;
++  }
++  if (page_url.is_valid()) {
++    const content::Referrer sanitized = content::Referrer::SanitizeForRequest(
++        url,
++        content::Referrer(
++            page_url,
++            network::mojom::ReferrerPolicy::kStrictOriginWhenCrossOrigin));
++    req->referrer = sanitized.url;
++    req->referrer_policy =
++        content::Referrer::ReferrerPolicyForUrlRequest(sanitized.policy);
++  }
++  if (byte_range && byte_range->length > 0) {
++    const int64_t end = byte_range->offset + byte_range->length - 1;
++    req->headers.SetHeader(
++        net::HttpRequestHeaders::kRange,
++        base::StringPrintf("bytes=%" PRId64 "-%" PRId64, byte_range->offset,
++                           end));
++  }
++  return req;
+ }
+ 
+ std::unique_ptr<views::MdTextButton> CreateFilterChip(
+@@ -248,6 +398,70 @@
+ }
+ 
+ }  // namespace
++
++// Pulsing red recording dot (for live HLS recording) or steady accent dot (for
++// VOD HLS downloads / finalizing) shown in the footer recording banner.
++class PanelRecordingDot : public views::View {
++  METADATA_HEADER(PanelRecordingDot, views::View)
++
++ public:
++  PanelRecordingDot() { SetPreferredSize(gfx::Size(12, 12)); }
++  PanelRecordingDot(const PanelRecordingDot&) = delete;
++  PanelRecordingDot& operator=(const PanelRecordingDot&) = delete;
++  ~PanelRecordingDot() override = default;
++
++  void SetLiveRecording(bool is_live) {
++    if (is_live_ == is_live) {
++      return;
++    }
++    is_live_ = is_live;
++    if (is_live_) {
++      pulse_on_ = true;
++      pulse_timer_.Start(FROM_HERE, base::Milliseconds(650),
++                         base::BindRepeating(&PanelRecordingDot::OnPulse,
++                                             base::Unretained(this)));
++    } else {
++      pulse_timer_.Stop();
++      pulse_on_ = true;
++    }
++    SchedulePaint();
++  }
++
++  void OnPaint(gfx::Canvas* canvas) override {
++    const gfx::PointF center(width() / 2.0f, height() / 2.0f);
++    cc::PaintFlags flags;
++    flags.setAntiAlias(true);
++    if (is_live_) {
++      if (pulse_on_) {
++        cc::PaintFlags halo;
++        halo.setAntiAlias(true);
++        halo.setColor(SkColorSetA(kRecordingRed, 72));
++        canvas->DrawCircle(center, 5.5f, halo);
++      }
++      flags.setColor(pulse_on_ ? kRecordingRed
++                               : SkColorSetA(kRecordingRed, 150));
++      canvas->DrawCircle(center, 3.6f, flags);
++    } else {
++      const ui::ColorProvider* cp = GetColorProvider();
++      flags.setColor(cp ? cp->GetColor(ui::kColorButtonBackgroundProminent)
++                        : SkColorSetRGB(0x1A, 0x73, 0xE8));
++      canvas->DrawCircle(center, 3.6f, flags);
++    }
++  }
++
++ private:
++  void OnPulse() {
++    pulse_on_ = !pulse_on_;
++    SchedulePaint();
++  }
++
++  bool is_live_ = false;
++  bool pulse_on_ = true;
++  base::RepeatingTimer pulse_timer_;
++};
++
++BEGIN_METADATA(PanelRecordingDot)
++END_METADATA
+ 
+ // A single image or video tile in the Page Media grid.
+ class MediaAssetCard : public views::View {
+@@ -271,11 +485,17 @@
+         base::BindRepeating(&PageMediaSidePanelView::OnCardDownloadClicked,
+                             base::Unretained(owner_), asset_.id),
+         kDownloadIcon, 14));
+-    download_button_->SetTooltipText(
+-        l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_DOWNLOAD_SINGLE_TIP));
+     views::InstallCircleHighlightPathGenerator(download_button_);
+     download_button_->SetPreferredSize(gfx::Size(22, 22));
+     download_button_->SetVisible(false);
++
++    stop_button_ = AddChildView(views::CreateVectorImageButtonWithNativeTheme(
++        base::BindRepeating(&PageMediaSidePanelView::OnCardStopClicked,
++                            base::Unretained(owner_), asset_.id),
++        vector_icons::kStopCircleIcon, 15));
++    views::InstallCircleHighlightPathGenerator(stop_button_);
++    stop_button_->SetPreferredSize(gfx::Size(22, 22));
++    stop_button_->SetVisible(false);
+ 
+     open_button_ = AddChildView(views::CreateVectorImageButtonWithNativeTheme(
+         base::BindRepeating(&PageMediaSidePanelView::OnCardOpenClicked,
+@@ -286,6 +506,8 @@
+     views::InstallCircleHighlightPathGenerator(open_button_);
+     open_button_->SetPreferredSize(gfx::Size(22, 22));
+     open_button_->SetVisible(false);
++
++    UpdateActionTooltipsAndVisibility();
+   }
+ 
+   MediaAssetCard(const MediaAssetCard&) = delete;
+@@ -308,6 +530,23 @@
+   void UpdateAsset(const PageMediaAsset& asset) {
+     asset_ = asset;
+     SetTooltipText(BuildCardTooltip(asset_));
++    UpdateActionTooltipsAndVisibility();
++    SchedulePaint();
++  }
++
++  void SetHlsActivity(bool active,
++                      bool is_live,
++                      bool can_stop,
++                      const std::u16string& status_text) {
++    if (is_active_hls_ == active && active_hls_is_live_ == is_live &&
++        active_hls_can_stop_ == can_stop && active_hls_status_ == status_text) {
++      return;
++    }
++    is_active_hls_ = active;
++    active_hls_is_live_ = is_live;
++    active_hls_can_stop_ = can_stop;
++    active_hls_status_ = status_text;
++    UpdateActionTooltipsAndVisibility();
+     SchedulePaint();
+   }
+ 
+@@ -317,19 +556,22 @@
+     const int btn_y = footer_y + (kCardFooterHeight - 22) / 2;
+     open_button_->SetBounds(width() - 26, btn_y, 22, 22);
+     download_button_->SetBounds(width() - 50, btn_y, 22, 22);
++    stop_button_->SetBounds(is_active_hls_ && !hovered_ ? width() - 26
++                                                        : width() - 50,
++                            btn_y, 22, 22);
+   }
+ 
+   void OnMouseEntered(const ui::MouseEvent& event) override {
+     hovered_ = true;
+-    download_button_->SetVisible(true);
+-    open_button_->SetVisible(true);
++    UpdateActionTooltipsAndVisibility();
++    InvalidateLayout();
+     SchedulePaint();
+   }
+ 
+   void OnMouseExited(const ui::MouseEvent& event) override {
+     hovered_ = false;
+-    download_button_->SetVisible(false);
+-    open_button_->SetVisible(false);
++    UpdateActionTooltipsAndVisibility();
++    InvalidateLayout();
+     SchedulePaint();
+   }
+ 
+@@ -410,18 +652,47 @@
+                            thumbnail_.height(), draw_x, draw_y, draw_w, draw_h,
+                            /*filter=*/true);
+     } else {
+-      // Placeholder icon while loading or for video without poster.
++      // Placeholder icon while loading or for video without poster/thumbnail.
+       const gfx::VectorIcon& placeholder =
+           asset_.kind == MediaKind::kVideo ? vector_icons::kVideocamIcon
+                                            : kImageIcon;
+       const gfx::ImageSkia icon = gfx::CreateVectorIcon(
+           placeholder, 28, cp->GetColor(ui::kColorIconSecondary));
++      const bool show_stream_caption = asset_.is_mergeable_hls();
++      const int icon_y =
++          preview_rect.y() + (preview_rect.height() - icon.height()) / 2 -
++          (show_stream_caption ? 10 : 0);
+       canvas->DrawImageInt(
+           icon, preview_rect.x() + (preview_rect.width() - icon.width()) / 2,
+-          preview_rect.y() + (preview_rect.height() - icon.height()) / 2);
+-    }
+-
+-    // Play badge overlay for videos with a poster thumbnail.
++          icon_y);
++      if (show_stream_caption) {
++        const gfx::FontList caption_font =
++            views::TypographyProvider::Get().GetFont(
++                views::style::CONTEXT_LABEL, views::style::STYLE_CAPTION);
++        const std::u16string label =
++            (is_active_hls_ && active_hls_is_live_)
++                ? l10n_util::GetStringUTF16(
++                      IDS_HELIUM_PAGE_MEDIA_HLS_CARD_RECORDING)
++                : (asset_.is_live_stream
++                       ? l10n_util::GetStringUTF16(
++                             IDS_HELIUM_PAGE_MEDIA_HLS_CARD_LIVE_VIDEO)
++                       : l10n_util::GetStringUTF16(
++                             IDS_HELIUM_PAGE_MEDIA_HLS_CARD_VIDEO_STREAM));
++        const gfx::Rect label_rect(preview_rect.x() + 6,
++                                   icon_y + icon.height() + 4,
++                                   std::max(0, preview_rect.width() - 12), 18);
++        canvas->DrawStringRectWithFlags(
++            label, caption_font,
++            (is_active_hls_ && active_hls_is_live_)
++                ? kRecordingRed
++                : cp->GetColor(ui::kColorLabelForegroundSecondary),
++            label_rect,
++            gfx::Canvas::TEXT_ALIGN_CENTER |
++                gfx::Canvas::NO_SUBPIXEL_RENDERING);
++      }
++    }
++
++    // Play badge overlay for videos with a thumbnail/poster.
+     if (asset_.kind == MediaKind::kVideo && !thumbnail_.isNull()) {
+       const gfx::Point center = preview_rect.CenterPoint();
+       cc::PaintFlags circle_flags;
+@@ -434,7 +705,7 @@
+                            center.y() - play.height() / 2);
+     }
+ 
+-    // Top-right format & HD pills.
++    // Top-right format, LIVE/REC & HD pills.
+     DrawTopRightBadges(canvas, preview_rect, cp);
+ 
+     // Top-left selection indicator.
+@@ -477,27 +748,42 @@
+ 
+     canvas->Restore();
+ 
+-    // Bottom metadata text (dimensions / duration / filename).
+-    const int text_right = hovered_ ? width() - 54 : width() - 8;
++    // Bottom metadata text (recording status / dimensions / duration / label).
++    const int text_right = hovered_ ? width() - 54
++                                    : (is_active_hls_ ? width() - 30 : width() - 8);
+     const gfx::Rect text_rect(8, height() - kCardFooterHeight,
+                               std::max(0, text_right - 8), kCardFooterHeight);
+     if (text_rect.width() > 0) {
+       const gfx::FontList font =
+           views::TypographyProvider::Get().GetFont(
+               views::style::CONTEXT_LABEL, views::style::STYLE_CAPTION);
++      const std::u16string raw_subtitle =
++          (is_active_hls_ && !active_hls_status_.empty())
++              ? active_hls_status_
++              : FormatAssetSubtitle(asset_);
+       const std::u16string subtitle =
+-          gfx::ElideText(FormatAssetSubtitle(asset_), font, text_rect.width(),
+-                         gfx::ELIDE_TAIL);
++          gfx::ElideText(raw_subtitle, font, text_rect.width(), gfx::ELIDE_TAIL);
++      const SkColor subtitle_color =
++          (is_active_hls_ && active_hls_is_live_)
++              ? kRecordingRed
++              : cp->GetColor(ui::kColorLabelForegroundSecondary);
+       canvas->DrawStringRectWithFlags(
+-          subtitle, font, cp->GetColor(ui::kColorLabelForegroundSecondary),
+-          text_rect, gfx::Canvas::TEXT_ALIGN_LEFT | gfx::Canvas::NO_SUBPIXEL_RENDERING);
+-    }
+-
+-    // Outer card border (accent ring when selected).
++          subtitle, font, subtitle_color, text_rect,
++          gfx::Canvas::TEXT_ALIGN_LEFT | gfx::Canvas::NO_SUBPIXEL_RENDERING);
++    }
++
++    // Outer card border (recording red when actively recording, accent ring
++    // when selected).
+     cc::PaintFlags border_flags;
+     border_flags.setAntiAlias(true);
+     border_flags.setStyle(cc::PaintFlags::kStroke_Style);
+-    if (selected_) {
++    if (is_active_hls_ && active_hls_is_live_) {
++      border_flags.setStrokeWidth(2.0f);
++      border_flags.setColor(kRecordingRed);
++      gfx::RectF inset_bounds(bounds);
++      inset_bounds.Inset(1.0f);
++      canvas->DrawRoundRect(inset_bounds, kCardRadius - 1, border_flags);
++    } else if (selected_ || is_active_hls_) {
+       border_flags.setStrokeWidth(2.0f);
+       border_flags.setColor(cp->GetColor(ui::kColorButtonBackgroundProminent));
+       gfx::RectF inset_bounds(bounds);
+@@ -513,6 +799,41 @@
+   }
+ 
+  private:
++  void UpdateActionTooltipsAndVisibility() {
++    if (download_button_) {
++      if (asset_.is_live_stream) {
++        download_button_->SetTooltipText(l10n_util::GetStringUTF16(
++            IDS_HELIUM_PAGE_MEDIA_HLS_RECORD_SINGLE_TIP));
++      } else if (asset_.is_mergeable_hls()) {
++        download_button_->SetTooltipText(l10n_util::GetStringUTF16(
++            IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOAD_SINGLE_TIP));
++      } else {
++        download_button_->SetTooltipText(l10n_util::GetStringUTF16(
++            IDS_HELIUM_PAGE_MEDIA_DOWNLOAD_SINGLE_TIP));
++      }
++      download_button_->SetVisible(hovered_ && !is_active_hls_);
++    }
++    if (stop_button_) {
++      stop_button_->SetTooltipText(l10n_util::GetStringUTF16(
++          active_hls_is_live_ ? IDS_HELIUM_PAGE_MEDIA_HLS_STOP_AND_SAVE_TIP
++                              : IDS_HELIUM_PAGE_MEDIA_HLS_STOP_DOWNLOAD_TIP));
++      stop_button_->SetEnabled(active_hls_can_stop_);
++      stop_button_->SetVisible(is_active_hls_);
++      if (active_hls_is_live_) {
++        views::SetImageFromVectorIconWithColor(
++            stop_button_, vector_icons::kStopCircleIcon, 15,
++            views::IconColors(kRecordingRed, ui::kColorIconDisabled));
++      } else {
++        views::SetImageFromVectorIconWithColor(
++            stop_button_, vector_icons::kStopCircleIcon, 15,
++            views::IconColors(ui::kColorIcon, ui::kColorIconDisabled));
++      }
++    }
++    if (open_button_) {
++      open_button_->SetVisible(hovered_);
++    }
++  }
++
+   void DrawTopRightBadges(gfx::Canvas* canvas,
+                           const gfx::Rect& preview_rect,
+                           const ui::ColorProvider* cp) {
+@@ -539,8 +860,17 @@
+       right -= pill_w + 4;
+     };
+ 
+-    draw_pill(base::UTF8ToUTF16(asset_.format_label),
+-              SkColorSetARGB(180, 20, 20, 24), SK_ColorWHITE);
++    if (is_active_hls_ && active_hls_is_live_) {
++      draw_pill(u"\u25CF REC", kRecordingRed, SK_ColorWHITE);
++    } else if (asset_.is_mergeable_hls()) {
++      draw_pill(u"VIDEO", SkColorSetARGB(185, 20, 20, 24), SK_ColorWHITE);
++      if (asset_.is_live_stream) {
++        draw_pill(u"\u25CF LIVE", kRecordingRed, SK_ColorWHITE);
++      }
++    } else {
++      draw_pill(base::UTF8ToUTF16(asset_.format_label),
++                SkColorSetARGB(180, 20, 20, 24), SK_ColorWHITE);
++    }
+ 
+     if (asset_.higher_quality_from_code) {
+       draw_pill(u"HD", cp->GetColor(ui::kColorButtonBackgroundProminent),
+@@ -553,7 +883,12 @@
+   gfx::ImageSkia thumbnail_;
+   bool selected_ = false;
+   bool hovered_ = false;
++  bool is_active_hls_ = false;
++  bool active_hls_is_live_ = false;
++  bool active_hls_can_stop_ = false;
++  std::u16string active_hls_status_;
+   raw_ptr<views::ImageButton> download_button_ = nullptr;
++  raw_ptr<views::ImageButton> stop_button_ = nullptr;
+   raw_ptr<views::ImageButton> open_button_ = nullptr;
+ };
+ 
+@@ -715,8 +1050,35 @@
+ BEGIN_METADATA(WrappingChipRow)
+ END_METADATA
+ 
++PageMediaSidePanelView::HlsProbeEntry::HlsProbeEntry() = default;
++PageMediaSidePanelView::HlsProbeEntry::HlsProbeEntry(const HlsProbeEntry&) =
++    default;
++PageMediaSidePanelView::HlsProbeEntry&
++PageMediaSidePanelView::HlsProbeEntry::operator=(const HlsProbeEntry&) =
++    default;
++PageMediaSidePanelView::HlsProbeEntry::HlsProbeEntry(
++    HlsProbeEntry&&) noexcept = default;
++PageMediaSidePanelView::HlsProbeEntry&
++PageMediaSidePanelView::HlsProbeEntry::operator=(HlsProbeEntry&&) noexcept =
++    default;
++PageMediaSidePanelView::HlsProbeEntry::~HlsProbeEntry() = default;
++
++PageMediaSidePanelView::HlsThumbnailRequest::HlsThumbnailRequest() = default;
++PageMediaSidePanelView::HlsThumbnailRequest::HlsThumbnailRequest(
++    const HlsThumbnailRequest&) = default;
++PageMediaSidePanelView::HlsThumbnailRequest&
++PageMediaSidePanelView::HlsThumbnailRequest::operator=(
++    const HlsThumbnailRequest&) = default;
++PageMediaSidePanelView::HlsThumbnailRequest::HlsThumbnailRequest(
++    HlsThumbnailRequest&&) noexcept = default;
++PageMediaSidePanelView::HlsThumbnailRequest&
++PageMediaSidePanelView::HlsThumbnailRequest::operator=(
++    HlsThumbnailRequest&&) noexcept = default;
++PageMediaSidePanelView::HlsThumbnailRequest::~HlsThumbnailRequest() = default;
++
+ PageMediaSidePanelView::PageMediaSidePanelView(BrowserWindowInterface* browser)
+-    : browser_(browser) {
++    : browser_(browser),
++      coordinator_(PageMediaSidePanelCoordinator::From(browser)) {
+   SetPaintToLayer();
+   layer()->SetFillsBoundsOpaquely(true);
+   SetBackground(views::CreateSolidBackground(kColorSidePanelBackground));
+@@ -724,11 +1086,10 @@
+ 
+   BuildLayout();
+ 
+-  base::ThreadPool::PostTaskAndReplyWithResult(
+-      FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
+-      base::BindOnce(&FindSystemFfmpeg),
+-      base::BindOnce(&PageMediaSidePanelView::OnFfmpegDetected,
+-                     weak_factory_.GetWeakPtr()));
++  if (coordinator_) {
++    coordinator_->AddHlsObserver(this);
++    coordinator_->SetPanelViewOpen(true);
++  }
+ 
+   if (browser_ && browser_->GetTabStripModel()) {
+     browser_->GetTabStripModel()->AddObserver(this);
+@@ -737,6 +1098,10 @@
+ }
+ 
+ PageMediaSidePanelView::~PageMediaSidePanelView() {
++  if (coordinator_) {
++    coordinator_->RemoveHlsObserver(this);
++    coordinator_->SetPanelViewOpen(false);
++  }
+   if (browser_ && browser_->GetTabStripModel()) {
+     browser_->GetTabStripModel()->RemoveObserver(this);
+   }
+@@ -901,6 +1266,42 @@
+   footer->SetBorder(views::CreateSolidSidedBorder(
+       gfx::Insets::TLBR(1, 0, 0, 0), ui::kColorSeparator));
+ 
++  // Active HLS recording / video download bar (shown whenever an HLS session
++  // is running in this browser window, even across tab switches).
++  hls_activity_bar_ = footer->AddChildView(std::make_unique<views::View>());
++  auto* hls_bar_layout =
++      hls_activity_bar_->SetLayoutManager(std::make_unique<views::BoxLayout>(
++          views::BoxLayout::Orientation::kHorizontal, gfx::Insets::VH(6, 8),
++          8));
++  hls_bar_layout->set_cross_axis_alignment(
++      views::BoxLayout::CrossAxisAlignment::kCenter);
++  hls_activity_bar_->SetVisible(false);
++
++  hls_recording_dot_ =
++      hls_activity_bar_->AddChildView(std::make_unique<PanelRecordingDot>());
++
++  hls_activity_label_ =
++      hls_activity_bar_->AddChildView(std::make_unique<views::Label>(
++          std::u16string(), views::style::CONTEXT_LABEL,
++          views::style::STYLE_BODY_4_MEDIUM));
++  hls_activity_label_->SetElideBehavior(gfx::ELIDE_TAIL);
++  hls_activity_label_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++  hls_bar_layout->SetFlexForView(hls_activity_label_, 1);
++
++  hls_stop_button_ =
++      hls_activity_bar_->AddChildView(std::make_unique<views::MdTextButton>(
++          base::BindRepeating(&PageMediaSidePanelView::OnStopActiveHlsClicked,
++                              base::Unretained(this)),
++          l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_STOP_BUTTON)));
++  hls_stop_button_->SetImageModel(
++      views::Button::STATE_NORMAL,
++      ui::ImageModel::FromVectorIcon(vector_icons::kStopCircleIcon,
++                                     ui::kColorIcon, 14));
++  hls_stop_button_->SetCustomPadding(gfx::Insets::VH(3, 8));
++  hls_stop_button_->SetCornerRadius(6.0f);
++  hls_stop_button_->SetMinSize(gfx::Size(0, 24));
++  hls_stop_button_->SetStyle(ui::ButtonStyle::kTonal);
++
+   auto* footer_top = footer->AddChildView(std::make_unique<views::View>());
+   auto* footer_top_layout =
+       footer_top->SetLayoutManager(std::make_unique<views::BoxLayout>(
+@@ -1057,6 +1458,11 @@
+       }
+       break;
+     }
++    case kCmdStopHls:
++      if (coordinator_) {
++        coordinator_->StopHlsSessionForAsset(context_menu_asset_id_);
++      }
++      break;
+     case kCmdDownloadHlsMp4:
+       if (const PageMediaAsset* asset = FindAssetById(context_menu_asset_id_)) {
+         DownloadAssets({*asset}, /*rewrap_hls_override=*/true);
+@@ -1092,13 +1498,27 @@
+   queued_or_inflight_urls_.clear();
+   thumbnail_queue_.clear();
+   active_thumbnail_fetches_ = 0;
++
++  hls_probe_cache_.clear();
++  inflight_hls_probes_.clear();
++  hls_probes_attempted_ = 0;
++
++  queued_or_inflight_hls_thumbs_.clear();
++  hls_thumbnail_queue_.clear();
++  inflight_hls_thumb_loaders_.clear();
++  active_hls_thumb_fetches_ = 0;
++  hls_thumbs_attempted_ = 0;
+ }
+ 
+ void PageMediaSidePanelView::OnRefreshClicked() {
+-  // Retry any thumbnails that failed earlier while keeping already-decoded
+-  // thumbnails cached.
++  // Retry any thumbnails or HLS probes that failed earlier while keeping
++  // already-decoded thumbnails cached.
+   std::erase_if(thumbnail_cache_,
+                 [](const auto& entry) { return entry.second.failed; });
++  std::erase_if(hls_probe_cache_,
++                [](const auto& entry) { return !entry.second.valid; });
++  hls_probes_attempted_ = 0;
++  hls_thumbs_attempted_ = 0;
+   StartScan();
+ }
+ 
+@@ -1273,6 +1693,8 @@
+     }
+   }
+ 
++  ApplyCachedHlsProbesToAssets();
++
+   // Drop selected IDs that no longer exist on the page.
+   std::unordered_set<std::string> valid_ids;
+   valid_ids.reserve(all_assets_.size());
+@@ -1285,6 +1707,7 @@
+   RebuildFormatFilterChips();
+   RebuildVisibleAssets();
+   EnqueueThumbnailFetches();
++  EnqueueHlsProbesAndThumbnails();
+ }
+ 
+ void PageMediaSidePanelView::SetTypeFilter(TypeFilter type) {
+@@ -1363,7 +1786,11 @@
+     auto* btn = format_row_->AddChildView(CreateFilterChip(
+         base::BindRepeating(&PageMediaSidePanelView::SetFormatFilter,
+                             base::Unretained(this), fmt),
+-        base::UTF8ToUTF16(fmt)));
++        FormatChipLabel(fmt)));
++    if (fmt == "HLS") {
++      btn->SetTooltipText(
++          l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_FORMAT_CHIP_HLS_TIP));
++    }
+     format_buttons_.emplace_back(fmt, btn);
+   }
+   if (width() > 0) {
+@@ -1472,11 +1899,19 @@
+         thumb = it->second.thumbnail;
+       }
+     }
++    if (thumb.isNull() && asset->is_mergeable_hls() && asset->url.is_valid()) {
++      if (auto it = thumbnail_cache_.find(asset->url.spec());
++          it != thumbnail_cache_.end()) {
++        thumb = it->second.thumbnail;
++      }
++    }
+ 
+     auto* card = grid_view_->AddChildView(std::make_unique<MediaAssetCard>(
+         this, *asset, thumb, selected_ids_.contains(asset->id)));
+     cards_by_id_[asset->id] = card;
+   }
++
++  UpdateCardHlsStates();
+ 
+   const int viewport_w =
+       std::max(0, width() - scroll_view_->GetScrollBarLayoutWidth());
+@@ -1491,7 +1926,67 @@
+   }
+ }
+ 
++void PageMediaSidePanelView::UpdateCardHlsStates() {
++  for (const auto& [id, card] : cards_by_id_) {
++    const PageMediaSidePanelCoordinator::ActiveHlsSession* session =
++        coordinator_ ? coordinator_->FindActiveSessionByAssetId(id) : nullptr;
++    if (session) {
++      const bool can_stop = session->handle && session->handle->CanStop();
++      card->SetHlsActivity(/*active=*/true, session->progress.is_live, can_stop,
++                           session->progress.status_text);
++    } else {
++      card->SetHlsActivity(/*active=*/false, /*is_live=*/false,
++                           /*can_stop=*/false, std::u16string());
++    }
++  }
++}
++
+ void PageMediaSidePanelView::UpdateFooterState() {
++  // Update active HLS recording / download banner.
++  const PageMediaSidePanelCoordinator::ActiveHlsSession* active_hls =
++      coordinator_ ? coordinator_->GetPrimaryActiveSession() : nullptr;
++  if (hls_activity_bar_) {
++    const bool show_bar = active_hls != nullptr;
++    const bool visibility_changed =
++        hls_activity_bar_->GetVisible() != show_bar;
++    hls_activity_bar_->SetVisible(show_bar);
++    if (show_bar) {
++      const bool is_live_recording =
++          active_hls->progress.is_live &&
++          active_hls->progress.phase == HlsDownloadPhase::kRecordingLive;
++      const bool can_stop =
++          active_hls->handle && active_hls->handle->CanStop();
++      hls_recording_dot_->SetLiveRecording(is_live_recording);
++      hls_activity_label_->SetText(active_hls->progress.status_text);
++      if (!active_hls->title.empty()) {
++        hls_activity_label_->SetTooltipText(active_hls->title + u"\n" +
++                                            active_hls->progress.status_text);
++      } else {
++        hls_activity_label_->SetTooltipText(active_hls->progress.status_text);
++      }
++      const bool show_stop_and_save =
++          is_live_recording && active_hls->progress.completed_segments > 0;
++      hls_stop_button_->SetText(l10n_util::GetStringUTF16(
++          show_stop_and_save ? IDS_HELIUM_PAGE_MEDIA_HLS_STOP_AND_SAVE_BUTTON
++                             : IDS_HELIUM_PAGE_MEDIA_HLS_STOP_BUTTON));
++      hls_stop_button_->SetEnabled(can_stop);
++      if (is_live_recording) {
++        hls_activity_bar_->SetBackground(views::CreateRoundedRectBackground(
++            SkColorSetA(kRecordingRed, 28), 6.0f));
++        hls_activity_bar_->SetBorder(views::CreateRoundedRectBorder(
++            1, 6, SkColorSetA(kRecordingRed, 110)));
++      } else {
++        hls_activity_bar_->SetBackground(views::CreateRoundedRectBackground(
++            kColorSidePanelCardBackground, 6.0f));
++        hls_activity_bar_->SetBorder(
++            views::CreateRoundedRectBorder(1, 6, ui::kColorSeparator));
++      }
++    }
++    if (visibility_changed) {
++      InvalidateLayout();
++    }
++  }
++
+   // Count how many currently visible items are selected.
+   size_t selected_count = 0;
+   for (const PageMediaAsset* asset : visible_assets_) {
+@@ -1522,11 +2017,15 @@
+       break;
+     }
+   }
++  const base::FilePath ffmpeg_path =
++      coordinator_ ? coordinator_->ffmpeg_path() : base::FilePath();
++  const bool rewrap_hls_to_mp4 =
++      coordinator_ && coordinator_->rewrap_hls_to_mp4();
+   if (hls_format_button_) {
+-    const bool show_hls_toggle = has_visible_hls && !ffmpeg_path_.empty();
++    const bool show_hls_toggle = has_visible_hls && !ffmpeg_path.empty();
+     hls_format_button_->SetVisible(show_hls_toggle);
+     if (show_hls_toggle) {
+-      if (rewrap_hls_to_mp4_) {
++      if (rewrap_hls_to_mp4) {
+         hls_format_button_->SetText(
+             l10n_util::GetStringUTF16(IDS_HELIUM_PAGE_MEDIA_HLS_REWRAP_MP4));
+         hls_format_button_->SetTooltipText(l10n_util::GetStringUTF16(
+@@ -1610,6 +2109,12 @@
+   }
+ }
+ 
++void PageMediaSidePanelView::OnCardStopClicked(const std::string& asset_id) {
++  if (coordinator_) {
++    coordinator_->StopHlsSessionForAsset(asset_id);
++  }
++}
++
+ void PageMediaSidePanelView::OnCardOpenClicked(const std::string& asset_id) {
+   if (const PageMediaAsset* asset = FindAssetById(asset_id)) {
+     OpenAssetInNewTab(*asset);
+@@ -1622,7 +2127,21 @@
+   context_menu_asset_id_ = asset_id;
+   context_menu_model_ = std::make_unique<ui::SimpleMenuModel>(this);
+ 
+-  if (selected_ids_.contains(asset_id) && selected_ids_.size() > 1) {
++  const PageMediaSidePanelCoordinator::ActiveHlsSession* active_session =
++      coordinator_ ? coordinator_->FindActiveSessionByAssetId(asset_id)
++                   : nullptr;
++  const base::FilePath ffmpeg_path =
++      coordinator_ ? coordinator_->ffmpeg_path() : base::FilePath();
++
++  if (active_session) {
++    const bool is_live_active =
++        active_session->progress.is_live &&
++        active_session->progress.phase == HlsDownloadPhase::kRecordingLive;
++    context_menu_model_->AddItemWithStringId(
++        kCmdStopHls, is_live_active
++                         ? IDS_HELIUM_PAGE_MEDIA_HLS_STOP_AND_SAVE_MENU
++                         : IDS_HELIUM_PAGE_MEDIA_HLS_STOP_DOWNLOAD_MENU);
++  } else if (selected_ids_.contains(asset_id) && selected_ids_.size() > 1) {
+     context_menu_model_->AddItem(
+         kCmdDownload,
+         l10n_util::GetStringFUTF16(
+@@ -1630,14 +2149,17 @@
+             base::NumberToString16(selected_ids_.size())));
+   } else if (const PageMediaAsset* asset = FindAssetById(asset_id);
+              asset && asset->is_mergeable_hls()) {
+-    if (!ffmpeg_path_.empty()) {
+-      context_menu_model_->AddItemWithStringId(
+-          kCmdDownloadHlsMp4, IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOAD_MP4);
+-      context_menu_model_->AddItemWithStringId(
+-          kCmdDownloadHlsTs, IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOAD_TS);
++    const int mp4_id = asset->is_live_stream
++                           ? IDS_HELIUM_PAGE_MEDIA_HLS_RECORD_MP4
++                           : IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOAD_MP4;
++    const int ts_id = asset->is_live_stream
++                          ? IDS_HELIUM_PAGE_MEDIA_HLS_RECORD_TS
++                          : IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOAD_TS;
++    if (!ffmpeg_path.empty()) {
++      context_menu_model_->AddItemWithStringId(kCmdDownloadHlsMp4, mp4_id);
++      context_menu_model_->AddItemWithStringId(kCmdDownloadHlsTs, ts_id);
+     } else {
+-      context_menu_model_->AddItemWithStringId(
+-          kCmdDownloadHlsTs, IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOAD_TS);
++      context_menu_model_->AddItemWithStringId(kCmdDownloadHlsTs, ts_id);
+       context_menu_model_->AddItemWithStringId(
+           kCmdDownloadHlsMp4Disabled,
+           IDS_HELIUM_PAGE_MEDIA_HLS_DOWNLOAD_MP4_NEEDS_FFMPEG);
+@@ -1949,15 +2471,22 @@
+                    .finished = 0,
+                    .succeeded = 0,
+                    .sidecar_count = 0};
+-  transient_status_ = l10n_util::GetStringFUTF16(
+-      IDS_HELIUM_PAGE_MEDIA_SAVING_PROGRESS, u"0",
+-      base::NumberToString16(active_batch_.total));
++  if (assets.size() == 1 && assets.front().is_mergeable_hls()) {
++    transient_status_.clear();
++  } else {
++    transient_status_ = l10n_util::GetStringFUTF16(
++        IDS_HELIUM_PAGE_MEDIA_SAVING_PROGRESS, u"0",
++        base::NumberToString16(active_batch_.total));
++  }
+   UpdateFooterState();
+ 
+   Profile* profile = Profile::FromBrowserContext(contents->GetBrowserContext());
+   const bool is_batch = assets.size() > 1;
++  const base::FilePath ffmpeg_path =
++      coordinator_ ? coordinator_->ffmpeg_path() : base::FilePath();
++  const bool default_rewrap = coordinator_ && coordinator_->rewrap_hls_to_mp4();
+   const bool rewrap_hls =
+-      rewrap_hls_override.value_or(rewrap_hls_to_mp4_) && !ffmpeg_path_.empty();
++      rewrap_hls_override.value_or(default_rewrap) && !ffmpeg_path.empty();
+ 
+   for (size_t i = 0; i < assets.size(); ++i) {
+     const PageMediaAsset& asset = assets[i];
+@@ -1971,7 +2500,7 @@
+       }
+     }
+ 
+-    if (asset.is_mergeable_hls() && profile) {
++    if (asset.is_mergeable_hls() && profile && coordinator_) {
+       HlsDownloadRequest hls_req;
+       hls_req.asset = asset;
+       hls_req.page_url = page_url;
+@@ -1982,17 +2511,13 @@
+       hls_req.web_contents = contents->GetWeakPtr();
+       hls_req.target_directory =
+           sharing_hub::ResolveSavedMediaDirectory(profile);
+-      hls_req.ffmpeg_path = ffmpeg_path_;
++      hls_req.ffmpeg_path = ffmpeg_path;
+       hls_req.rewrap_to_mp4 = rewrap_hls;
+-      if (!is_batch) {
+-        hls_req.on_progress = base::BindRepeating(
+-            &PageMediaSidePanelView::OnHlsDownloadProgress,
+-            weak_factory_.GetWeakPtr(), batch_id);
+-      }
+-      hls_req.on_complete = base::BindOnce(
+-          &PageMediaSidePanelView::OnHlsDownloadFinished,
+-          weak_factory_.GetWeakPtr(), batch_id, /*single_item=*/!is_batch);
+-      StartHlsDownload(std::move(hls_req));
++      std::u16string display_title =
++          !page_title.empty() ? page_title : base::UTF8ToUTF16(asset.filename);
++      coordinator_->StartHlsSession(std::move(hls_req), asset.id,
++                                    std::move(display_title), batch_id,
++                                    /*single_item=*/!is_batch);
+       continue;
+     }
+ 
+@@ -2031,58 +2556,610 @@
+   }
+ }
+ 
+-void PageMediaSidePanelView::OnHlsDownloadProgress(
+-    int batch_id,
+-    const std::u16string& status) {
+-  if (batch_id != active_batch_.id) {
+-    return;
+-  }
+-  transient_status_ = status;
++void PageMediaSidePanelView::OnHlsStateChanged() {
++  UpdateCardHlsStates();
+   UpdateFooterState();
+-}
+-
+-void PageMediaSidePanelView::OnHlsDownloadFinished(
++  // If FFmpeg just finished detecting, enqueue any pending HLS video frame
++  // thumbnail extractions now.
++  if (coordinator_ && !coordinator_->ffmpeg_path().empty() &&
++      !all_assets_.empty()) {
++    EnqueueHlsProbesAndThumbnails();
++  }
++}
++
++void PageMediaSidePanelView::OnHlsSessionCompleted(
+     int batch_id,
+     bool single_item,
+-    bool success,
+-    const base::FilePath& /*saved_path*/,
+-    const std::u16string& status_message) {
+-  if (batch_id != active_batch_.id) {
+-    return;
+-  }
+-  ++active_batch_.finished;
+-  if (success) {
+-    ++active_batch_.succeeded;
+-    ++active_batch_.sidecar_count;
+-  }
+-  if (single_item && !status_message.empty()) {
+-    transient_status_ = status_message;
+-  } else if (active_batch_.finished < active_batch_.total) {
+-    transient_status_ = l10n_util::GetStringFUTF16(
+-        IDS_HELIUM_PAGE_MEDIA_SAVING_PROGRESS,
+-        base::NumberToString16(active_batch_.finished),
+-        base::NumberToString16(active_batch_.total));
++    const std::string& /*asset_id*/,
++    const HlsDownloadResult& result) {
++  if (batch_id != 0 && batch_id == active_batch_.id) {
++    ++active_batch_.finished;
++    if (result.success) {
++      ++active_batch_.succeeded;
++      ++active_batch_.sidecar_count;
++    }
++    if (single_item && !result.status_message.empty()) {
++      transient_status_ = result.status_message;
++    } else if (active_batch_.finished < active_batch_.total) {
++      transient_status_ = l10n_util::GetStringFUTF16(
++          IDS_HELIUM_PAGE_MEDIA_SAVING_PROGRESS,
++          base::NumberToString16(active_batch_.finished),
++          base::NumberToString16(active_batch_.total));
++    } else {
++      transient_status_ = l10n_util::GetStringFUTF16(
++          IDS_HELIUM_PAGE_MEDIA_SAVED_SUMMARY,
++          base::NumberToString16(active_batch_.succeeded),
++          base::NumberToString16(active_batch_.total));
++    }
++  } else if (!result.status_message.empty()) {
++    transient_status_ = result.status_message;
++  }
++  UpdateCardHlsStates();
++  UpdateFooterState();
++}
++
++void PageMediaSidePanelView::ToggleHlsRewrapFormat() {
++  if (coordinator_) {
++    coordinator_->ToggleHlsRewrapFormat();
++  }
++}
++
++void PageMediaSidePanelView::OnStopActiveHlsClicked() {
++  if (coordinator_) {
++    coordinator_->StopPrimaryHlsSession();
++  }
++}
++
++void PageMediaSidePanelView::ApplyCachedHlsProbesToAssets() {
++  std::unordered_set<std::string> present_urls;
++  for (const PageMediaAsset& asset : all_assets_) {
++    if (asset.is_mergeable_hls() && asset.url.is_valid()) {
++      present_urls.insert(asset.url.spec());
++    }
++  }
++
++  // Collect child variant/audio playlist URLs referenced by any master .m3u8
++  // that is currently present on the page so we don't show duplicate cards.
++  std::unordered_set<std::string> child_urls_to_hide;
++  for (PageMediaAsset& asset : all_assets_) {
++    if (!asset.is_mergeable_hls() || !asset.hls_segment_urls.empty()) {
++      continue;
++    }
++    auto it = hls_probe_cache_.find(asset.url.spec());
++    if (it == hls_probe_cache_.end() || !it->second.valid) {
++      continue;
++    }
++    const HlsProbeEntry& probe = it->second;
++    asset.hls_probed = true;
++    asset.is_live_stream = probe.is_live;
++    asset.hls_encrypted = probe.is_encrypted;
++    if (asset.width <= 0 && probe.width > 0) {
++      asset.width = probe.width;
++    }
++    if (asset.height <= 0 && probe.height > 0) {
++      asset.height = probe.height;
++    }
++    if (!probe.is_live && asset.duration_seconds <= 0.0 &&
++        probe.duration_seconds > 0.0) {
++      asset.duration_seconds = probe.duration_seconds;
++    }
++    for (const GURL& child : probe.child_playlist_urls) {
++      if (child.is_valid() && child != asset.url &&
++          present_urls.contains(child.spec())) {
++        child_urls_to_hide.insert(child.spec());
++      }
++    }
++  }
++
++  if (!child_urls_to_hide.empty()) {
++    std::erase_if(all_assets_, [&](const PageMediaAsset& asset) {
++      return asset.is_mergeable_hls() && asset.hls_segment_urls.empty() &&
++             child_urls_to_hide.contains(asset.url.spec());
++    });
++  }
++}
++
++void PageMediaSidePanelView::EnqueueHlsProbesAndThumbnails() {
++  for (const PageMediaAsset& asset : all_assets_) {
++    if (!asset.is_mergeable_hls()) {
++      continue;
++    }
++    if (asset.hls_segment_urls.empty()) {
++      const std::string key = asset.url.spec();
++      if (!hls_probe_cache_.contains(key) &&
++          !inflight_hls_probes_.contains(key) &&
++          hls_probes_attempted_ < kMaxHlsProbesPerTab) {
++        StartHlsProbe(asset);
++        continue;
++      }
++    }
++    EnqueueHlsThumbnailForAsset(asset);
++  }
++  PumpHlsThumbnailQueue();
++}
++
++void PageMediaSidePanelView::StartHlsProbe(const PageMediaAsset& asset) {
++  content::WebContents* contents = web_contents();
++  if (!contents || !asset.url.is_valid()) {
++    return;
++  }
++  content::RenderFrameHost* rfh = contents->GetPrimaryMainFrame();
++  if (asset.frame_id.is_valid()) {
++    if (auto* candidate_rfh = content::RenderFrameHost::FromID(
++            asset.frame_id.process_id, asset.frame_id.routing_id);
++        candidate_rfh && candidate_rfh->IsRenderFrameLive() &&
++        &candidate_rfh->GetPage() == &contents->GetPrimaryPage()) {
++      rfh = candidate_rfh;
++    }
++  }
++  if (!rfh || !rfh->IsRenderFrameLive()) {
++    return;
++  }
++
++  const std::string key = asset.url.spec();
++  ++hls_probes_attempted_;
++
++  auto req = BuildHlsProbeRequest(asset.url, active_page_url_,
++                                  rfh->GetIsolationInfoForSubresources(),
++                                  std::nullopt);
++  auto loader = network::SimpleURLLoader::Create(std::move(req),
++                                                 kHlsProbeTrafficAnnotation);
++  network::SimpleURLLoader* raw_loader = loader.get();
++  inflight_hls_probes_[key] = std::move(loader);
++
++  auto factory =
++      rfh->GetStoragePartition()->GetURLLoaderFactoryForBrowserProcess();
++  raw_loader->DownloadToString(
++      factory.get(),
++      base::BindOnce(&PageMediaSidePanelView::OnHlsPrimaryProbeDownloaded,
++                     weak_factory_.GetWeakPtr(), tab_generation_, key,
++                     asset.url, asset.frame_id),
++      kMaxHlsProbeBytes);
++}
++
++void PageMediaSidePanelView::OnHlsPrimaryProbeDownloaded(
++    int tab_generation,
++    std::string probe_key,
++    GURL requested_url,
++    FrameId frame_id,
++    std::optional<std::string> body) {
++  if (tab_generation != tab_generation_) {
++    return;
++  }
++
++  GURL final_url = requested_url;
++  if (auto it = inflight_hls_probes_.find(probe_key);
++      it != inflight_hls_probes_.end()) {
++    if (it->second && it->second->GetFinalURL().is_valid()) {
++      final_url = it->second->GetFinalURL();
++    }
++    inflight_hls_probes_.erase(it);
++  }
++
++  HlsProbeEntry entry;
++  if (!body || body->empty()) {
++    FinishHlsProbe(tab_generation, probe_key, std::move(entry));
++    return;
++  }
++
++  HlsPlaylist playlist = ParseHlsPlaylist(*body, final_url);
++  if (!playlist.valid) {
++    FinishHlsProbe(tab_generation, probe_key, std::move(entry));
++    return;
++  }
++
++  entry.valid = true;
++  entry.is_encrypted = playlist.encrypted;
++
++  if (playlist.is_master) {
++    for (const HlsVariant& v : playlist.variants) {
++      if (v.url.is_valid()) {
++        entry.child_playlist_urls.push_back(v.url);
++      }
++    }
++    for (const HlsAudioRendition& a : playlist.audio_renditions) {
++      if (a.uri.is_valid()) {
++        entry.child_playlist_urls.push_back(a.uri);
++      }
++    }
++    std::optional<SelectedHlsVariant> best = SelectBestHlsVariant(playlist);
++    if (best && best->media_playlist_url.is_valid()) {
++      entry.width = best->width;
++      entry.height = best->height;
++
++      content::WebContents* contents = web_contents();
++      content::RenderFrameHost* rfh =
++          contents ? contents->GetPrimaryMainFrame() : nullptr;
++      if (contents && frame_id.is_valid()) {
++        if (auto* candidate_rfh = content::RenderFrameHost::FromID(
++                frame_id.process_id, frame_id.routing_id);
++            candidate_rfh && candidate_rfh->IsRenderFrameLive() &&
++            &candidate_rfh->GetPage() == &contents->GetPrimaryPage()) {
++          rfh = candidate_rfh;
++        }
++      }
++      if (rfh && rfh->IsRenderFrameLive()) {
++        auto req = BuildHlsProbeRequest(
++            best->media_playlist_url, active_page_url_,
++            rfh->GetIsolationInfoForSubresources(), std::nullopt);
++        auto loader = network::SimpleURLLoader::Create(
++            std::move(req), kHlsProbeTrafficAnnotation);
++        network::SimpleURLLoader* raw_loader = loader.get();
++        inflight_hls_probes_[probe_key] = std::move(loader);
++        auto factory =
++            rfh->GetStoragePartition()->GetURLLoaderFactoryForBrowserProcess();
++        raw_loader->DownloadToString(
++            factory.get(),
++            base::BindOnce(&PageMediaSidePanelView::OnHlsVariantProbeDownloaded,
++                           weak_factory_.GetWeakPtr(), tab_generation,
++                           probe_key, best->media_playlist_url,
++                           std::move(entry)),
++            kMaxHlsProbeBytes);
++        return;
++      }
++    }
++    FinishHlsProbe(tab_generation, probe_key, std::move(entry));
++    return;
++  }
++
++  entry.is_live = playlist.is_live();
++  entry.is_fmp4 = playlist.is_fmp4;
++  entry.duration_seconds =
++      playlist.is_vod ? playlist.total_duration_seconds : 0.0;
++  entry.init_segment = playlist.init_segment;
++  if (!playlist.segments.empty()) {
++    entry.first_segment = playlist.segments.front();
++  }
++  FinishHlsProbe(tab_generation, probe_key, std::move(entry));
++}
++
++void PageMediaSidePanelView::OnHlsVariantProbeDownloaded(
++    int tab_generation,
++    std::string probe_key,
++    GURL requested_url,
++    HlsProbeEntry partial_entry,
++    std::optional<std::string> body) {
++  if (tab_generation != tab_generation_) {
++    return;
++  }
++
++  GURL final_url = requested_url;
++  if (auto it = inflight_hls_probes_.find(probe_key);
++      it != inflight_hls_probes_.end()) {
++    if (it->second && it->second->GetFinalURL().is_valid()) {
++      final_url = it->second->GetFinalURL();
++    }
++    inflight_hls_probes_.erase(it);
++  }
++
++  if (body && !body->empty()) {
++    HlsPlaylist playlist = ParseHlsPlaylist(*body, final_url);
++    if (playlist.valid && !playlist.is_master) {
++      partial_entry.is_encrypted =
++          partial_entry.is_encrypted || playlist.encrypted;
++      partial_entry.is_live = playlist.is_live();
++      partial_entry.is_fmp4 = playlist.is_fmp4;
++      partial_entry.duration_seconds =
++          playlist.is_vod ? playlist.total_duration_seconds : 0.0;
++      partial_entry.init_segment = playlist.init_segment;
++      if (!playlist.segments.empty()) {
++        partial_entry.first_segment = playlist.segments.front();
++      }
++    }
++  }
++
++  FinishHlsProbe(tab_generation, probe_key, std::move(partial_entry));
++}
++
++void PageMediaSidePanelView::FinishHlsProbe(int tab_generation,
++                                            const std::string& probe_key,
++                                            HlsProbeEntry entry) {
++  if (tab_generation != tab_generation_) {
++    return;
++  }
++  hls_probe_cache_[probe_key] = std::move(entry);
++
++  const size_t before_count = all_assets_.size();
++  ApplyCachedHlsProbesToAssets();
++
++  if (all_assets_.size() != before_count) {
++    // A child variant .m3u8 card was collapsed under its master playlist.
++    std::unordered_set<std::string> valid_ids;
++    for (const PageMediaAsset& asset : all_assets_) {
++      valid_ids.insert(asset.id);
++    }
++    std::erase_if(selected_ids_, [&](const std::string& id) {
++      return !valid_ids.contains(id);
++    });
++    RebuildFormatFilterChips();
++    RebuildVisibleAssets();
+   } else {
+-    transient_status_ = l10n_util::GetStringFUTF16(
+-        IDS_HELIUM_PAGE_MEDIA_SAVED_SUMMARY,
+-        base::NumberToString16(active_batch_.succeeded),
+-        base::NumberToString16(active_batch_.total));
+-  }
+-  UpdateFooterState();
+-}
+-
+-void PageMediaSidePanelView::OnFfmpegDetected(base::FilePath ffmpeg_path) {
+-  ffmpeg_path_ = std::move(ffmpeg_path);
+-  rewrap_hls_to_mp4_ = !ffmpeg_path_.empty();
+-  UpdateFooterState();
+-}
+-
+-void PageMediaSidePanelView::ToggleHlsRewrapFormat() {
+-  if (ffmpeg_path_.empty()) {
+-    return;
+-  }
+-  rewrap_hls_to_mp4_ = !rewrap_hls_to_mp4_;
+-  UpdateFooterState();
++    for (const PageMediaAsset& asset : all_assets_) {
++      if (asset.url.spec() == probe_key) {
++        if (auto it = cards_by_id_.find(asset.id); it != cards_by_id_.end()) {
++          it->second->UpdateAsset(asset);
++        }
++      }
++    }
++  }
++
++  EnqueueHlsProbesAndThumbnails();
++}
++
++void PageMediaSidePanelView::EnqueueHlsThumbnailForAsset(
++    const PageMediaAsset& asset) {
++  if (!coordinator_ || coordinator_->ffmpeg_path().empty()) {
++    return;
++  }
++  if (!asset.is_mergeable_hls() || asset.hls_encrypted ||
++      asset.preview_url.is_valid() || !asset.url.is_valid()) {
++    return;
++  }
++  const std::string key = asset.url.spec();
++  if (thumbnail_cache_.contains(key) ||
++      queued_or_inflight_hls_thumbs_.contains(key) ||
++      hls_thumbs_attempted_ >= kMaxHlsThumbnailsPerTab) {
++    return;
++  }
++
++  HlsThumbnailRequest req;
++  req.asset_id = asset.id;
++  req.asset_url = asset.url;
++  req.frame_id = asset.frame_id;
++
++  if (!asset.hls_segment_urls.empty()) {
++    req.first_segment.url = asset.hls_segment_urls.front();
++  } else {
++    auto it = hls_probe_cache_.find(key);
++    if (it == hls_probe_cache_.end() || !it->second.valid ||
++        it->second.is_encrypted || !it->second.first_segment.has_value()) {
++      return;
++    }
++    req.is_fmp4 = it->second.is_fmp4;
++    req.init_segment = it->second.init_segment;
++    req.first_segment = *it->second.first_segment;
++  }
++
++  if (!req.first_segment.url.is_valid()) {
++    return;
++  }
++
++  ++hls_thumbs_attempted_;
++  queued_or_inflight_hls_thumbs_.insert(key);
++  hls_thumbnail_queue_.push_back(std::move(req));
++}
++
++void PageMediaSidePanelView::PumpHlsThumbnailQueue() {
++  while (active_hls_thumb_fetches_ < kMaxConcurrentHlsThumbnails &&
++         !hls_thumbnail_queue_.empty()) {
++    HlsThumbnailRequest req = std::move(hls_thumbnail_queue_.front());
++    hls_thumbnail_queue_.pop_front();
++    StartHlsThumbnailFetch(std::move(req));
++  }
++}
++
++void PageMediaSidePanelView::StartHlsThumbnailFetch(
++    HlsThumbnailRequest request) {
++  const int tab_generation = tab_generation_;
++  content::WebContents* contents = web_contents();
++  if (!contents || !coordinator_ || coordinator_->ffmpeg_path().empty()) {
++    FinishHlsThumbnailFailure(tab_generation, request);
++    return;
++  }
++
++  ++active_hls_thumb_fetches_;
++  const int fetch_id = next_hls_thumb_fetch_id_++;
++
++  if (request.init_segment && request.init_segment->url.is_valid()) {
++    content::RenderFrameHost* rfh = contents->GetPrimaryMainFrame();
++    if (request.frame_id.is_valid()) {
++      if (auto* candidate_rfh = content::RenderFrameHost::FromID(
++              request.frame_id.process_id, request.frame_id.routing_id);
++          candidate_rfh && candidate_rfh->IsRenderFrameLive() &&
++          &candidate_rfh->GetPage() == &contents->GetPrimaryPage()) {
++        rfh = candidate_rfh;
++      }
++    }
++    if (!rfh || !rfh->IsRenderFrameLive()) {
++      FinishHlsThumbnailFailure(tab_generation, request);
++      return;
++    }
++    auto net_req = BuildHlsProbeRequest(request.init_segment->url,
++                                        active_page_url_,
++                                        rfh->GetIsolationInfoForSubresources(),
++                                        request.init_segment->byte_range);
++    auto loader = network::SimpleURLLoader::Create(std::move(net_req),
++                                                   kHlsProbeTrafficAnnotation);
++    network::SimpleURLLoader* raw_loader = loader.get();
++    inflight_hls_thumb_loaders_[fetch_id] = std::move(loader);
++    auto factory =
++        rfh->GetStoragePartition()->GetURLLoaderFactoryForBrowserProcess();
++    raw_loader->DownloadToTempFile(
++        factory.get(),
++        base::BindOnce(&PageMediaSidePanelView::OnHlsThumbnailInitDownloaded,
++                       weak_factory_.GetWeakPtr(), tab_generation, fetch_id,
++                       std::move(request)),
++        kMaxHlsThumbnailInitBytes);
++    return;
++  }
++
++  StartHlsThumbnailMediaSegmentFetch(tab_generation, fetch_id,
++                                     std::move(request), base::FilePath());
++}
++
++void PageMediaSidePanelView::OnHlsThumbnailInitDownloaded(
++    int tab_generation,
++    int fetch_id,
++    HlsThumbnailRequest request,
++    base::FilePath init_path) {
++  inflight_hls_thumb_loaders_.erase(fetch_id);
++  if (tab_generation != tab_generation_) {
++    if (!init_path.empty()) {
++      base::ThreadPool::PostTask(
++          FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
++          base::BindOnce(base::IgnoreResult(&base::DeleteFile),
++                         std::move(init_path)));
++    }
++    return;
++  }
++  if (init_path.empty()) {
++    FinishHlsThumbnailFailure(tab_generation, request);
++    return;
++  }
++  StartHlsThumbnailMediaSegmentFetch(tab_generation, fetch_id,
++                                     std::move(request), std::move(init_path));
++}
++
++void PageMediaSidePanelView::StartHlsThumbnailMediaSegmentFetch(
++    int tab_generation,
++    int fetch_id,
++    HlsThumbnailRequest request,
++    base::FilePath init_path) {
++  content::WebContents* contents = web_contents();
++  content::RenderFrameHost* rfh =
++      contents ? contents->GetPrimaryMainFrame() : nullptr;
++  if (contents && request.frame_id.is_valid()) {
++    if (auto* candidate_rfh = content::RenderFrameHost::FromID(
++            request.frame_id.process_id, request.frame_id.routing_id);
++        candidate_rfh && candidate_rfh->IsRenderFrameLive() &&
++        &candidate_rfh->GetPage() == &contents->GetPrimaryPage()) {
++      rfh = candidate_rfh;
++    }
++  }
++  if (!rfh || !rfh->IsRenderFrameLive()) {
++    if (!init_path.empty()) {
++      base::ThreadPool::PostTask(
++          FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
++          base::BindOnce(base::IgnoreResult(&base::DeleteFile),
++                         std::move(init_path)));
++    }
++    FinishHlsThumbnailFailure(tab_generation, request);
++    return;
++  }
++
++  auto net_req = BuildHlsProbeRequest(request.first_segment.url,
++                                      active_page_url_,
++                                      rfh->GetIsolationInfoForSubresources(),
++                                      request.first_segment.byte_range);
++  auto loader = network::SimpleURLLoader::Create(std::move(net_req),
++                                                 kHlsProbeTrafficAnnotation);
++  if (!request.is_fmp4) {
++    // For MPEG-TS, even a truncated prefix of a large 4K segment contains a
++    // decodable keyframe for FFmpeg.
++    loader->SetAllowPartialResults(true);
++  }
++  network::SimpleURLLoader* raw_loader = loader.get();
++  inflight_hls_thumb_loaders_[fetch_id] = std::move(loader);
++  auto factory =
++      rfh->GetStoragePartition()->GetURLLoaderFactoryForBrowserProcess();
++  raw_loader->DownloadToTempFile(
++      factory.get(),
++      base::BindOnce(&PageMediaSidePanelView::OnHlsThumbnailSegmentDownloaded,
++                     weak_factory_.GetWeakPtr(), tab_generation, fetch_id,
++                     std::move(request), std::move(init_path)),
++      kMaxHlsThumbnailSegmentBytes);
++}
++
++void PageMediaSidePanelView::OnHlsThumbnailSegmentDownloaded(
++    int tab_generation,
++    int fetch_id,
++    HlsThumbnailRequest request,
++    base::FilePath init_path,
++    base::FilePath segment_path) {
++  inflight_hls_thumb_loaders_.erase(fetch_id);
++  const base::FilePath ffmpeg_path =
++      coordinator_ ? coordinator_->ffmpeg_path() : base::FilePath();
++  if (tab_generation != tab_generation_ || segment_path.empty() ||
++      ffmpeg_path.empty()) {
++    if (!init_path.empty()) {
++      base::ThreadPool::PostTask(
++          FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
++          base::BindOnce(base::IgnoreResult(&base::DeleteFile),
++                         std::move(init_path)));
++    }
++    if (!segment_path.empty()) {
++      base::ThreadPool::PostTask(
++          FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
++          base::BindOnce(base::IgnoreResult(&base::DeleteFile),
++                         std::move(segment_path)));
++    }
++    if (tab_generation == tab_generation_) {
++      FinishHlsThumbnailFailure(tab_generation, request);
++    }
++    return;
++  }
++
++  const bool is_fmp4 = request.is_fmp4;
++  base::ThreadPool::PostTaskAndReplyWithResult(
++      FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
++      base::BindOnce(&ExtractHlsThumbnailOnBackgroundThread, ffmpeg_path,
++                     std::move(init_path), std::move(segment_path), is_fmp4),
++      base::BindOnce(&PageMediaSidePanelView::OnHlsThumbnailPngExtracted,
++                     weak_factory_.GetWeakPtr(), tab_generation,
++                     std::move(request)));
++}
++
++void PageMediaSidePanelView::OnHlsThumbnailPngExtracted(
++    int tab_generation,
++    HlsThumbnailRequest request,
++    std::vector<uint8_t> png_bytes) {
++  if (tab_generation != tab_generation_) {
++    return;
++  }
++  if (active_hls_thumb_fetches_ > 0) {
++    --active_hls_thumb_fetches_;
++  }
++  const std::string key = request.asset_url.spec();
++  queued_or_inflight_hls_thumbs_.erase(key);
++
++  if (png_bytes.empty()) {
++    ThumbnailEntry failed;
++    failed.failed = true;
++    thumbnail_cache_[key] = failed;
++    PumpHlsThumbnailQueue();
++    return;
++  }
++
++  SkBitmap bitmap = gfx::PNGCodec::Decode(base::as_byte_span(png_bytes));
++  if (bitmap.drawsNothing() || bitmap.width() <= 0 || bitmap.height() <= 0) {
++    ThumbnailEntry failed;
++    failed.failed = true;
++    thumbnail_cache_[key] = failed;
++    PumpHlsThumbnailQueue();
++    return;
++  }
++
++  gfx::ImageSkia thumb = gfx::ImageSkia::CreateFrom1xBitmap(bitmap);
++  ThumbnailEntry entry;
++  entry.thumbnail = thumb;
++  thumbnail_cache_[key] = entry;
++
++  for (const PageMediaAsset& asset : all_assets_) {
++    if (asset.id == request.asset_id || asset.url == request.asset_url) {
++      if (auto it = cards_by_id_.find(asset.id); it != cards_by_id_.end()) {
++        it->second->SetThumbnail(thumb);
++      }
++    }
++  }
++
++  PumpHlsThumbnailQueue();
++}
++
++void PageMediaSidePanelView::FinishHlsThumbnailFailure(
++    int tab_generation,
++    const HlsThumbnailRequest& request) {
++  if (tab_generation != tab_generation_) {
++    return;
++  }
++  if (active_hls_thumb_fetches_ > 0) {
++    --active_hls_thumb_fetches_;
++  }
++  const std::string key = request.asset_url.spec();
++  queued_or_inflight_hls_thumbs_.erase(key);
++  ThumbnailEntry failed;
++  failed.failed = true;
++  thumbnail_cache_[key] = failed;
++  PumpHlsThumbnailQueue();
+ }
+ 
+ void PageMediaSidePanelView::OnBatchDownloadItemFinished(
+--- a/chrome/browser/ui/views/side_panel/page_media/page_media_side_panel_view.h
++++ b/chrome/browser/ui/views/side_panel/page_media/page_media_side_panel_view.h
+@@ -5,6 +5,7 @@
+ #ifndef CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PAGE_MEDIA_PAGE_MEDIA_SIDE_PANEL_VIEW_H_
+ #define CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PAGE_MEDIA_PAGE_MEDIA_SIDE_PANEL_VIEW_H_
+ 
++#include <cstdint>
+ #include <deque>
+ #include <memory>
+ #include <optional>
+@@ -22,6 +23,8 @@
+ #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
+ #include "chrome/browser/ui/views/sharing_hub/screenshot/image_context_save.h"
+ #include "chrome/browser/ui/views/side_panel/page_media/page_media_asset.h"
++#include "chrome/browser/ui/views/side_panel/page_media/page_media_hls.h"
++#include "chrome/browser/ui/views/side_panel/page_media/page_media_side_panel_coordinator.h"
+ #include "chrome/browser/ui/views/side_panel/page_media/page_media_tab_helper.h"
+ #include "content/public/browser/global_routing_id.h"
+ #include "content/public/browser/web_contents_observer.h"
+@@ -42,6 +45,10 @@
+ class WebContents;
+ }  // namespace content
+ 
++namespace network {
++class SimpleURLLoader;
++}  // namespace network
++
+ namespace views {
+ class ImageButton;
+ class Label;
+@@ -55,18 +62,21 @@
+ 
+ class MediaAssetCard;
+ class MediaGridView;
++class PanelRecordingDot;
+ class WrappingChipRow;
+ 
+ // Right-aligned sidebar view showing all image and video assets discovered on
+ // the active tab (DOM, srcset/<picture>, CSS, embedded JSON/scripts, and
+ // network loads). Supports filtering (with >= 400x400 image threshold by
+ // default), Shift/Cmd multi-select, and batch download with context metadata.
+-class PageMediaSidePanelView : public views::View,
+-                               public TabStripModelObserver,
+-                               public content::WebContentsObserver,
+-                               public PageMediaTabHelper::Observer,
+-                               public views::TextfieldController,
+-                               public ui::SimpleMenuModel::Delegate {
++class PageMediaSidePanelView
++    : public views::View,
++      public TabStripModelObserver,
++      public content::WebContentsObserver,
++      public PageMediaTabHelper::Observer,
++      public PageMediaSidePanelCoordinator::HlsObserver,
++      public views::TextfieldController,
++      public ui::SimpleMenuModel::Delegate {
+   METADATA_HEADER(PageMediaSidePanelView, views::View)
+ 
+  public:
+@@ -96,6 +106,13 @@
+   // PageMediaTabHelper::Observer:
+   void OnPageMediaNetworkResourceAdded() override;
+ 
++  // PageMediaSidePanelCoordinator::HlsObserver:
++  void OnHlsStateChanged() override;
++  void OnHlsSessionCompleted(int batch_id,
++                             bool single_item,
++                             const std::string& asset_id,
++                             const HlsDownloadResult& result) override;
++
+   // views::TextfieldController:
+   void ContentsChanged(views::Textfield* sender,
+                        const std::u16string& new_contents) override;
+@@ -110,6 +127,7 @@
+                      bool cmd_or_ctrl_down);
+   void OnCardDoubleClicked(const std::string& asset_id);
+   void OnCardDownloadClicked(const std::string& asset_id);
++  void OnCardStopClicked(const std::string& asset_id);
+   void OnCardOpenClicked(const std::string& asset_id);
+   void OnCardContextMenuRequested(const std::string& asset_id,
+                                   const gfx::Point& screen_point);
+@@ -125,6 +143,42 @@
+     std::string asset_id;
+     GURL url;
+     bool using_fallback = false;
++  };
++
++  struct HlsProbeEntry {
++    HlsProbeEntry();
++    HlsProbeEntry(const HlsProbeEntry&);
++    HlsProbeEntry& operator=(const HlsProbeEntry&);
++    HlsProbeEntry(HlsProbeEntry&&) noexcept;
++    HlsProbeEntry& operator=(HlsProbeEntry&&) noexcept;
++    ~HlsProbeEntry();
++
++    bool valid = false;
++    bool is_live = false;
++    bool is_encrypted = false;
++    bool is_fmp4 = false;
++    int width = 0;
++    int height = 0;
++    double duration_seconds = 0.0;
++    std::vector<GURL> child_playlist_urls;
++    std::optional<HlsSegment> init_segment;
++    std::optional<HlsSegment> first_segment;
++  };
++
++  struct HlsThumbnailRequest {
++    HlsThumbnailRequest();
++    HlsThumbnailRequest(const HlsThumbnailRequest&);
++    HlsThumbnailRequest& operator=(const HlsThumbnailRequest&);
++    HlsThumbnailRequest(HlsThumbnailRequest&&) noexcept;
++    HlsThumbnailRequest& operator=(HlsThumbnailRequest&&) noexcept;
++    ~HlsThumbnailRequest();
++
++    std::string asset_id;
++    GURL asset_url;
++    FrameId frame_id;
++    bool is_fmp4 = false;
++    std::optional<HlsSegment> init_segment;
++    HlsSegment first_segment;
+   };
+ 
+   struct ActiveBatch {
+@@ -156,6 +210,7 @@
+   void RebuildVisibleAssets();
+   void UpdateGridContents();
+   void UpdateCardSelectionVisuals();
++  void UpdateCardHlsStates();
+   void UpdateFooterState();
+ 
+   void SelectAllVisible();
+@@ -174,6 +229,47 @@
+   void HandleThumbnailFailure(int tab_generation,
+                               const ThumbnailFetchRequest& request);
+ 
++  // Lightweight .m3u8 playlist probing (live vs VOD, dimensions, child
++  // deduplication) and FFmpeg first-frame thumbnail extraction for HLS videos.
++  void ApplyCachedHlsProbesToAssets();
++  void EnqueueHlsProbesAndThumbnails();
++  void StartHlsProbe(const PageMediaAsset& asset);
++  void OnHlsPrimaryProbeDownloaded(int tab_generation,
++                                   std::string probe_key,
++                                   GURL requested_url,
++                                   FrameId frame_id,
++                                   std::optional<std::string> body);
++  void OnHlsVariantProbeDownloaded(int tab_generation,
++                                   std::string probe_key,
++                                   GURL requested_url,
++                                   HlsProbeEntry partial_entry,
++                                   std::optional<std::string> body);
++  void FinishHlsProbe(int tab_generation,
++                      const std::string& probe_key,
++                      HlsProbeEntry entry);
++
++  void EnqueueHlsThumbnailForAsset(const PageMediaAsset& asset);
++  void PumpHlsThumbnailQueue();
++  void StartHlsThumbnailFetch(HlsThumbnailRequest request);
++  void OnHlsThumbnailInitDownloaded(int tab_generation,
++                                    int fetch_id,
++                                    HlsThumbnailRequest request,
++                                    base::FilePath init_path);
++  void StartHlsThumbnailMediaSegmentFetch(int tab_generation,
++                                          int fetch_id,
++                                          HlsThumbnailRequest request,
++                                          base::FilePath init_path);
++  void OnHlsThumbnailSegmentDownloaded(int tab_generation,
++                                       int fetch_id,
++                                       HlsThumbnailRequest request,
++                                       base::FilePath init_path,
++                                       base::FilePath segment_path);
++  void OnHlsThumbnailPngExtracted(int tab_generation,
++                                  HlsThumbnailRequest request,
++                                  std::vector<uint8_t> png_bytes);
++  void FinishHlsThumbnailFailure(int tab_generation,
++                                 const HlsThumbnailRequest& request);
++
+   const PageMediaAsset* FindAssetById(const std::string& asset_id) const;
+   PageMediaAsset* FindMutableAssetById(const std::string& asset_id);
+ 
+@@ -183,18 +279,13 @@
+   void OnBatchDownloadItemFinished(int batch_id,
+                                    bool success,
+                                    sharing_hub::SavedImageContext::Location loc);
+-  void OnHlsDownloadProgress(int batch_id, const std::u16string& status);
+-  void OnHlsDownloadFinished(int batch_id,
+-                             bool single_item,
+-                             bool success,
+-                             const base::FilePath& saved_path,
+-                             const std::u16string& status_message);
+-  void OnFfmpegDetected(base::FilePath ffmpeg_path);
+   void ToggleHlsRewrapFormat();
++  void OnStopActiveHlsClicked();
+   void OpenAssetInNewTab(const PageMediaAsset& asset);
+   void CopyAssetUrl(const PageMediaAsset& asset);
+ 
+   raw_ptr<BrowserWindowInterface> browser_;
++  raw_ptr<PageMediaSidePanelCoordinator> coordinator_ = nullptr;
+   base::ScopedObservation<PageMediaTabHelper, PageMediaTabHelper::Observer>
+       tab_helper_observation_{this};
+ 
+@@ -220,6 +311,12 @@
+   raw_ptr<views::Label> empty_state_label_ = nullptr;
+   raw_ptr<views::MdTextButton> empty_show_all_button_ = nullptr;
+ 
++  // Footer active HLS recording / download bar.
++  raw_ptr<views::View> hls_activity_bar_ = nullptr;
++  raw_ptr<PanelRecordingDot> hls_recording_dot_ = nullptr;
++  raw_ptr<views::Label> hls_activity_label_ = nullptr;
++  raw_ptr<views::MdTextButton> hls_stop_button_ = nullptr;
++
+   raw_ptr<views::Label> status_label_ = nullptr;
+   raw_ptr<views::MdTextButton> hls_format_button_ = nullptr;
+   raw_ptr<views::MdTextButton> select_all_button_ = nullptr;
+@@ -256,11 +353,23 @@
+   std::deque<ThumbnailFetchRequest> thumbnail_queue_;
+   size_t active_thumbnail_fetches_ = 0;
+ 
+-  // Batch download feedback & optional system FFmpeg path for HLS -> MP4.
++  // HLS playlist probing and FFmpeg video-frame thumbnail extraction state.
++  std::unordered_map<std::string, HlsProbeEntry> hls_probe_cache_;
++  std::unordered_map<std::string, std::unique_ptr<network::SimpleURLLoader>>
++      inflight_hls_probes_;
++  size_t hls_probes_attempted_ = 0;
++
++  std::unordered_set<std::string> queued_or_inflight_hls_thumbs_;
++  std::deque<HlsThumbnailRequest> hls_thumbnail_queue_;
++  std::unordered_map<int, std::unique_ptr<network::SimpleURLLoader>>
++      inflight_hls_thumb_loaders_;
++  int next_hls_thumb_fetch_id_ = 1;
++  size_t active_hls_thumb_fetches_ = 0;
++  size_t hls_thumbs_attempted_ = 0;
++
++  // Batch download feedback.
+   ActiveBatch active_batch_;
+   std::u16string transient_status_;
+-  base::FilePath ffmpeg_path_;
+-  bool rewrap_hls_to_mp4_ = false;
+ 
+   base::WeakPtrFactory<PageMediaSidePanelView> weak_factory_{this};
+ };
