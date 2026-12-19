@@ -14,7 +14,7 @@
  constexpr char kMobileKey[] = "helium.mobile_preview";
  constexpr char kRefreshKey[] = "helium.auto_refresh_seconds";
  constexpr char kJitterKey[] = "helium.refresh_jitter";
-@@ -326,10 +333,17 @@ void PaneSettings::RefreshImpl(bool from
+@@ -339,10 +346,17 @@ void PaneSettings::RefreshImpl(bool from
    }
  }
  
@@ -107,7 +107,7 @@
    }
    return tab;
  }
-@@ -229,7 +201,26 @@ StartupTabs PinnedTabCodec::ReadPinnedTa
+@@ -229,7 +201,31 @@ StartupTabs PinnedTabCodec::ReadPinnedTa
  
    StartupTabs results;
  
@@ -122,6 +122,11 @@
 +         helium_pins::PinList::FromPref(saved_tabs)) {
 +      StartupTab tab(pin.url, StartupTab::Type::kPinned);
 +      tab.pane_extra_data = pin.pane_settings;
++      if (!pin.container_id.empty()) {
++        tab.storage_partition_config =
++            containers::GetStoragePartitionConfigForContainerSpecifier(
++                profile, containers::ContainerId(pin.container_id));
++      }
 +      if (!pin.split.empty()) {
 +        tab.pinned_split_id = pin.split;
 +        tab.pinned_split_visual_data = pin.split_visual_data;

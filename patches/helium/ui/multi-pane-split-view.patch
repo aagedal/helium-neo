@@ -331,7 +331,7 @@
    }
  
    // Do this before updating InfoBarContainer as the InfoBarContainer may
-@@ -3783,7 +3782,7 @@ void BrowserView::OnSplitTabChanged(cons
+@@ -3789,7 +3788,7 @@ void BrowserView::OnSplitTabChanged(cons
            browser_->GetTabStripModel()->GetActiveTab();
  
        if (active_tab->GetSplit() == change.split_id) {
@@ -340,7 +340,7 @@
        }
        break;
      }
-@@ -4648,6 +4647,9 @@ void BrowserView::ShowSplitView(bool foc
+@@ -4654,6 +4653,9 @@ void BrowserView::ShowSplitView(bool foc
  
    std::vector<tabs::TabInterface*> split_tabs = split_data->ListTabs();
  
@@ -350,7 +350,7 @@
    for (size_t i = 0; tabs::TabInterface* tab : split_tabs) {
      multi_contents_view_->SetWebContentsAtIndex(tab->GetContents(), i++);
    }
-@@ -4697,7 +4699,13 @@ void BrowserView::UpdateActiveTabInSplit
+@@ -4703,7 +4705,13 @@ void BrowserView::UpdateActiveTabInSplit
    // However, there are cases where inactive tab can be activated without a
    // focus change e.g. using tab shortcuts and in these cases update focus.
    if (GetWidget()->IsActive() &&
@@ -365,7 +365,7 @@
      multi_contents_view_->GetActiveContentsView()->RequestFocus();
    }
  }
-@@ -4707,8 +4715,10 @@ bool BrowserView::IsTabChangeInSplitView
+@@ -4713,8 +4721,10 @@ bool BrowserView::IsTabChangeInSplitView
    return multi_contents_view_->IsInSplitView() &&
           multi_contents_view_->GetActiveContentsView()->web_contents() ==
               old_contents &&
@@ -378,7 +378,7 @@
  }
  
  void BrowserView::UpdateTabModalDialogHost() {
-@@ -4754,12 +4764,13 @@ void BrowserView::MaybeUpdateStoredFocus
+@@ -4760,12 +4770,13 @@ void BrowserView::MaybeUpdateStoredFocus
  }
  
  std::vector<ContentsWebView*> BrowserView::GetAllVisibleContentsWebViews() {
@@ -398,7 +398,7 @@
    }
    return contents_views;
  }
-@@ -5817,7 +5828,8 @@ bool BrowserView::MaybeUpdateSplitView(c
+@@ -5823,7 +5834,8 @@ bool BrowserView::MaybeUpdateSplitView(c
    if (updated_state) {
      split_tabs::SplitTabData* split_data =
          browser_->GetTabStripModel()->GetSplitData(new_tab->GetSplit().value());

@@ -54,7 +54,7 @@
    TabGroupModel* group_model() const { return group_model_.get(); }
 --- a/chrome/browser/ui/views/frame/browser_view.cc
 +++ b/chrome/browser/ui/views/frame/browser_view.cc
-@@ -2811,6 +2811,17 @@ void BrowserView::TabDraggingStatusChang
+@@ -2817,6 +2817,17 @@ void BrowserView::TabDraggingStatusChang
  #endif
  }
  
@@ -72,7 +72,7 @@
  TabDragTarget* BrowserView::GetTabDragTarget(
      const gfx::Point& point_in_screen) {
    // Tabs dragged from other windows reveal the tab strip like the cursor does.
-@@ -2832,8 +2843,8 @@ TabDragTarget* BrowserView::GetTabDragTa
+@@ -2838,8 +2849,8 @@ TabDragTarget* BrowserView::GetTabDragTa
        return target;
      }
    }
@@ -83,7 +83,7 @@
      return nullptr;
    }
    if (!multi_contents_view_->GetBoundsInScreen().Contains(point_in_screen)) {
-@@ -3641,12 +3652,18 @@ void BrowserView::PreHandleDragUpdate(co
+@@ -3647,12 +3658,18 @@ void BrowserView::PreHandleDragUpdate(co
      // is in a split.
      const bool is_in_split_view =
          browser_->GetTabStripModel()->GetActiveTab()->IsSplit();

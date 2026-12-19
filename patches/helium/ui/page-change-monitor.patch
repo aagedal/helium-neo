@@ -2174,7 +2174,16 @@
    full_height = enabled && full_height;
    if (mobile_enabled_ == enabled && mobile_full_height_ == full_height) {
      return;
-@@ -113,24 +191,139 @@ void PaneSettings::SetRefreshSeconds(int
+@@ -109,28 +187,156 @@ void PaneSettings::SetMobileEnabled(bool
+ }
+ 
+ void PaneSettings::SetRefreshSeconds(int seconds) {
+-  if (!IsValidAutoRefreshInterval(seconds) || seconds == refresh_seconds_) {
++  if (!IsValidAutoRefreshInterval(seconds)) {
++    return;
++  }
++  refresh_paused_by_beforeunload_ = false;
++  if (seconds == refresh_seconds_) {
      return;
    }
    refresh_timer_.Stop();
@@ -2199,15 +2208,15 @@
 +void PaneSettings::SetRefreshJitter(bool enabled) {
 +  if (refresh_jitter_ == enabled) {
 +    return;
-   }
++  }
 +  refresh_jitter_ = enabled;
 +  RefreshQueue::Get().Cancel(this);
 +  refresh_queued_ = false;
 +  ScheduleRefresh();
-   Save();
-   changed_callbacks_.Notify();
- }
- 
++  Save();
++  changed_callbacks_.Notify();
++}
++
 +void PaneSettings::SetMonitorSelector(std::string selector) {
 +  if (selector.size() > 2048 || selector == monitor_selector_) {
 +    return;
@@ -2216,11 +2225,11 @@
 +  if (monitor_selector_.empty()) {
 +    monitor_screenshot_ = false;
 +    monitor_pdf_ = false;
-+  }
-+  Save();
-+  changed_callbacks_.Notify();
-+}
-+
+   }
+   Save();
+   changed_callbacks_.Notify();
+ }
+ 
 +void PaneSettings::SetMonitorExports(bool screenshot, bool pdf) {
 +  monitor_screenshot_ = !monitor_selector_.empty() && screenshot;
 +  monitor_pdf_ = !monitor_selector_.empty() && pdf;
@@ -2253,7 +2262,16 @@
 +  ReleaseRefreshSlot();
 +}
 +
++void PaneSettings::BeforeUnloadDialogCancelled() {
++  refresh_paused_by_beforeunload_ = true;
++  ReleaseRefreshSlot();
++}
++
 +void PaneSettings::DidFinishNavigation(content::NavigationHandle* handle) {
++  if (handle->IsInPrimaryMainFrame() && !handle->IsSameDocument() &&
++      handle->HasCommitted()) {
++    refresh_paused_by_beforeunload_ = false;
++  }
 +  if (!owns_refresh_slot_ || !handle->IsInPrimaryMainFrame() ||
 +      handle->IsSameDocument() ||
 +      (!handle->HasCommitted() && !handle->IsErrorPage())) {
@@ -2283,9 +2301,9 @@
 +  ScheduleRefresh();
    const auto* entry = web_contents()->GetController().GetLastCommittedEntry();
 -  if (web_contents()->IsLoading() || web_contents()->IsCrashed() || !entry ||
-+  if (owns_refresh_slot_ || refresh_blocked_ || web_contents()->IsLoading() ||
-+      web_contents()->IsCrashed() || web_contents()->NeedToFireBeforeUnload() ||
-+      !entry ||
++  if (owns_refresh_slot_ || refresh_blocked_ ||
++      refresh_paused_by_beforeunload_ || web_contents()->IsLoading() ||
++      web_contents()->IsCrashed() || !entry ||
        !entry->GetURL().SchemeIsHTTPOrHTTPS() || entry->GetHasPostData() ||
 +      !web_contents()->GetPrimaryMainFrame()->IsRenderFrameLive() ||
        web_contents()->GetController().NeedsReload() ||
@@ -2318,7 +2336,7 @@
  }
  
  void PaneSettings::Save() {
-@@ -146,11 +339,12 @@ void PaneSettings::Save() {
+@@ -146,11 +352,12 @@ void PaneSettings::Save() {
    if (!service) {
      return;
    }
@@ -2336,7 +2354,7 @@
  }
  
  base::CallbackListSubscription PaneSettings::RegisterChanged(
-@@ -207,10 +401,10 @@ void PaneSettings::ApplyMobileEmulation(
+@@ -207,10 +414,10 @@ void PaneSettings::ApplyMobileEmulation(
      form_factors.Append("Mobile");
      metadata.Set("formFactors", std::move(form_factors));
      base::DictValue identity;
@@ -2351,7 +2369,7 @@
      identity.Set("platform", "Linux armv81");
      identity.Set("userAgentMetadata", std::move(metadata));
      SendCommand("Emulation.setUserAgentOverride", std::move(identity));
-@@ -290,6 +484,9 @@ bool PaneSettings::MayAttachToURL(const
+@@ -290,6 +497,9 @@ bool PaneSettings::MayAttachToURL(const
  
  void PaneSettings::WebContentsDestroyed() {
    refresh_timer_.Stop();
@@ -2361,6 +2379,14 @@
    mobile_enabled_ = false;
    Detach();
  }
+@@ -301,6 +511,7 @@ void PaneSettings::RenderFrameCreated(co
+ }
+ 
+ void PaneSettings::PrimaryPageChanged(content::Page& page) {
++  refresh_paused_by_beforeunload_ = false;
+   ApplyMobileEmulation();
+ }
+ }  // namespace tabs
 --- a/chrome/browser/ui/tabs/pane_settings.h
 +++ b/chrome/browser/ui/tabs/pane_settings.h
 @@ -9,7 +9,9 @@
@@ -2373,7 +2399,7 @@
  #include "base/timer/timer.h"
  #include "base/values.h"
  #include "chrome/browser/ui/tabs/pane_settings_geometry.h"
-@@ -39,9 +41,22 @@ class PaneSettings : public content::Web
+@@ -39,9 +41,23 @@ class PaneSettings : public content::Web
    bool mobile_enabled() const { return mobile_enabled_; }
    bool mobile_full_height() const { return mobile_full_height_; }
    int refresh_seconds() const { return refresh_seconds_; }
@@ -2394,10 +2420,11 @@
 +  void SetRefreshBlocked(bool blocked) { refresh_blocked_ = blocked; }
 +  void DidStopLoading() override;
 +  void DidFinishNavigation(content::NavigationHandle* handle) override;
++  void BeforeUnloadDialogCancelled() override;
    void SetPreviewBounds(int width, int height);
    base::CallbackListSubscription RegisterChanged(
        base::RepeatingClosure callback);
-@@ -60,6 +75,10 @@ class PaneSettings : public content::Web
+@@ -60,6 +76,10 @@ class PaneSettings : public content::Web
    void ApplyMobileEmulation(bool metrics_only = false);
    void SendCommand(const char* method, base::DictValue params);
    void Refresh();
@@ -2408,13 +2435,14 @@
    void Save();
    void Detach();
  
-@@ -70,8 +89,18 @@ class PaneSettings : public content::Web
+@@ -70,8 +90,19 @@ class PaneSettings : public content::Web
    double preview_scale_ = 1.0;
    int next_command_id_ = 0;
    scoped_refptr<content::DevToolsAgentHost> agent_host_;
 -  base::RepeatingTimer refresh_timer_;
 +  bool refresh_jitter_ = false;
 +  bool refresh_blocked_ = false;
++  bool refresh_paused_by_beforeunload_ = false;
 +  bool owns_refresh_slot_ = false;
 +  bool refresh_queued_ = false;
 +  int refresh_failures_ = 0;
@@ -2713,7 +2741,7 @@
      settings->SetRefreshSeconds(seconds);
      std::map<std::string, std::string> data;
      PaneSettings::PopulateExtraData(web_contents(), &data);
-@@ -183,4 +186,94 @@ TEST_F(PaneSettingsTest, MobileModesAndR
+@@ -183,4 +186,125 @@ TEST_F(PaneSettingsTest, MobileModesAndR
    EXPECT_FALSE(settings->mobile_full_height());
  }
  
@@ -2805,6 +2833,37 @@
 +  EXPECT_EQ(second.count, 0);
 +  task_environment()->FastForwardBy(base::Milliseconds(250));
 +  EXPECT_EQ(second.count, 1);
++}
++
++TEST_F(PaneSettingsTest, BeforeUnloadCancelPausesUntilNavigationOrReselect) {
++  ReloadCounter counter(web_contents());
++  auto* settings = PaneSettings::GetOrCreate(web_contents());
++  settings->SetRefreshSeconds(5);
++  task_environment()->FastForwardBy(base::Seconds(5));
++  EXPECT_EQ(counter.count, 1);
++  content::NavigationSimulator::CreateFromPending(
++      web_contents()->GetController())
++      ->Commit();
++
++  settings->BeforeUnloadDialogCancelled();
++  task_environment()->FastForwardBy(base::Seconds(15));
++  EXPECT_EQ(counter.count, 1);
++
++  NavigateAndCommit(GURL("https://example.test/next"));
++  EXPECT_EQ(counter.count, 2);
++  task_environment()->FastForwardBy(base::Seconds(5));
++  EXPECT_EQ(counter.count, 3);
++  content::NavigationSimulator::CreateFromPending(
++      web_contents()->GetController())
++      ->Commit();
++
++  settings->BeforeUnloadDialogCancelled();
++  task_environment()->FastForwardBy(base::Seconds(10));
++  EXPECT_EQ(counter.count, 3);
++
++  settings->SetRefreshSeconds(5);
++  task_environment()->FastForwardBy(base::Seconds(5));
++  EXPECT_EQ(counter.count, 4);
 +}
 +
  }  // namespace tabs

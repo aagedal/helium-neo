@@ -1,0 +1,113 @@
+--- a/chrome/browser/ui/views/helium/command_bar_view.cc
++++ b/chrome/browser/ui/views/helium/command_bar_view.cc
+@@ -685,6 +685,7 @@ void CommandBarView::ContentsChanged(vie
+   user_text_ = new_contents;
+   user_edited_ = true;
+   user_moved_selection_ = false;
++  selection_populated_text_ = false;
+   StartQuery();
+ }
+ 
+@@ -725,7 +726,7 @@ bool CommandBarView::HandleKeyEvent(view
+         index = (*selected_index_ + entries_.size() - 1) % entries_.size();
+       }
+       user_moved_selection_ = true;
+-      SetSelectedIndex(index);
++      SetSelectedIndex(index, /*update_textfield=*/true);
+       return true;
+     }
+     case ui::VKEY_RETURN:
+@@ -1152,7 +1153,39 @@ void CommandBarView::RebuildRows() {
+   }
+ }
+ 
+-void CommandBarView::SetSelectedIndex(std::optional<size_t> index) {
++std::u16string CommandBarView::GetEditableTextForEntry(
++    const Entry& entry) const {
++  if (tabs::TabInterface* tab = entry.tab.Get()) {
++    const GURL url = ShownUrl(tab->GetContents());
++    if (url.is_valid() && !IsNewTabPageUrl(url)) {
++      return base::UTF8ToUTF16(url.spec());
++    }
++    return std::u16string();
++  }
++  if (entry.archived_tab_id && entry.favicon_url.is_valid()) {
++    return base::UTF8ToUTF16(entry.favicon_url.spec());
++  }
++  if (entry.match) {
++    if (!entry.match->fill_into_edit.empty()) {
++      if (!bang_keyword_.empty() &&
++          AutocompleteMatch::IsSearchType(entry.match->type)) {
++        const std::u16string prefix = base::StrCat({bang_keyword_, u" "});
++        if (!base::StartsWith(entry.match->fill_into_edit, prefix,
++                              base::CompareCase::INSENSITIVE_ASCII)) {
++          return base::StrCat({prefix, entry.match->fill_into_edit});
++        }
++      }
++      return entry.match->fill_into_edit;
++    }
++    if (entry.match->destination_url.is_valid()) {
++      return base::UTF8ToUTF16(entry.match->destination_url.spec());
++    }
++  }
++  return std::u16string();
++}
++
++void CommandBarView::SetSelectedIndex(std::optional<size_t> index,
++                                      bool update_textfield) {
+   selected_index_ = index;
+   for (size_t i = 0; i < rows_.size(); ++i) {
+     rows_[i]->SetSelected(index == i);
+@@ -1167,7 +1200,30 @@ void CommandBarView::SetSelectedIndex(st
+       : switches_tab   ? omnibox::kTabIcon
+                        : vector_icons::kSearchIcon,
+       kColorOmniboxResultsIcon, 20));
+-  ApplyInlineAutocompletion();
++  if (update_textfield) {
++    std::u16string text;
++    if (index && *index < entries_.size()) {
++      text = GetEditableTextForEntry(entries_[*index]);
++    }
++    if (!text.empty()) {
++      selection_populated_text_ = true;
++      if (textfield_->GetText() != text) {
++        textfield_->SetText(text);
++      }
++      textfield_->SetSelectedRange(gfx::Range(text.size(), text.size()));
++      return;
++    }
++    selection_populated_text_ = false;
++    if (textfield_->GetText() != user_text_) {
++      textfield_->SetText(user_text_);
++      textfield_->SetSelectedRange(
++          gfx::Range(user_text_.size(), user_text_.size()));
++    }
++    return;
++  }
++  if (!selection_populated_text_) {
++    ApplyInlineAutocompletion();
++  }
+ }
+ 
+ void CommandBarView::ToggleQrCode() {
+--- a/chrome/browser/ui/views/helium/command_bar_view.h
++++ b/chrome/browser/ui/views/helium/command_bar_view.h
+@@ -137,7 +137,9 @@ class CommandBarView : public views::Vie
+   void StartQuery();
+   void RebuildEntries();
+   void RebuildRows();
+-  void SetSelectedIndex(std::optional<size_t> index);
++  void SetSelectedIndex(std::optional<size_t> index,
++                        bool update_textfield = false);
++  std::u16string GetEditableTextForEntry(const Entry& entry) const;
+   // Shows or hides a QR code for the current page, for opening it on a phone.
+   void ToggleQrCode();
+   // Shows which site a bang or keyword search will go to.
+@@ -213,6 +215,7 @@ class CommandBarView : public views::Vie
+   bool just_deleted_text_ = false;
+   bool user_edited_ = false;
+   bool user_moved_selection_ = false;
++  bool selection_populated_text_ = false;
+   bool dismissed_ = false;
+ 
+   std::vector<Entry> entries_;

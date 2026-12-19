@@ -563,3 +563,5 @@ helium/ui/neo-onboarding-branding.patch
 helium/ui/split-tab-bar-modifier-drop.patch
 helium/core/neo-pinned-tab-navigation.patch
 helium/ui/page-media-sidebar.patch
+helium/ui/page-media-hls.patch
+helium/ui/command-bar-selection-populate.patch
