@@ -238,24 +238,37 @@
            }
          }
          return true;
-@@ -327,6 +439,34 @@ size_t ArchivedTabsService::ArchiveInact
+@@ -312,6 +424,7 @@ size_t ArchivedTabsService::ArchiveInact
+ 
+   base::AutoReset<bool> batch_guard(&archiving_batch_, true);
+   base::AutoReset<size_t> count_guard(&batch_archived_count_, 0);
++  std::map<TabStripModel*, std::map<std::string, int>> unpinned_counts_by_strip;
+   for (tabs::TabHandle handle : candidates) {
+     tabs::TabInterface* tab = handle.Get();
+     if (!tab) {
+@@ -327,6 +440,40 @@ size_t ArchivedTabsService::ArchiveInact
        continue;
      }
  
 +    // Never archive the last remaining unpinned tab (or half-close the last
-+    // remaining split view) in any Space.
++    // remaining split view) in any Space. Precompute per-Space unpinned counts
++    // once per window instead of rescanning the tab strip per candidate.
 +    std::string space_id;
-+    if (helium_spaces::HasSpaces(browser)) {
++    const bool has_spaces = helium_spaces::HasSpaces(browser);
++    if (has_spaces) {
 +      space_id = helium_spaces::GetTabSpaceId(tab);
-+      int unpinned_in_space = 0;
-+      for (int i = 0; i < tab_strip->count(); ++i) {
-+        tabs::TabInterface* other = tab_strip->GetTabAtIndex(i);
-+        if (other && !other->IsPinned() &&
-+            !pending_archives_.contains(other->GetContents()) &&
-+            helium_spaces::GetTabSpaceId(other) == space_id) {
-+          ++unpinned_in_space;
++      auto [counts_it, inserted] =
++          unpinned_counts_by_strip.try_emplace(tab_strip);
++      if (inserted) {
++        for (int i = 0; i < tab_strip->count(); ++i) {
++          tabs::TabInterface* other = tab_strip->GetTabAtIndex(i);
++          if (other && !other->IsPinned() &&
++              !pending_archives_.contains(other->GetContents())) {
++            ++counts_it->second[helium_spaces::GetTabSpaceId(other)];
++          }
 +        }
 +      }
++      const int unpinned_in_space = counts_it->second[space_id];
 +      int unit_size = 1;
 +      if (const std::optional<split_tabs::SplitTabId> split_id =
 +              tab->GetSplit();
@@ -268,6 +281,7 @@
 +      if (unpinned_in_space <= unit_size) {
 +        continue;
 +      }
++      counts_it->second[space_id] -= unit_size;
 +    }
 +
      std::vector<tabs::TabInterface*> unit_tabs;

@@ -637,7 +637,7 @@
        let m;
 --- /dev/null
 +++ b/chrome/browser/ui/views/side_panel/page_media/page_media_hls.cc
-@@ -0,0 +1,843 @@
+@@ -0,0 +1,849 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -903,7 +903,7 @@
 +  }
 +  int exit_code = -1;
 +  if (!process.WaitForExitWithTimeout(kFfmpegTimeout, &exit_code)) {
-+    process.Terminate(/*exit_code=*/1, /*wait=*/false);
++    process.Terminate(/*exit_code=*/1, /*wait=*/true);
 +    if (exit_code_out) {
 +      *exit_code_out = -2;
 +    }
@@ -1061,6 +1061,7 @@
 +  double pending_duration = 0.0;
 +  std::optional<HlsByteRange> pending_byte_range;
 +  int64_t next_implicit_offset = 0;
++  GURL last_byte_range_url;
 +
 +  const std::vector<std::string_view> lines = base::SplitStringPiece(
 +      content, "\n", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL);
@@ -1218,6 +1219,12 @@
 +
 +    if (has_pending_extinf || saw_extm3u) {
 +      if (resolved.is_valid() && resolved.SchemeIsHTTPOrHTTPS()) {
++        if (!pending_byte_range ||
++            (last_byte_range_url.is_valid() &&
++             last_byte_range_url != resolved)) {
++          next_implicit_offset = 0;
++        }
++        last_byte_range_url = pending_byte_range ? resolved : GURL();
 +        HlsSegment seg;
 +        seg.url = resolved;
 +        seg.duration_seconds = has_pending_extinf ? pending_duration : 0.0;
@@ -1462,11 +1469,10 @@
 +  }
 +
 +  // Some older FFmpeg builds require explicit ADTS-to-ASC conversion when
-+  // copying AAC audio from MPEG-TS into MP4.
++  // copying AAC audio from MPEG-TS into MP4 (both muxed and separate audio).
 +  base::DeleteFile(output_mp4);
-+  if (audio_input.empty() &&
-+      RunFfmpegRemuxCommand(ffmpeg_path, video_input, base::FilePath(),
-+                            output_mp4, /*use_aac_bsf=*/true, &exit_code)) {
++  if (RunFfmpegRemuxCommand(ffmpeg_path, video_input, audio_input, output_mp4,
++                            /*use_aac_bsf=*/true, &exit_code)) {
 +    return true;
 +  }
 +

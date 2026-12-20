@@ -940,7 +940,18 @@
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
  #include "chrome/browser/ui/views/frame/browser_view.h"
  #include "chrome/browser/ui/views/helium/command_bar_commands.h"
-@@ -910,12 +915,22 @@ void CommandBarView::RebuildEntries() {
+@@ -902,24 +907,39 @@ void CommandBarView::RebuildEntries() {
+   // Autocomplete matches that open a page that is already open in a tab
+   // switch to that tab instead.
+   std::vector<std::pair<GURL, tabs::TabHandle>> open_urls;
++  std::vector<std::pair<GURL, tabs::TabHandle>> other_open_urls;
+   for (BrowserWindowInterface* window : GetAllBrowserWindowInterfaces()) {
+     if (window->GetProfile() != browser_->GetProfile()) {
+       continue;
+     }
+     TabStripModel* tab_strip = window->GetTabStripModel();
+     for (int i = 0; i < tab_strip->count(); ++i) {
+       tabs::TabInterface* tab = tab_strip->GetTabAtIndex(i);
        if (window == browser_.get() && tab == tab_strip->GetActiveTab()) {
          continue;
        }
@@ -957,13 +968,19 @@
 +      // Prefer tabs in this window's active Space when matching open URLs.
 +      if (window == browser_.get() &&
 +          helium_spaces::IsTabInActiveSpace(tab_strip, tab)) {
-+        open_urls.insert(open_urls.begin(), std::move(item));
-+      } else {
 +        open_urls.push_back(std::move(item));
++      } else {
++        other_open_urls.push_back(std::move(item));
 +      }
      }
    }
++  open_urls.reserve(open_urls.size() + other_open_urls.size());
++  for (auto& item : other_open_urls) {
++    open_urls.push_back(std::move(item));
++  }
  
+   std::vector<Entry> match_entries;
+   std::optional<Entry> default_entry;
 @@ -1280,6 +1295,14 @@ void CommandBarView::OpenEntry(size_t in
      Dismiss();
      return;

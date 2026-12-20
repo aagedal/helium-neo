@@ -1952,7 +1952,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_HELIUM_WINDOW_SPACES_CONTROLLER_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/helium_window_spaces_controller.cc
-@@ -0,0 +1,927 @@
+@@ -0,0 +1,935 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -2391,11 +2391,19 @@
 +        }
 +        if (!is_restoring && !tab->IsPinned() &&
 +            !tab_ctrl->container_override().has_value() && !changed) {
-+          const std::string actual_cid =
-+              GetWebContentsContainerId(tab->GetContents());
-+          if (actual_cid != GetTabContainerId(tab) &&
-+              (actual_cid.empty() || service_->FindContainer(actual_cid))) {
-+            tab_ctrl->SetContainerOverride(actual_cid);
++          // Extension pages intentionally use the Default StoragePartition so
++          // do not adopt "" as a permanent override that defeats rebinding if
++          // the tab later navigates to a web URL.
++          content::WebContents* const wc = tab->GetContents();
++          const bool is_extension_page =
++              wc && (wc->GetVisibleURL().SchemeIs("chrome-extension") ||
++                     wc->GetLastCommittedURL().SchemeIs("chrome-extension"));
++          if (!is_extension_page) {
++            const std::string actual_cid = GetWebContentsContainerId(wc);
++            if (actual_cid != GetTabContainerId(tab) &&
++                (actual_cid.empty() || service_->FindContainer(actual_cid))) {
++              tab_ctrl->SetContainerOverride(actual_cid);
++            }
 +          }
 +        }
 +        if (changed) {

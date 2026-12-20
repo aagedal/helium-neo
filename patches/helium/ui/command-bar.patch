@@ -597,7 +597,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_HELIUM_COMMAND_BAR_VIEW_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/helium/command_bar_view.cc
-@@ -0,0 +1,1632 @@
+@@ -0,0 +1,1643 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1376,6 +1376,18 @@
 +    RebuildEntries();
 +    return;
 +  }
++  if (IsBangQuery()) {
++    const std::u16string lowered = base::i18n::ToLower(text);
++    const TemplateURL* bang =
++        TemplateURLServiceFactory::GetForProfile(browser_->GetProfile())
++            ->GetTemplateURLForKeyword(lowered);
++    const bool in_keyword_mode = bang && bang->bang_id() > 0;
++    bang_keyword_ = in_keyword_mode ? lowered : std::u16string();
++    bare_bang_ = in_keyword_mode;
++    autocomplete_controller_->Stop(AutocompleteStopReason::kClobbered);
++    RebuildEntries();
++    return;
++  }
 +
 +  GURL current_url;
 +  if (content::WebContents* contents =
@@ -1429,8 +1441,6 @@
 +  entries_.clear();
 +  const std::u16string query(
 +      base::TrimWhitespace(user_text_, base::TRIM_ALL));
-+  std::vector<ScoredTab> tabs =
-+      GetTabs(user_edited_ ? query : std::u16string());
 +
 +  if (IsCommandQuery()) {
 +    entries_ = GetCommandEntries(query.substr(1), kMaxCommandEntries,
@@ -1442,7 +1452,7 @@
 +
 +  if (!user_edited_ || query.empty()) {
 +    // Without a query, list recently used tabs.
-+    for (const ScoredTab& scored : tabs) {
++    for (const ScoredTab& scored : GetTabs(std::u16string())) {
 +      if (entries_.size() == kMaxTabsWithoutQuery) {
 +        break;
 +      }
@@ -1483,6 +1493,7 @@
 +    }
 +  }
 +
++  std::vector<ScoredTab> tabs = GetTabs(query);
 +  // Autocomplete matches that open a page that is already open in a tab
 +  // switch to that tab instead.
 +  std::vector<std::pair<GURL, tabs::TabHandle>> open_urls;

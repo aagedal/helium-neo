@@ -620,7 +620,7 @@
    CreateAndAddUIOverlay();
    RequestRepaint(gfx::Rect());
  }
-@@ -210,17 +231,276 @@ void ScreenshotFlow::StartForRegionSelec
+@@ -210,17 +231,279 @@ void ScreenshotFlow::StartForRegionSelec
  void ScreenshotFlow::CaptureAndRunScreenshotCompleteCallback(
      ScreenshotCaptureResultCode result_code,
      gfx::Rect region) {
@@ -801,7 +801,7 @@
 +      timestamp_read_attempt_ = 0;
 +      view->GetRenderWidgetHost()->ForwardMouseEvent(event);
 +      source_timeout_.Start(
-+          FROM_HERE, base::Milliseconds(900),
++          FROM_HERE, base::Milliseconds(250),
 +          base::BindOnce(&ScreenshotFlow::ReadHoveredTimestamp, weak_this_,
 +                         timestamp_candidate_));
 +      return;
@@ -877,10 +877,13 @@
 +  if (!pending_capture_ || !pending_image_ || !source_ready_)
 +    return;
 +  if (!CaptureDocumentIsCurrent()) {
++    // The user navigated or the document changed after pixels and metadata
++    // were already captured; skip any remaining hover-tooltip wait instead of
++    // silently discarding the captured screenshot.
 +    LeaveTimestamp();
-+    pending_capture_.reset();
-+    pending_image_.reset();
-+    return;
++    timestamp_observation_started_ = true;
++    timestamp_observation_done_ = true;
++    ClearScreenshotHoverTargets(pending_sources_);
 +  }
 +  if (!timestamp_observation_started_) {
 +    timestamp_observation_started_ = true;

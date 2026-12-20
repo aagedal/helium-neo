@@ -58,6 +58,20 @@
      case IDC_NAME_WINDOW:
        PromptToNameWindow(browser_);
        break;
+@@ -1845,6 +1857,13 @@ void BrowserCommandController::TabGroupe
+   UpdateCommandsForTabStripStateChanged();
+ }
+ 
++void BrowserCommandController::OnSplitTabChanged(const SplitTabChange& change) {
++  if (change.type == SplitTabChange::Type::kAdded ||
++      change.type == SplitTabChange::Type::kRemoved) {
++    UpdateCommandsForTabStripStateChanged();
++  }
++}
++
+ void BrowserCommandController::OnTabBlockedStateChanged(
+     tabs::TabInterface* tab) {
+   PrintingStateChanged();
 @@ -3087,6 +3099,16 @@ void BrowserCommandController::UpdateCom
    command_updater_->UpdateCommandEnabled(
        IDC_HELIUM_NEW_SPLIT_PANE_ON_RIGHT,
@@ -75,6 +89,16 @@
    command_updater_->UpdateCommandEnabled(IDC_GROUP_UNGROUPED_TABS,
                                           CanGroupAllUngroupedTabs(browser_));
  
+--- a/chrome/browser/ui/browser_command_controller.h
++++ b/chrome/browser/ui/browser_command_controller.h
+@@ -160,6 +160,7 @@ class BrowserCommandController : public
+                               int index) override;
+   void OnTabBlockedStateChanged(tabs::TabInterface* tab) override;
+   void OnTabPinnedStateChanged(tabs::TabInterface* tab, int index) override;
++  void OnSplitTabChanged(const SplitTabChange& change) override;
+ 
+   // Overridden from TabRestoreServiceObserver:
+   void TabRestoreServiceChanged(sessions::TabRestoreService* service) override;
 --- a/chrome/browser/ui/browser_commands.cc
 +++ b/chrome/browser/ui/browser_commands.cc
 @@ -1942,6 +1942,33 @@ void NewSplitTab(BrowserWindowInterface*

@@ -279,7 +279,7 @@
        ":tab_menu",
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/page_change_monitor.cc
-@@ -0,0 +1,1027 @@
+@@ -0,0 +1,1032 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -534,10 +534,15 @@
 +}
 +
 +void PageChangeMonitor::ScheduleScan() {
-+  if (selector_.empty() || scanning_ || exports_pending_ || picking_ ||
++  if (selector_.empty() || scanning_ || picking_ ||
 +      web_contents()->IsLoading()) {
 +    return;
 +  }
++  if (exports_pending_) {
++    rescan_pending_ = true;
++    return;
++  }
++  rescan_pending_ = false;
 +  settle_timer_.Start(
 +      FROM_HERE, base::Milliseconds(750),
 +      base::BindOnce(&PageChangeMonitor::Scan, weak_factory_.GetWeakPtr()));
@@ -1282,7 +1287,7 @@
 +    status_ = Text(IDS_NEO_MONITOR_EXPORT_TIMEOUT);
 +  }
 +  UpdateBlocked();
-+  if (baseline_.empty() && !selector_.empty()) {
++  if ((baseline_.empty() || rescan_pending_) && !selector_.empty()) {
 +    ScheduleScan();
 +  }
 +}
@@ -1301,7 +1306,7 @@
 +                                    : IDS_NEO_MONITOR_EXPORTED);
 +    }
 +    UpdateBlocked();
-+    if (baseline_.empty() && !selector_.empty()) {
++    if ((baseline_.empty() || rescan_pending_) && !selector_.empty()) {
 +      ScheduleScan();
 +    }
 +  }
@@ -1309,7 +1314,7 @@
 +}  // namespace tabs
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/page_change_monitor.h
-@@ -0,0 +1,119 @@
+@@ -0,0 +1,120 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1415,6 +1420,7 @@
 +  std::u16string status_;
 +  bool has_change_ = false;
 +  bool scanning_ = false;
++  bool rescan_pending_ = false;
 +  bool picking_ = false;
 +  bool picker_poll_pending_ = false;
 +  int picker_generation_ = 0;
@@ -2399,7 +2405,7 @@
 +                 embedder_support::BuildUserAgentFromOSAndProduct(
 +                     "Linux; Android 10; K",
 +                     embedder_support::GetProductAndVersion() + " Mobile"));
-     identity.Set("platform", "Linux armv81");
+     identity.Set("platform", "Linux armv8l");
      identity.Set("userAgentMetadata", std::move(metadata));
      SendCommand("Emulation.setUserAgentOverride", std::move(identity));
 @@ -290,6 +497,9 @@ bool PaneSettings::MayAttachToURL(const

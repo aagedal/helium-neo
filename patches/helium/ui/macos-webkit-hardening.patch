@@ -312,7 +312,7 @@
  }
  - (WKWebView*)webView:(WKWebView*)webView
      createWebViewWithConfiguration:(WKWebViewConfiguration*)configuration
-@@ -341,10 +510,29 @@ bool IsStreamingURL(const GURL& url) {
+@@ -341,13 +510,35 @@ bool IsStreamingURL(const GURL& url) {
    if (!action.targetFrame &&
        ([action.request.URL.scheme isEqualToString:@"https"] ||
         [action.request.URL.scheme isEqualToString:@"http"])) {
@@ -343,6 +343,12 @@
  - (void)webView:(WKWebView*)webView
      didFinishNavigation:(WKNavigation*)navigation {
    VLOG(1) << "WebKit streaming navigation finished";
++  _committedURL = webView.URL;
++  if (_navigationChanged)
++    _navigationChanged.Run();
+   _address.stringValue = webView.URL.absoluteString ?: @"";
+   if (_windowKey)
+     self.window.title =
 @@ -391,15 +579,36 @@ class StreamingTab : public base::Suppor
  
    void Open(const GURL& url) {

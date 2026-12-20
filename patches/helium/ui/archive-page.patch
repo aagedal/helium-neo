@@ -42,7 +42,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_HELIUM_PAGE_ARCHIVE_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/helium/page_archive.cc
-@@ -0,0 +1,890 @@
+@@ -0,0 +1,924 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -166,17 +166,22 @@
 +// in place. Large fixed elements, such as app layouts and dialogs, are kept.
 +constexpr char16_t kUnfixScript[] = uR"((() => {
 +  const attribute = 'data-helium-archive';
++  // Batch all style/geometry reads before writing attributes to avoid
++  // forcing repeated full-DOM layout recalculations.
++  const marks = [];
 +  for (const element of document.querySelectorAll('body *')) {
 +    const position = getComputedStyle(element).position;
 +    if (position === 'sticky') {
-+      element.setAttribute(attribute, 'static');
++      marks.push([element, 'static']);
 +    } else if (position === 'fixed') {
 +      const rect = element.getBoundingClientRect();
 +      if (rect.width && rect.height && rect.height <= innerHeight * 0.4) {
-+        element.setAttribute(attribute,
-+                             rect.top < innerHeight / 2 ? 'top' : 'hide');
++        marks.push([element, rect.top < innerHeight / 2 ? 'top' : 'hide']);
 +      }
 +    }
++  }
++  for (const [element, mode] of marks) {
++    element.setAttribute(attribute, mode);
 +  }
 +  // Constructed style sheets are not blocked by the page's CSP.
 +  const sheet = new CSSStyleSheet({media: 'print'});
@@ -360,20 +365,29 @@
 +// printed pages are untouched. Returns nullopt, keeping the original, if the
 +// file does not end in a classic cross-reference table as Chromium's PDFs do.
 +std::optional<std::string> AddArchiveProperties(std::string_view pdf,
-+                                                const ArchiveTarget& target) {
++                                                const GURL& target_url,
++                                                const std::u16string& target_title,
++                                                base::Time target_time) {
 +  const size_t startxref = pdf.rfind("startxref");
-+  const size_t trailer = pdf.rfind("trailer", startxref);
-+  if (startxref == std::string_view::npos ||
-+      trailer == std::string_view::npos) {
++  if (startxref == std::string_view::npos) {
 +    return std::nullopt;
 +  }
 +  const std::optional<size_t> previous =
 +      PdfNumber(pdf.substr(startxref + strlen("startxref")));
-+  const std::string_view trailer_dict =
-+      pdf.substr(trailer, startxref - trailer);
++  if (!previous || *previous >= startxref ||
++      !pdf.substr(*previous).starts_with("xref")) {
++    return std::nullopt;
++  }
++  const std::string_view xref_section =
++      pdf.substr(*previous, startxref - *previous);
++  const size_t rel_trailer = xref_section.rfind("trailer");
++  if (rel_trailer == std::string_view::npos) {
++    return std::nullopt;
++  }
++  const std::string_view trailer_dict = xref_section.substr(rel_trailer);
 +  const size_t size_key = trailer_dict.find("/Size");
 +  const size_t root_key = trailer_dict.find("/Root");
-+  if (!previous || size_key == std::string_view::npos ||
++  if (size_key == std::string_view::npos ||
 +      root_key == std::string_view::npos) {
 +    return std::nullopt;
 +  }
@@ -398,13 +412,13 @@
 +    }
 +  }
 +
-+  const GURL address = ArchiveAddress(target.url);
-+  std::u16string title = target.title;
++  const GURL address = ArchiveAddress(target_url);
++  std::u16string title = target_title;
 +  if (title.empty()) {
 +    title = base::UTF8ToUTF16(address.host());
 +  }
 +  base::Time::Exploded utc;
-+  target.time.UTCExplode(&utc);
++  target_time.UTCExplode(&utc);
 +  const std::string date = base::StringPrintf(
 +      "(D:%04d%02d%02d%02d%02d%02dZ)", utc.year, utc.month, utc.day_of_month,
 +      utc.hour, utc.minute, utc.second);
@@ -621,6 +635,20 @@
 +                     std::move(remote)));
 +}
 +
++void PdfPropertiesReady(const ArchiveTarget& target,
++                        scoped_refptr<base::RefCountedMemory> bytes) {
++  content::WebContents* web_contents = target.web_contents.get();
++  if (!web_contents || !bytes) {
++    return;
++  }
++  // The blob is created from a span over `bytes`; keep them alive until it
++  // exists.
++  const auto data = base::span(*bytes);
++  web_contents->GetBrowserContext()->CreateMemoryBackedBlob(
++      data, "application/pdf",
++      base::BindOnce(&PdfBlobReady, target, std::move(bytes)));
++}
++
 +void PdfPrinted(const ArchiveTarget& target,
 +                bool restore_layout,
 +                print_to_pdf::PdfPrintResult result,
@@ -634,18 +662,24 @@
 +    LOG(WARNING) << "Could not print page to PDF for the archive";
 +    return;
 +  }
-+  if (std::optional<std::string> updated = AddArchiveProperties(
-+          base::as_string_view(base::span(*bytes)), target)) {
-+    bytes = base::MakeRefCounted<base::RefCountedString>(std::move(*updated));
-+  } else {
-+    LOG(WARNING) << "Could not add document properties to the archive";
-+  }
-+  // The blob is created from a span over `bytes`; keep them alive until it
-+  // exists.
-+  const auto data = base::span(*bytes);
-+  web_contents->GetBrowserContext()->CreateMemoryBackedBlob(
-+      data, "application/pdf",
-+      base::BindOnce(&PdfBlobReady, target, std::move(bytes)));
++  base::ThreadPool::PostTaskAndReplyWithResult(
++      FROM_HERE, {base::TaskPriority::USER_VISIBLE},
++      base::BindOnce(
++          [](scoped_refptr<base::RefCountedMemory> raw_bytes,
++             GURL url,
++             std::u16string title,
++             base::Time time) -> scoped_refptr<base::RefCountedMemory> {
++            if (std::optional<std::string> updated = AddArchiveProperties(
++                    base::as_string_view(base::span(*raw_bytes)), url, title,
++                    time)) {
++              return base::MakeRefCounted<base::RefCountedString>(
++                  std::move(*updated));
++            }
++            LOG(WARNING) << "Could not add document properties to the archive";
++            return raw_bytes;
++          },
++          std::move(bytes), target.url, target.title, target.time),
++      base::BindOnce(&PdfPropertiesReady, target));
 +}
 +
 +// Returns a locale whose region decides the paper size, e.g. A4 or Letter.

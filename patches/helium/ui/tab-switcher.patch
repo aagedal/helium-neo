@@ -59,7 +59,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_HELIUM_TAB_SWITCHER_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/helium/tab_switcher.cc
-@@ -0,0 +1,338 @@
+@@ -0,0 +1,346 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -263,8 +263,10 @@
 +    const size_t first =
 +        std::min(position - std::min(position, visible / 2),
 +                 order.size() - visible);
++    visible_tabs_.clear();
 +    for (size_t i = first; i < first + visible; ++i) {
 +      tabs::TabInterface* tab = model->GetTabAtIndex(order[i]);
++      visible_tabs_.push_back(tab->GetHandle());
 +      cards_->AddChildView(std::make_unique<Card>(
 +          tab, i == position,
 +          base::BindRepeating(activate_, tab->GetHandle())));
@@ -290,6 +292,10 @@
 +    }
 +  }
 +
++  bool ShowsTab(tabs::TabHandle handle) const {
++    return std::ranges::contains(visible_tabs_, handle);
++  }
++
 +  base::WeakPtr<Bubble> GetWeakPtr() { return weak_factory_.GetWeakPtr(); }
 +
 +  // views::BubbleDialogDelegate:
@@ -312,6 +318,7 @@
 +
 +  base::RepeatingCallback<void(tabs::TabHandle)> activate_;
 +  std::unique_ptr<views::Widget> widget_;
++  std::vector<tabs::TabHandle> visible_tabs_;
 +  raw_ptr<views::View> cards_ = nullptr;
 +  raw_ptr<views::Label> footer_ = nullptr;
 +  base::WeakPtrFactory<Bubble> weak_factory_{this};
@@ -356,7 +363,8 @@
 +
 +void TabSwitcher::OnTabChangedAt(tabs::TabInterface* tab,
 +                                 TabChangeType change_type) {
-+  if (change_type == TabChangeType::kAll) {
++  if (change_type == TabChangeType::kAll && bubble_ && tab &&
++      bubble_->ShowsTab(tab->GetHandle())) {
 +    Refresh();
 +  }
 +}

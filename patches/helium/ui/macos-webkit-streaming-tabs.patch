@@ -237,7 +237,7 @@
    for (NSView* view in @[ toolbar, _webView, _status ]) {
      view.translatesAutoresizingMaskIntoConstraints = NO;
      [root addSubview:view];
-@@ -137,9 +205,23 @@ bool IsStreamingURL(const GURL& url) {
+@@ -137,9 +205,22 @@ bool IsStreamingURL(const GURL& url) {
    return self;
  }
  
@@ -253,7 +253,6 @@
 +  [_webView stopLoading];
 +  _webView.navigationDelegate = nil;
 +  _webView.UIDelegate = nil;
-+  [_webView loadHTMLString:@"" baseURL:nil];
 +}
  - (void)loadURL:(NSURL*)url {
    if (!url)

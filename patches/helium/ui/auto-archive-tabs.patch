@@ -1921,7 +1921,7 @@
    if (entry.command) {
      // Run once the overlay has closed, so commands that move focus, such as
      // find in page, keep it.
-@@ -1375,6 +1443,88 @@ std::vector<CommandBarView::ScoredTab> C
+@@ -1375,6 +1443,89 @@ std::vector<CommandBarView::ScoredTab> C
    return tabs;
  }
  
@@ -1963,6 +1963,10 @@
 +  std::vector<ScoredArchived> matches;
 +  for (const ArchivedTabsService::ArchivedTab& archived :
 +       archived_service->archived_tabs()) {
++    const int score = ScoreTab(terms, archived.title, archived.url);
++    if (score <= 0) {
++      continue;
++    }
 +    const GURL stripped = AutocompleteMatch::GURLToStrippedGURL(
 +        archived.url, input_, template_url_service, std::u16string(),
 +        /*keep_search_intent_params=*/true);
@@ -1971,10 +1975,7 @@
 +                              &std::pair<GURL, tabs::TabHandle>::first)) {
 +      continue;
 +    }
-+    const int score = ScoreTab(terms, archived.title, archived.url);
-+    if (score > 0) {
-+      matches.push_back({&archived, score});
-+    }
++    matches.push_back({&archived, score});
 +  }
 +  std::ranges::sort(matches, [](const ScoredArchived& a,
 +                                const ScoredArchived& b) {

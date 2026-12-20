@@ -24,7 +24,7 @@
    }
    int seconds = 0;
    if (auto it = data.find(kRefreshKey);
-@@ -71,21 +78,34 @@ void PaneSettings::RestoreFromExtraData(
+@@ -71,21 +78,38 @@ void PaneSettings::RestoreFromExtraData(
    }
  }
  
@@ -55,7 +55,11 @@
 +    if (entry && entry->GetURL().SchemeIsHTTPOrHTTPS() &&
 +        !entry->GetHasPostData() && !controller.NeedsReload() &&
 +        (!pending || !pending->GetHasPostData())) {
-+      web_contents()->GetController().Reload(content::ReloadType::NORMAL, true);
++      controller.Reload(content::ReloadType::NORMAL, true);
++    } else if (!entry && pending && pending->GetURL().SchemeIsHTTPOrHTTPS() &&
++               !pending->GetHasPostData()) {
++      controller.LoadURL(pending->GetURL(), pending->GetReferrer(),
++                         pending->GetTransitionType(), std::string());
 +    }
 +  }
  }
@@ -95,7 +99,7 @@
 +                                  "Linux; Android 10; K",
 +                                  embedder_support::GetProductAndVersion() +
 +                                      " Mobile"));
-+    identity.Set("platform", "Linux armv81");
++    identity.Set("platform", "Linux armv8l");
 +    identity.Set("userAgentMetadata", std::move(metadata));
 +    SendCommand("Emulation.setUserAgentOverride", std::move(identity));
 +  }
@@ -186,7 +190,7 @@
 +      "navigator.userAgent.includes(' Mobile ')"));
 +  EXPECT_EQ(true, content::EvalJs(mobile, "navigator.userAgentData.mobile"));
 +  EXPECT_EQ("Android", content::EvalJs(mobile, "navigator.userAgentData.platform"));
-+  EXPECT_EQ("Linux armv81", content::EvalJs(mobile, "navigator.platform"));
++  EXPECT_EQ("Linux armv8l", content::EvalJs(mobile, "navigator.platform"));
 +  EXPECT_EQ(true, content::EvalJs(mobile,
 +      "document.body.innerText.includes(' Mobile ') && "
 +      "document.body.innerText.includes('?1') && "

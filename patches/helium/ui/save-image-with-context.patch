@@ -3088,7 +3088,7 @@
 +                    .container = info.container,
 +                    .location = image->location,
 +                    .sidecar = image->sidecar,
-+                    .original_file = image->original_file,
++                    .original_file = std::move(image->original_file),
 +                    .keep_original = info.has_content_credentials};
 +  if (info.container == XmpContainer::kNone) {
 +    task.target = image->sidecar_for_other_formats ? Location::kSidecar

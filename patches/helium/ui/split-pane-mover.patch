@@ -85,7 +85,7 @@
  
 --- /dev/null
 +++ b/chrome/browser/ui/views/frame/split_pane_mover.cc
-@@ -0,0 +1,515 @@
+@@ -0,0 +1,516 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -545,7 +545,8 @@
 +
 +void SplitPaneMover::ShowIndicator(const gfx::Rect& bounds_in_screen) {
 +  views::Widget* const widget = multi_contents_view_->GetWidget();
-+  if (!widget) {
++  if (!widget || bounds_in_screen.IsEmpty()) {
++    HideIndicator();
 +    return;
 +  }
 +  if (!indicator_widget_) {
