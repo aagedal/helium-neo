@@ -410,8 +410,8 @@
    void UpdateFolderLabel();
    void FileSelected(const ui::SelectedFileInfo& file, int index) override;
    void FileSelectionCanceled() override;
-@@ -84,10 +94,14 @@ class ScreenshotCapturedBubble : public
-   void OnViewBlurred(views::View* view) override;
+@@ -85,10 +95,14 @@ class ScreenshotCapturedBubble : public
+   void OnViewIsDeleting(views::View* observed_view) override;
    void CopyrightLanguageChanged();
    void PreserveHDRChanged();
 +  // Returns the saved download, or null after it was removed.
@@ -428,7 +428,7 @@
  
    // Source details are frozen with the snapshot, never read from a later page.
    const image_editor::ScreenshotCaptureResult capture_;
-@@ -119,11 +133,9 @@ class ScreenshotCapturedBubble : public
+@@ -120,11 +134,9 @@ class ScreenshotCapturedBubble : public
    // Source, credit, description, alt text, and source record headings.
    std::vector<raw_ptr<views::Label>> metadata_headings_;
    raw_ptr<views::Checkbox> bundle_ = nullptr;
@@ -547,7 +547,15 @@
    set_close_on_deactivate(false);
    set_fixed_width(std::clamp(capture_.screen_bounds.width() - 32, 320, 940));
  }
-@@ -296,11 +332,6 @@ void ScreenshotCapturedBubble::Init() {
+@@ -128,7 +164,6 @@ ScreenshotCapturedBubble::~ScreenshotCap
+   metadata_tags_.clear();
+   metadata_headings_.clear();
+   bundle_ = nullptr;
+-  quick_save_ = nullptr;
+   folder_label_ = nullptr;
+   preserve_hdr_ = nullptr;
+   color_status_ = nullptr;
+@@ -326,11 +361,6 @@ void ScreenshotCapturedBubble::Init() {
    bundle_ = options->AddChildView(std::make_unique<views::Checkbox>(
        l10n_util::GetStringUTF16(IDS_NEO_CAPTURE_BUNDLE)));
    bundle_->SetChecked(prefs->GetBoolean(kScreenshotBundlePref));
@@ -559,7 +567,7 @@
    folder_label_ = AddLabel(options, std::u16string(), column_width_);
    folder_label_->SetSelectable(true);
    UpdateFolderLabel();
-@@ -411,9 +442,9 @@ void ScreenshotCapturedBubble::Init() {
+@@ -441,9 +471,9 @@ void ScreenshotCapturedBubble::Init() {
                            weak_factory_.GetWeakPtr()),
        l10n_util::GetStringUTF16(IDS_NEO_CAPTURE_COPY)));
    save_ = row->AddChildView(std::make_unique<views::MdTextButton>(
@@ -571,7 +579,7 @@
    save_->SetStyle(ui::ButtonStyle::kProminent);
  }
  
-@@ -629,23 +660,7 @@ void ScreenshotCapturedBubble::UpdateMet
+@@ -679,23 +709,7 @@ void ScreenshotCapturedBubble::UpdateMet
  }
  
  base::DictValue ScreenshotCapturedBubble::AutomaticFields() const {
@@ -596,7 +604,7 @@
  }
  
  base::DictValue ScreenshotCapturedBubble::UserFields() const {
-@@ -691,14 +706,6 @@ base::DictValue ScreenshotCapturedBubble
+@@ -741,14 +755,6 @@ base::DictValue ScreenshotCapturedBubble
    return user;
  }
  
@@ -611,7 +619,7 @@
  void ScreenshotCapturedBubble::UpdateFolderLabel() {
    if (!web_contents_)
      return;
-@@ -731,31 +738,46 @@ void ScreenshotCapturedBubble::FileSelec
+@@ -781,31 +787,46 @@ void ScreenshotCapturedBubble::FileSelec
        ->GetPrefs()->SetFilePath(kScreenshotDirectoryPref, file.path());
    UpdateFolderLabel();
    SizeToContents();
@@ -670,8 +678,8 @@
      return;
    }
    auto automatic = AutomaticFields();
-@@ -770,25 +792,13 @@ void ScreenshotCapturedBubble::SaveCaptu
-   if (format_user_selected_ || !(hdr_detected_ && preserve_hdr_->GetChecked()))
+@@ -821,25 +842,13 @@ void ScreenshotCapturedBubble::SaveCaptu
+   if (format_user_selected_)
      prefs->SetInteger(kScreenshotFormatPref, static_cast<int>(format));
    prefs->SetBoolean(kScreenshotBundlePref, bundle);
 -  prefs->SetBoolean(kScreenshotQuickSavePref, quick_save_->GetChecked());
@@ -697,7 +705,7 @@
    base::ThreadPool::PostTaskAndReplyWithResult(
        FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
        base::BindOnce(&CreateScreenshotExport,
-@@ -802,86 +812,111 @@ void ScreenshotCapturedBubble::SaveCaptu
+@@ -853,86 +862,113 @@ void ScreenshotCapturedBubble::SaveCaptu
  }
  
  void ScreenshotCapturedBubble::ExportReady(ScreenshotExport result) {
@@ -878,7 +886,9 @@
 -  status_->SetVisible(true);
 -  status_->SetText(l10n_util::GetStringUTF16(IDS_NEO_CAPTURE_READY));
 -  SizeToContents();
-+  GetWidget()->Close();
++  if (views::Widget* widget = GetWidget()) {
++    widget->Close();
++  }
  }
  
  BEGIN_METADATA(ScreenshotCapturedBubble)
@@ -975,7 +985,7 @@
 +++ b/chrome/browser/sharing_hub/sharing_hub_features.cc
 @@ -77,7 +77,6 @@ void RegisterProfilePrefs(PrefRegistrySi
    registry->RegisterBooleanPref(prefs::kDesktopSharingHubEnabled, true);
-   registry->RegisterIntegerPref(kScreenshotFormatPref, 0);
+   registry->RegisterIntegerPref(kScreenshotFormatPref, 1);
    registry->RegisterBooleanPref(kScreenshotBundlePref, false);
 -  registry->RegisterBooleanPref(kScreenshotQuickSavePref, true);
    registry->RegisterStringPref(kScreenshotCapturedByPref, "");

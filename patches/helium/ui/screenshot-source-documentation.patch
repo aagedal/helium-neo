@@ -3707,7 +3707,7 @@
  #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
  void RegisterProfilePrefs(PrefRegistrySimple* registry) {
    registry->RegisterBooleanPref(prefs::kDesktopSharingHubEnabled, true);
-+  registry->RegisterIntegerPref(kScreenshotFormatPref, 0);
++  registry->RegisterIntegerPref(kScreenshotFormatPref, 1);
 +  registry->RegisterBooleanPref(kScreenshotBundlePref, false);
 +  registry->RegisterBooleanPref(kScreenshotQuickSavePref, true);
 +  registry->RegisterStringPref(kScreenshotCapturedByPref, "");
@@ -4062,7 +4062,7 @@
 +}
 --- a/chrome/browser/ui/views/sharing_hub/screenshot/screenshot_captured_bubble.cc
 +++ b/chrome/browser/ui/views/sharing_hub/screenshot/screenshot_captured_bubble.cc
-@@ -3,242 +3,866 @@
+@@ -3,242 +3,917 @@
  // found in the LICENSE file.
  
  #include "chrome/browser/ui/views/sharing_hub/screenshot/screenshot_captured_bubble.h"
@@ -4210,6 +4210,36 @@
 +ScreenshotCapturedBubble::~ScreenshotCapturedBubble() {
 +  if (folder_dialog_)
 +    folder_dialog_->ListenerDestroyed();
++  // Detach focus observations and clear raw_ptrs to child views before
++  // RemoveAllChildViews() destroys them; otherwise member teardown of
++  // `focus_observations_` dereferences freed child views (UAF), and
++  // focus/blur notifications during teardown could touch destroyed labels.
++  focus_observations_.RemoveAllObservations();
++  details_status_ = nullptr;
++  candidates_ = nullptr;
++  format_ = nullptr;
++  copyright_language_ = nullptr;
++  source_preview_ = nullptr;
++  credit_preview_ = nullptr;
++  alt_preview_ = nullptr;
++  description_preview_ = nullptr;
++  record_preview_ = nullptr;
++  metadata_tags_.clear();
++  metadata_headings_.clear();
++  bundle_ = nullptr;
++  quick_save_ = nullptr;
++  folder_label_ = nullptr;
++  preserve_hdr_ = nullptr;
++  color_status_ = nullptr;
++  permalink_ = nullptr;
++  captured_by_ = nullptr;
++  account_ = nullptr;
++  published_ = nullptr;
++  post_text_ = nullptr;
++  alt_text_ = nullptr;
++  notes_ = nullptr;
++  status_ = nullptr;
++  save_ = nullptr;
 +  // Destroy child Textfields before views::TextfieldController base teardown.
 +  RemoveAllChildViews();
 +}
@@ -4694,12 +4724,22 @@
 -      image_view_->GetImage().GetRepresentation(1.0f).GetBitmap();
 -  const GURL data_url = GURL(webui::GetBitmapDataUrl(bitmap));
 +void ScreenshotCapturedBubble::PreserveHDRChanged() {
-+  if (web_contents_)
-+    Profile::FromBrowserContext(web_contents_->GetBrowserContext())
-+        ->GetPrefs()
-+        ->SetBoolean(kScreenshotPreserveHDRPref, preserve_hdr_->GetChecked());
-+  if (hdr_detected_ && preserve_hdr_->GetChecked())
-+    format_->SetSelectedIndex(static_cast<size_t>(ScreenshotFormat::kJpegXL));
++  if (web_contents_) {
++    auto* prefs =
++        Profile::FromBrowserContext(web_contents_->GetBrowserContext())
++            ->GetPrefs();
++    prefs->SetBoolean(kScreenshotPreserveHDRPref,
++                      preserve_hdr_->GetChecked());
++    if (hdr_detected_) {
++      if (preserve_hdr_->GetChecked()) {
++        format_->SetSelectedIndex(
++            static_cast<size_t>(ScreenshotFormat::kJpegXL));
++      } else if (!format_user_selected_) {
++        format_->SetSelectedIndex(
++            std::clamp(prefs->GetInteger(kScreenshotFormatPref), 0, 2));
++      }
++    }
++  }
 +  UpdateColorStatus();
 +  SizeToContents();
 +}
@@ -4707,12 +4747,17 @@
 +void ScreenshotCapturedBubble::FormatChanged() {
 +  format_user_selected_ = true;
 +  UpdateColorStatus();
++  if (hdr_detected_ && GetWidget()) {
++    SizeToContents();
++  }
 +}
 +
 +void ScreenshotCapturedBubble::UpdateColorStatus() {
-+  const bool hdr_export = hdr_detected_ && preserve_hdr_->GetChecked() &&
-+                          format_->GetSelectedIndex().value_or(0) ==
-+                              static_cast<size_t>(ScreenshotFormat::kJpegXL);
++  const bool hdr_export =
++      hdr_detected_ && preserve_hdr_->GetChecked() &&
++      format_->GetSelectedIndex().value_or(
++          static_cast<size_t>(ScreenshotFormat::kJpeg)) ==
++          static_cast<size_t>(ScreenshotFormat::kJpegXL);
 +  color_status_->SetText(l10n_util::GetStringUTF16(
 +      !capture_.high_precision_available ? IDS_NEO_CAPTURE_HDR_UNAVAILABLE
 +      : !hdr_detected_                   ? IDS_NEO_CAPTURE_HDR_SDR
@@ -4779,6 +4824,10 @@
 +  }
 +}
 +
++void ScreenshotCapturedBubble::OnViewIsDeleting(views::View* observed_view) {
++  focus_observations_.RemoveObservation(observed_view);
++}
++
 +void ScreenshotCapturedBubble::UpdateMetadataPreview() {
 +  if (!record_preview_)
 +    return;
@@ -4789,7 +4838,8 @@
 +                      capture_.high_precision_bitmap.height())
 +          : gfx::Size(capture_.image.ToSkBitmap()->width(),
 +                      capture_.image.ToSkBitmap()->height()),
-+      static_cast<ScreenshotFormat>(format_->GetSelectedIndex().value_or(0)),
++      static_cast<ScreenshotFormat>(format_->GetSelectedIndex().value_or(
++          static_cast<size_t>(ScreenshotFormat::kJpeg))),
 +      preserve_hdr_->GetChecked(),
 +      static_cast<ScreenshotTextLanguage>(
 +          copyright_language_->GetSelectedIndex().value_or(0)));
@@ -4940,14 +4990,15 @@
    }
 +  auto automatic = AutomaticFields();
 +  auto user = UserFields();
-+  auto format =
-+      static_cast<ScreenshotFormat>(format_->GetSelectedIndex().value_or(0));
++  auto format = static_cast<ScreenshotFormat>(
++      format_->GetSelectedIndex().value_or(
++          static_cast<size_t>(ScreenshotFormat::kJpeg)));
 +  const bool bundle = bundle_->GetChecked();
 +  auto* prefs = Profile::FromBrowserContext(web_contents_->GetBrowserContext())
 +                    ->GetPrefs();
 +  prefs->SetString(kScreenshotCapturedByPref,
 +                   base::UTF16ToUTF8(captured_by_->GetText()));
-+  if (format_user_selected_ || !(hdr_detected_ && preserve_hdr_->GetChecked()))
++  if (format_user_selected_)
 +    prefs->SetInteger(kScreenshotFormatPref, static_cast<int>(format));
 +  prefs->SetBoolean(kScreenshotBundlePref, bundle);
 +  prefs->SetBoolean(kScreenshotQuickSavePref, quick_save_->GetChecked());
@@ -5112,7 +5163,7 @@
  BEGIN_METADATA(ScreenshotCapturedBubble)
 --- a/chrome/browser/ui/views/sharing_hub/screenshot/screenshot_captured_bubble.h
 +++ b/chrome/browser/ui/views/sharing_hub/screenshot/screenshot_captured_bubble.h
-@@ -5,75 +5,132 @@
+@@ -5,75 +5,133 @@
  #ifndef CHROME_BROWSER_UI_VIEWS_SHARING_HUB_SCREENSHOT_SCREENSHOT_CAPTURED_BUBBLE_H_
  #define CHROME_BROWSER_UI_VIEWS_SHARING_HUB_SCREENSHOT_SCREENSHOT_CAPTURED_BUBBLE_H_
  
@@ -5217,6 +5268,7 @@
 +  views::View* AddSection(views::View* parent, int title_id);
 +  void OnViewFocused(views::View* view) override;
 +  void OnViewBlurred(views::View* view) override;
++  void OnViewIsDeleting(views::View* observed_view) override;
 +  void CopyrightLanguageChanged();
 +  void PreserveHDRChanged();
 +  void ExportReady(ScreenshotExport result);

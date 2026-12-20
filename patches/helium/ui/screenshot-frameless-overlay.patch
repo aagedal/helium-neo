@@ -14,7 +14,7 @@
    views::View* GetInitiallyFocusedView() override;
    bool ShouldShowCloseButton() const override;
    void Init() override;
-@@ -87,6 +93,7 @@ class ScreenshotCapturedBubble : public
+@@ -88,6 +94,7 @@ class ScreenshotCapturedBubble : public
    const image_editor::ScreenshotCaptureResult capture_;
    const image_editor::ScreenshotColorInfo color_info_;
    int column_width_ = 400;
@@ -32,7 +32,7 @@
  #include "ui/gfx/image/image_skia.h"
  #include "ui/views/accessibility/view_accessibility.h"
  #include "ui/views/controls/button/checkbox.h"
-@@ -122,6 +123,24 @@ bool ScreenshotCapturedBubble::ShouldSho
+@@ -152,6 +153,24 @@ bool ScreenshotCapturedBubble::ShouldSho
    return true;
  }
  
