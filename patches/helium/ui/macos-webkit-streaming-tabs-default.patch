@@ -40,12 +40,13 @@
  const void* const kStreamingTabKey = &kStreamingTabKey;
  
  bool IsWebKitPageURL(const GURL& url) {
-@@ -657,7 +656,7 @@ gfx::NativeView GetWebKitStreamingTabVie
+@@ -657,7 +656,8 @@ gfx::NativeView GetWebKitStreamingTabVie
  }
  base::CallbackListSubscription ObserveWebKitStreamingTab(
      content::WebContents* contents, base::RepeatingClosure callback) {
 -  if (!base::CommandLine::ForCurrentProcess()->HasSwitch(kStreamingTabsSwitch))
-+  if (!IsWebKitStreamingTabsEnabled())
++  if (!IsWebKitStreamingTabsEnabled() || !contents ||
++      contents->GetBrowserContext()->IsOffTheRecord())
      return {};
    auto* tab = GetStreamingTab(contents);
    if (!tab) {

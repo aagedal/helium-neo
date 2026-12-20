@@ -1086,7 +1086,30 @@
        }
 --- a/chrome/browser/ui/views/tabs/tab_container.cc
 +++ b/chrome/browser/ui/views/tabs/tab_container.cc
-@@ -782,7 +782,8 @@ void TabContainer::SetTabSlotVisibility(
+@@ -10,6 +10,7 @@
+ #include <memory>
+ 
+ #include "base/check.h"
++#include "base/containers/flat_map.h"
+ #include "base/i18n/rtl.h"
+ #include "chrome/browser/ui/layout_constants.h"
+ #include "chrome/browser/ui/tabs/tab_enums.h"
+@@ -767,6 +768,14 @@ void TabContainer::SetTabSlotVisibility(
+   std::set<tab_groups::TabGroupId> visibility_changed_groups;
+   bool last_tab_visible = false;
+   std::optional<tab_groups::TabGroupId> last_tab_group;
++  std::vector<std::pair<const Tab*, int>> tab_index_entries;
++  const int tab_count = GetTabCount();
++  tab_index_entries.reserve(tab_count);
++  for (int i = 0; i < tab_count; ++i) {
++    tab_index_entries.emplace_back(GetTabAtModelIndex(i), i);
++  }
++  const base::flat_map<const Tab*, int> model_index_by_tab(
++      std::move(tab_index_entries));
+   std::vector<Tab*> tabs = layout_helper_->GetTabs();
+   for (auto it = tabs.rbegin(); true; ++it) {
+     Tab* tab = it != tabs.rend() ? *it : nullptr;
+@@ -782,7 +791,8 @@ void TabContainer::SetTabSlotVisibility(
        // If we change the visibility of a group header, we must recalculate that
        // group's underline bounds.
        bool should_header_be_visible = last_tab_visible;
@@ -1096,14 +1119,14 @@
          should_header_be_visible = false;
        }
        if (should_header_be_visible != group_view->header()->GetVisible()) {
-@@ -823,10 +824,15 @@ void TabContainer::SetTabSlotVisibility(
+@@ -823,10 +833,15 @@ void TabContainer::SetTabSlotVisibility(
          current_group.has_value() &&
          controller_->IsGroupCollapsed(current_group.value());
  
-+    const std::optional<int> model_index = GetModelIndexOf(tab);
++    const auto index_it = model_index_by_tab.find(tab);
 +    const bool is_hidden_by_space =
-+        model_index.has_value() &&
-+        !controller_->IsTabInActiveSpace(*model_index);
++        index_it != model_index_by_tab.end() &&
++        !controller_->IsTabInActiveSpace(index_it->second);
      const bool is_collapsed =
          (is_collapsed_by_group || is_collapsed_by_focus_mode) &&
          (tab->bounds().width() <= tab->tab_style()->GetTabOverlap());
@@ -1113,7 +1136,7 @@
  
      // If we change the visibility of a tab in a group, we must recalculate that
      // group's underline bounds.
-@@ -1491,6 +1497,11 @@ bool TabContainer::IsTabVisible(const Ta
+@@ -1491,6 +1506,11 @@ bool TabContainer::IsTabVisible(const Ta
    if (!tab) {
      return false;
    }
@@ -1124,4 +1147,33 @@
 +  }
    if (tab->data().pinned) {
      return true;
+   }
+@@ -1506,7 +1526,27 @@ bool TabContainer::IsTabVisible(const Ta
+ int TabContainer::GetVisibleTabCount() const {
+   int count = 0;
++  const std::optional<tab_groups::TabGroupId> focused_group =
++      controller_->GetFocusedGroup();
+   for (int i = 0; i < GetTabCount(); ++i) {
+-    if (IsTabVisible(GetTabAtModelIndex(i))) {
++    if (!controller_->IsTabInActiveSpace(i)) {
++      continue;
++    }
++    const Tab* const tab = GetTabAtModelIndex(i);
++    if (!tab) {
++      continue;
++    }
++    if (tab->data().pinned) {
++      ++count;
++      continue;
++    }
++    if (focused_group.has_value()) {
++      if (tab->group() == focused_group) {
++        ++count;
++      }
++      continue;
++    }
++    if (!tab->group().has_value() ||
++        !controller_->IsGroupCollapsed(tab->group().value())) {
+       ++count;
+     }
    }

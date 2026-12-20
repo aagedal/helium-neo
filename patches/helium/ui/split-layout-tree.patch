@@ -870,15 +870,24 @@
    resize_area_->SetVisible(false);
    UpdateContentsBorderAndOverlay();
  
-@@ -400,7 +404,7 @@ void MultiContentsView::UpdateSplitVisua
+@@ -400,9 +404,14 @@ void MultiContentsView::UpdateSplitVisua
    }
  
    visual_data_ = visual_data;
 -  resize_area_->SetLayout(visual_data.split_layout());
-+  layout_tree_ = visual_data.GetTree(pane_count_);
-   UpdatePaneResizeAreas();
-   UpdateContentsBorderAndOverlay();
+-  UpdatePaneResizeAreas();
+-  UpdateContentsBorderAndOverlay();
++  split_tabs::SplitLayoutTree new_tree = visual_data.GetTree(pane_count_);
++  const bool shape_changed = !layout_tree_.HasSameShape(new_tree);
++  layout_tree_ = std::move(new_tree);
++  if (shape_changed) {
++    divider_resize_state_.reset();
++    UpdatePaneResizeAreas();
++    UpdateContentsBorderAndOverlay();
++  }
    InvalidateLayout();
+ }
+ 
 @@ -462,81 +466,105 @@ std::vector<views::View*> MultiContentsV
    return accessible_panes;
  }

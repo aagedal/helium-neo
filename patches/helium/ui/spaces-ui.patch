@@ -1542,7 +1542,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_TABS_VERTICAL_HELIUM_SPACES_SWITCHER_VIEW_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/tabs/vertical/helium_spaces_switcher_view.cc
-@@ -0,0 +1,766 @@
+@@ -0,0 +1,795 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1553,6 +1553,7 @@
 +#include <optional>
 +#include <utility>
 +
++#include "base/containers/flat_set.h"
 +#include "base/functional/bind.h"
 +#include "base/memory/raw_ref.h"
 +#include "cc/paint/paint_flags.h"
@@ -1566,6 +1567,7 @@
 +#include "chrome/browser/ui/tabs/helium_window_spaces_controller.h"
 +#include "chrome/browser/ui/tabs/tab_change_type.h"
 +#include "chrome/browser/ui/tabs/tab_strip_model.h"
++#include "content/public/browser/web_contents.h"
 +#include "chrome/browser/ui/tabs/vertical_tab_strip_state.h"
 +#include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 +#include "chrome/browser/ui/views/frame/browser_view.h"
@@ -2069,7 +2071,8 @@
 +    TabStripModel* tab_strip_model,
 +    const TabStripModelChange& change,
 +    const TabStripSelectionChange& selection) {
-+  if (change.type() != TabStripModelChange::kMoved) {
++  if (change.type() != TabStripModelChange::kMoved &&
++      change.type() != TabStripModelChange::kSelectionOnly) {
 +    RefreshAudioIndicators();
 +  }
 +}
@@ -2287,9 +2290,35 @@
 +  if (!model) {
 +    return;
 +  }
++  base::flat_set<std::string> audible_spaces;
++  Profile* const profile = model->profile();
++  const auto* const service =
++      profile ? helium_spaces::HeliumSpacesServiceFactory::GetForProfile(profile)
++              : nullptr;
++  const bool shared_pins = service && !service->PinsArePerSpace();
++  for (int i = 0; i < model->count(); ++i) {
++    tabs::TabInterface* tab = model->GetTabAtIndex(i);
++    if (!tab) {
++      continue;
++    }
++    content::WebContents* contents = tab->GetContents();
++    if (!contents || !contents->IsCurrentlyAudible()) {
++      continue;
++    }
++    if (helium_spaces::IsGlobalPin(tab) || (shared_pins && tab->IsPinned())) {
++      continue;
++    }
++    std::string sid = helium_spaces::GetTabSpaceId(tab);
++    if (sid.empty() && service) {
++      sid = service->GetDefaultSpaceId();
++    }
++    if (!sid.empty()) {
++      audible_spaces.insert(std::move(sid));
++    }
++  }
 +  for (views::View* child : dots_row_->children()) {
 +    if (auto* btn = views::AsViewClass<SpaceCircleButton>(child)) {
-+      btn->SetAudible(helium_spaces::IsSpaceAudible(model, btn->space_id()));
++      btn->SetAudible(audible_spaces.contains(btn->space_id()));
 +    }
 +  }
 +}

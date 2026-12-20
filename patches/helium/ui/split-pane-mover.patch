@@ -85,7 +85,7 @@
  
 --- /dev/null
 +++ b/chrome/browser/ui/views/frame/split_pane_mover.cc
-@@ -0,0 +1,512 @@
+@@ -0,0 +1,515 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -362,7 +362,7 @@
 +  views::Widget* const widget = multi_contents_view_->GetWidget();
 +  if (!widget || !widget->IsActive()) {
 +    handle_pane_.reset();
-+    if (handle_widget_) {
++    if (handle_widget_ && handle_widget_->IsVisible()) {
 +      handle_widget_->Hide();
 +    }
 +    return;
@@ -372,7 +372,7 @@
 +          ? PaneAt(display::Screen::Get()->GetCursorScreenPoint())
 +          : std::nullopt;
 +  if (!handle_pane_) {
-+    if (handle_widget_) {
++    if (handle_widget_ && handle_widget_->IsVisible()) {
 +      handle_widget_->Hide();
 +    }
 +    return;
@@ -385,8 +385,11 @@
 +  const int x = base::i18n::IsRTL()
 +                    ? pane.right() - kHandleInset - kHandleSize
 +                    : pane.x() + kHandleInset;
-+  handle_widget_->SetBounds(
-+      gfx::Rect(x, pane.y() + kHandleInset, kHandleSize, kHandleSize));
++  const gfx::Rect handle_bounds(x, pane.y() + kHandleInset, kHandleSize,
++                                kHandleSize);
++  if (handle_widget_->GetWindowBoundsInScreen() != handle_bounds) {
++    handle_widget_->SetBounds(handle_bounds);
++  }
 +  if (!handle_widget_->IsVisible()) {
 +    handle_widget_->ShowInactive();
 +  }
@@ -556,7 +559,7 @@
 +}
 +
 +void SplitPaneMover::HideIndicator() {
-+  if (indicator_widget_) {
++  if (indicator_widget_ && indicator_widget_->IsVisible()) {
 +    indicator_widget_->Hide();
 +  }
 +}

@@ -16,15 +16,28 @@
        ui::kColorSysStateFocusRing,
 --- a/chrome/browser/ui/views/frame/contents_container_outline.cc
 +++ b/chrome/browser/ui/views/frame/contents_container_outline.cc
-@@ -100,10 +100,12 @@ void ContentsContainerOutline::SetCorner
+@@ -100,10 +100,24 @@ void ContentsContainerOutline::SetCorner
  void ContentsContainerOutline::UpdateState(bool is_active,
                                             bool is_highlighted) {
-   UpdateState(is_highlighted, GetColor(is_active, is_highlighted));
+-  UpdateState(is_highlighted, GetColor(is_active, is_highlighted));
++  const ui::ColorId color = GetColor(is_active, is_highlighted);
++  if (GetVisible() && is_active_ == is_active &&
++      is_highlighted_ == is_highlighted && stroke_color_ == color) {
++    return;
++  }
 +  is_active_ = is_active;
++  is_highlighted_ = is_highlighted;
++  stroke_color_ = color;
++  SetVisible(true);
++  SchedulePaint();
  }
  
  void ContentsContainerOutline::UpdateState(bool is_highlighted,
                                             ui::ColorId stroke_color) {
++  if (GetVisible() && !is_active_ && is_highlighted_ == is_highlighted &&
++      stroke_color_ == stroke_color) {
++    return;
++  }
 +  is_active_ = false;
    is_highlighted_ = is_highlighted;
    stroke_color_ = stroke_color;

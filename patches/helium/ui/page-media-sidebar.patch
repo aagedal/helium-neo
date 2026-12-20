@@ -273,18 +273,16 @@
  #include "chrome/browser/ui/views/bookmarks/bookmark_page_action_controller.h"
  #include "chrome/browser/ui/views/commerce/discounts_page_action_view_controller.h"
  #include "chrome/browser/ui/views/commerce/price_insights_page_action_view_controller.h"
-@@ -1362,6 +1363,7 @@ void TabFeatures::Init(TabInterface& tab
+@@ -1362,5 +1363,6 @@ void TabFeatures::Init(TabInterface& tab
  #endif
  
-   tabs::PageChangeMonitor::GetOrCreate(tab.GetContents());
 +  page_media::PageMediaTabHelper::CreateForWebContents(tab.GetContents());
    webapps::PreRedirectionURLObserver::CreateForWebContents(tab.GetContents());
  
    if (search::IsInstantExtendedAPIEnabled()) {
-@@ -2049,6 +2051,7 @@ void TabFeatures::WillDiscardContents(ta
+@@ -2049,5 +2051,6 @@ void TabFeatures::WillDiscardContents(ta
  #endif
  
-   tabs::PageChangeMonitor::GetOrCreate(new_contents);
 +  page_media::PageMediaTabHelper::CreateForWebContents(new_contents);
    webapps::PreRedirectionURLObserver::CreateForWebContents(new_contents);
  
@@ -924,7 +922,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PAGE_MEDIA_PAGE_MEDIA_ASSET_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/side_panel/page_media/page_media_asset.cc
-@@ -0,0 +1,850 @@
+@@ -0,0 +1,857 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1284,28 +1282,35 @@
 +  }
 +  std::string filtered_query;
 +  if (url.has_query()) {
-+    bool removed_param = false;
-+    for (std::string_view param :
-+         base::SplitStringPiece(url.query(), "&", base::KEEP_WHITESPACE,
-+                                base::SPLIT_WANT_NONEMPTY)) {
-+      const std::string name =
-+          base::ToLowerASCII(param.substr(0, param.find('=')));
-+      if (name == "bytestart" || name == "byteend") {
-+        removed_param = true;
-+        continue;
++    // Fast-path: only split/parse query parameters when a byte-range param
++    // ("bytestart"/"byteend") could actually be present.
++    const std::string_view query = url.query();
++    const bool may_have_byte_param =
++        base::ToLowerASCII(query).find("byte") != std::string::npos;
++    if (may_have_byte_param) {
++      bool removed_param = false;
++      for (std::string_view param :
++           base::SplitStringPiece(query, "&", base::KEEP_WHITESPACE,
++                                  base::SPLIT_WANT_NONEMPTY)) {
++        const std::string_view key = param.substr(0, param.find('='));
++        if (base::EqualsCaseInsensitiveASCII(key, "bytestart") ||
++            base::EqualsCaseInsensitiveASCII(key, "byteend")) {
++          removed_param = true;
++          continue;
++        }
++        if (!filtered_query.empty()) {
++          filtered_query += '&';
++        }
++        filtered_query.append(param);
 +      }
-+      if (!filtered_query.empty()) {
-+        filtered_query += '&';
++      if (removed_param) {
++        if (filtered_query.empty()) {
++          replacements.ClearQuery();
++        } else {
++          replacements.SetQueryStr(filtered_query);
++        }
++        changed = true;
 +      }
-+      filtered_query.append(param);
-+    }
-+    if (removed_param) {
-+      if (filtered_query.empty()) {
-+        replacements.ClearQuery();
-+      } else {
-+        replacements.SetQueryStr(filtered_query);
-+      }
-+      changed = true;
 +    }
 +  }
 +  return changed ? url.ReplaceComponents(replacements) : url;

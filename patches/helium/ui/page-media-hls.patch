@@ -2668,7 +2668,7 @@
      const GURL& url,
      const std::string& mime_type,
      network::mojom::RequestDestination destination) {
-@@ -30,7 +37,18 @@ std::optional<MediaKind> ClassifyResourc
+@@ -30,33 +37,65 @@ std::optional<MediaKind> ClassifyResourc
      return std::nullopt;
    }
  
@@ -2679,23 +2679,36 @@
 +    return ClassifiedResource{MediaKind::kVideo, /*is_hls_segment=*/false};
 +  }
 +
-   const std::string lower_mime = base::ToLowerASCII(mime_type);
-+  if (IsHlsSegmentMimeType(lower_mime)) {
+-  const std::string lower_mime = base::ToLowerASCII(mime_type);
+-  if (lower_mime.starts_with("audio/")) {
++  if (IsHlsSegmentMimeType(mime_type)) {
 +    return ClassifiedResource{MediaKind::kVideo, /*is_hls_segment=*/true};
 +  }
 +
-   if (lower_mime.starts_with("audio/")) {
++  if (base::StartsWith(mime_type, "audio/",
++                       base::CompareCase::INSENSITIVE_ASCII) ||
++      base::StartsWith(mime_type, "font/",
++                       base::CompareCase::INSENSITIVE_ASCII) ||
++      base::StartsWith(mime_type, "text/",
++                       base::CompareCase::INSENSITIVE_ASCII)) {
      return std::nullopt;
    }
-@@ -38,25 +56,34 @@ std::optional<MediaKind> ClassifyResourc
+-  if (lower_mime == "image/x-icon" || lower_mime == "image/vnd.microsoft.icon") {
++  if (base::EqualsCaseInsensitiveASCII(mime_type, "image/x-icon") ||
++      base::EqualsCaseInsensitiveASCII(mime_type,
++                                       "image/vnd.microsoft.icon")) {
      return std::nullopt;
    }
-   if (lower_mime.starts_with("video/")) {
+-  if (lower_mime.starts_with("video/")) {
 -    return MediaKind::kVideo;
++  if (base::StartsWith(mime_type, "video/",
++                       base::CompareCase::INSENSITIVE_ASCII)) {
 +    return ClassifiedResource{MediaKind::kVideo, IsHlsSegmentUrl(url)};
    }
-   if (lower_mime.starts_with("image/")) {
+-  if (lower_mime.starts_with("image/")) {
 -    return MediaKind::kImage;
++  if (base::StartsWith(mime_type, "image/",
++                       base::CompareCase::INSENSITIVE_ASCII)) {
 +    return ClassifiedResource{MediaKind::kImage, /*is_hls_segment=*/false};
    }
  
@@ -2706,49 +2719,64 @@
    if (destination == network::mojom::RequestDestination::kImage) {
 -    return MediaKind::kImage;
 +    return ClassifiedResource{MediaKind::kImage, /*is_hls_segment=*/false};
-+  }
-+
-+  // Some DASH/MSE/HLS fetches arrive with destination kEmpty or kScript/xhr
-+  // and mime_type application/octet-stream (or empty). Avoid matching
-+  // TypeScript source files served as text/* or application/javascript.
-+  const bool binary_or_empty_mime =
-+      lower_mime.empty() ||
-+      lower_mime.starts_with("application/octet-stream") ||
-+      lower_mime.starts_with("binary/");
-+  if (binary_or_empty_mime && IsHlsSegmentUrl(url)) {
-+    return ClassifiedResource{MediaKind::kVideo, /*is_hls_segment=*/true};
    }
  
 -  // Some DASH/MSE video fetches arrive with destination kEmpty or kScript/xhr
 -  // and mime_type application/octet-stream, so check common video extensions.
-   const std::string lower_path = base::ToLowerASCII(url.path());
-   if (lower_path.ends_with(".mp4") || lower_path.ends_with(".m4v") ||
-       lower_path.ends_with(".webm") || lower_path.ends_with(".mov")) {
+-  const std::string lower_path = base::ToLowerASCII(url.path());
+-  if (lower_path.ends_with(".mp4") || lower_path.ends_with(".m4v") ||
+-      lower_path.ends_with(".webm") || lower_path.ends_with(".mov")) {
 -    return MediaKind::kVideo;
++  // Some DASH/MSE/HLS fetches arrive with destination kEmpty or kScript/xhr
++  // and mime_type application/octet-stream (or empty). Avoid matching
++  // TypeScript source files served as text/* or application/javascript.
++  const bool binary_or_empty_mime =
++      mime_type.empty() ||
++      base::StartsWith(mime_type, "application/octet-stream",
++                       base::CompareCase::INSENSITIVE_ASCII) ||
++      base::StartsWith(mime_type, "binary/",
++                       base::CompareCase::INSENSITIVE_ASCII);
++  if (binary_or_empty_mime && IsHlsSegmentUrl(url)) {
++    return ClassifiedResource{MediaKind::kVideo, /*is_hls_segment=*/true};
++  }
++
++  const std::string_view path = url.path();
++  if (base::EndsWith(path, ".mp4", base::CompareCase::INSENSITIVE_ASCII) ||
++      base::EndsWith(path, ".m4v", base::CompareCase::INSENSITIVE_ASCII) ||
++      base::EndsWith(path, ".webm", base::CompareCase::INSENSITIVE_ASCII) ||
++      base::EndsWith(path, ".mov", base::CompareCase::INSENSITIVE_ASCII)) {
 +    return ClassifiedResource{MediaKind::kVideo, /*is_hls_segment=*/false};
    }
    return std::nullopt;
  }
-@@ -87,6 +114,8 @@ std::vector<PageMediaCandidate> PageMedi
+@@ -87,6 +114,9 @@ std::vector<PageMediaCandidate> PageMedi
  void PageMediaTabHelper::PrimaryPageChanged(content::Page& page) {
    resources_.clear();
    index_by_url_.clear();
 +  non_segment_count_ = 0;
 +  hls_segment_count_ = 0;
++  has_hls_playlist_ = false;
    next_order_ = 0;
  }
  
-@@ -137,14 +166,14 @@ void PageMediaTabHelper::RecordResource(
+@@ -137,14 +166,19 @@ void PageMediaTabHelper::RecordResource(
    }
  
-   const GURL url = NormalizeMediaUrl(raw_url);
+-  const GURL url = NormalizeMediaUrl(raw_url);
 -  const std::optional<MediaKind> kind =
-+  const std::optional<ClassifiedResource> classified =
-       ClassifyResource(url, mime_type, destination);
+-      ClassifyResource(url, mime_type, destination);
 -  if (!kind) {
++  // Classify before normalizing so non-media resources (JS/CSS/XHR/fonts)
++  // never pay for URL query parsing or GURL copies on the UI thread.
++  const std::optional<ClassifiedResource> classified =
++      ClassifyResource(raw_url, mime_type, destination);
 +  if (!classified) {
      return;
    }
++  if (classified->is_hls_segment && has_hls_playlist_) {
++    return;
++  }
++  const GURL url = NormalizeMediaUrl(raw_url);
  
    const std::string key =
 -      (*kind == MediaKind::kVideo ? "v:" : "i:") + url.spec();
@@ -2756,7 +2784,7 @@
    if (auto it = index_by_url_.find(key); it != index_by_url_.end()) {
      PageMediaCandidate& existing = resources_[it->second];
      if (byte_size > existing.byte_size) {
-@@ -153,17 +182,29 @@ void PageMediaTabHelper::RecordResource(
+@@ -153,17 +182,32 @@ void PageMediaTabHelper::RecordResource(
      if (existing.mime_type.empty() && !mime_type.empty()) {
        existing.mime_type = mime_type;
      }
@@ -2774,6 +2802,9 @@
 +    }
 +    ++hls_segment_count_;
 +  } else {
++    if (IsHlsPlaylistMimeType(mime_type) || IsHlsPlaylistUrl(url)) {
++      has_hls_playlist_ = true;
++    }
 +    if (non_segment_count_ >= kMaxTrackedNetworkResources) {
 +      return;
 +    }
@@ -2791,12 +2822,13 @@
    candidate.order = 100000 + next_order_++;
 --- a/chrome/browser/ui/views/side_panel/page_media/page_media_tab_helper.h
 +++ b/chrome/browser/ui/views/side_panel/page_media/page_media_tab_helper.h
-@@ -78,6 +78,8 @@ class PageMediaTabHelper
+@@ -78,6 +78,9 @@ class PageMediaTabHelper
  
    std::vector<PageMediaCandidate> resources_;
    std::unordered_map<std::string, size_t> index_by_url_;
 +  size_t non_segment_count_ = 0;
 +  size_t hls_segment_count_ = 0;
++  bool has_hls_playlist_ = false;
    int next_order_ = 0;
    base::ObserverList<Observer> observers_;
  

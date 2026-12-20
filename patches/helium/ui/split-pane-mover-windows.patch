@@ -266,7 +266,7 @@
  }
  
  void SplitPaneMover::StartMonitoring() {
-@@ -310,43 +470,76 @@ void SplitPaneMover::UpdateHandle(bool m
+@@ -310,43 +470,80 @@ void SplitPaneMover::UpdateHandle(bool m
  
  std::optional<size_t> SplitPaneMover::PaneAt(
      const gfx::Point& point_in_screen) const {
@@ -336,9 +336,13 @@
  std::optional<SplitPaneMover::Target> SplitPaneMover::TargetAt(
      const gfx::Point& point_in_screen) const {
 +  // Persistent pins exist in every window already; moving one across windows
-+  // would duplicate its pin_id.
++  // would duplicate its pin_id. Avoid expensive OS window hit-testing while
++  // the pointer is still inside the active source window's contents area.
 +  tabs::TabInterface* const dragged = dragged_tab_.Get();
-+  const bool can_move_to_other_window = !dragged || !dragged->IsPinned();
++  const bool in_source_contents =
++      multi_contents_view_->GetBoundsInScreen().Contains(point_in_screen);
++  const bool can_move_to_other_window =
++      (!dragged || !dragged->IsPinned()) && !in_source_contents;
 +  if (can_move_to_other_window) {
 +    if (BrowserView* other = OtherWindowAt(point_in_screen)) {
 +      MultiContentsView& view = *other->multi_contents_view();

@@ -36,10 +36,10 @@
 +  frameless_progress_view_->SetPaintAtTopEdge(gfx::RoundedCornersF());
 +  contents_attached_subscription_ =
 +      contents_view_->AddWebContentsAttachedCallback(base::BindRepeating(
-+          [](LocationBarProgressView* progress_view, views::WebView* web_view) {
-+            progress_view->SetWebContents(web_view->web_contents());
++          [](ContentsContainerView* container, views::WebView* web_view) {
++            container->UpdateFramelessProgressVisibility();
 +          },
-+          base::Unretained(frameless_progress_view_.get())));
++          base::Unretained(this)));
 +  contents_detached_subscription_ =
 +      contents_view_->AddWebContentsDetachedCallback(base::BindRepeating(
 +          [](LocationBarProgressView* progress_view, views::WebView*) {
@@ -60,15 +60,18 @@
    indigo_overlay_view_ = nullptr;
    // read_anything_immersive_overlay_view_ holds a raw_ptr to
    // contents_view_. We need to make sure we destroy
-@@ -261,6 +283,13 @@ void ContentsContainerView::UpdateBorder
+@@ -261,6 +283,16 @@ void ContentsContainerView::UpdateBorder
  #endif  //  BUILDFLAG(IS_CHROMEOS)
  }
  
 +void ContentsContainerView::UpdateFramelessProgressVisibility() {
 +  // Past the halfway point of the reveal, the location bar shows progress.
-+  frameless_progress_view_->SetSuppressed(
++  const bool suppressed =
 +      !browser_view_->zen_mode().IsEnabled() ||
-+      browser_view_->zen_mode().GetTopChromeRevealRatio() > 0.5f);
++      browser_view_->zen_mode().GetTopChromeRevealRatio() > 0.5f;
++  frameless_progress_view_->SetSuppressed(suppressed);
++  frameless_progress_view_->SetWebContents(
++      suppressed ? nullptr : contents_view_->web_contents());
 +}
 +
  void ContentsContainerView::SetBorderRoundedCornersFrom(

@@ -961,7 +961,7 @@
 +}  // namespace helium_spaces
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/helium_spaces_service.h
-@@ -0,0 +1,99 @@
+@@ -0,0 +1,100 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1052,6 +1052,7 @@
 +
 +  const raw_ptr<Profile> profile_;
 +  const raw_ptr<PrefService> prefs_;
++  bool pins_per_space_ = true;
 +  SpaceList spaces_;
 +  SessionContainerList containers_;
 +  PrefChangeRegistrar pref_change_registrar_;
@@ -1063,7 +1064,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_HELIUM_SPACES_SERVICE_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/helium_spaces_service.cc
-@@ -0,0 +1,664 @@
+@@ -0,0 +1,667 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1107,6 +1108,7 @@
 +HeliumSpacesService::HeliumSpacesService(Profile* profile, PrefService* prefs)
 +    : profile_(profile), prefs_(prefs) {
 +  if (prefs_) {
++    pins_per_space_ = prefs_->GetBoolean(prefs::kHeliumSpacesPinsPerSpace);
 +    containers_ = SessionContainerList::FromPref(
 +        prefs_->GetList(prefs::kHeliumSpacesContainers));
 +    spaces_ = SpaceList::FromPref(prefs_->GetList(prefs::kHeliumSpaces));
@@ -1157,7 +1159,7 @@
 +}
 +
 +bool HeliumSpacesService::PinsArePerSpace() const {
-+  return !prefs_ || prefs_->GetBoolean(prefs::kHeliumSpacesPinsPerSpace);
++  return pins_per_space_;
 +}
 +
 +std::string HeliumSpacesService::CreateSpace(const std::u16string& name,
@@ -1722,6 +1724,8 @@
 +}
 +
 +void HeliumSpacesService::OnPinsPerSpacePrefChanged() {
++  pins_per_space_ =
++      !prefs_ || prefs_->GetBoolean(prefs::kHeliumSpacesPinsPerSpace);
 +  for (Observer& observer : observers_) {
 +    observer.OnPinsPerSpaceChanged();
 +  }
@@ -2987,7 +2991,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_HELIUM_SPACES_UTIL_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/helium_spaces_util.cc
-@@ -0,0 +1,886 @@
+@@ -0,0 +1,890 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -3688,14 +3692,18 @@
 +  const bool shared_pins = service && !service->PinsArePerSpace();
 +  for (int i = 0; i < model->count(); ++i) {
 +    tabs::TabInterface* tab = model->GetTabAtIndex(i);
-+    if (!tab || IsGlobalPin(tab) || (shared_pins && tab->IsPinned())) {
++    if (!tab) {
++      continue;
++    }
++    content::WebContents* contents = tab->GetContents();
++    if (!contents || !contents->IsCurrentlyAudible()) {
++      continue;
++    }
++    if (IsGlobalPin(tab) || (shared_pins && tab->IsPinned())) {
 +      continue;
 +    }
 +    if (IsTabVisibleInSpace(model, tab, space_id)) {
-+      content::WebContents* contents = tab->GetContents();
-+      if (contents && contents->IsCurrentlyAudible()) {
-+        return true;
-+      }
++      return true;
 +    }
 +  }
 +  return false;
@@ -4011,8 +4019,8 @@
  #include "chrome/browser/ui/tabs/helium_pins_tab_controller.h"
 +#include "chrome/browser/ui/tabs/helium_spaces_tab_controller.h"
  #include "chrome/browser/ui/tabs/inactive_window_mouse_event_controller.h"
- #include "chrome/browser/ui/tabs/page_change_monitor.h"
  #include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
+ #include "chrome/browser/ui/tabs/public/tab_dialog_manager.h"
 @@ -1068,6 +1069,10 @@ void TabFeatures::Init(TabInterface& tab
        GetUserDataFactory().CreateInstance<helium_pins::HeliumPinsTabController>(
            tab, tab);
