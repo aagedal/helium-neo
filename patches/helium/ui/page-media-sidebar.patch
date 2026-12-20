@@ -194,14 +194,14 @@
    // TODO(webium): Consider supporting additional side panels beyond reading
    // list and bookmarks.
    if (!webui_browser::IsWebUIBrowserEnabled()) {
-@@ -1240,6 +1245,7 @@ void BrowserWindowFeatures::TearDownPreB
-   history_side_panel_coordinator_.reset();
-   history_clusters_side_panel_coordinator_.reset();
-   comments_side_panel_coordinator_.reset();
+@@ -1246,6 +1251,7 @@ void BrowserWindowFeatures::TearDownPreB
+   if (side_panel_coordinator_) {
+     side_panel_coordinator_->TearDownPreBrowserWindowDestruction();
+   }
 +  page_media_side_panel_coordinator_.reset();
-   bookmarks_side_panel_coordinator_.reset();
-   // TODO(crbug.com/346148093): This logic should not be gated behind a
-   // conditional.
+   scrim_view_controller_.reset();
+   profile_menu_coordinator_.reset();
+   omnibox_popup_closer_.reset();
 --- a/chrome/browser/ui/browser_window/public/browser_window_features.h
 +++ b/chrome/browser/ui/browser_window/public/browser_window_features.h
 @@ -97,6 +97,7 @@ class LocationBarModel;
@@ -316,16 +316,16 @@
       .keywords = "larger bigger",
 --- a/chrome/browser/ui/views/sharing_hub/screenshot/image_context_save.cc
 +++ b/chrome/browser/ui/views/sharing_hub/screenshot/image_context_save.cc
-@@ -274,45 +274,73 @@ void ShowMessage(base::WeakPtr<content::
- 
+@@ -275,50 +275,76 @@ void ShowMessage(base::WeakPtr<content::
  void FirstStored(base::WeakPtr<content::WebContents> web_contents,
+                  base::WeakPtr<Profile> profile,
                   scoped_refptr<SavedImageContext> image,
 +                 bool suppress_dialogs,
 +                 bool show_overlay,
 +                 base::OnceCallback<void(bool, SavedImageContext::Location)>
 +                     on_complete,
                   bool success) {
-   RevealOverlayIfReady(web_contents, image->download_guid,
+   RevealOverlayIfReady(web_contents, profile, image->download_guid,
 -                       /*show_overlay=*/true);
 -  if (!success) {
 +                       /*show_overlay=*/show_overlay);
@@ -341,6 +341,7 @@
  }
  
  void OwnXmpParsed(base::WeakPtr<content::WebContents> web_contents,
+                   base::WeakPtr<Profile> profile,
                    scoped_refptr<SavedImageContext> image,
 +                  bool suppress_dialogs,
 +                  bool show_overlay,
@@ -352,13 +353,16 @@
        image_editor::AddImageContextToXmp(image->context, &own_xmp.value())) {
      image->own_xmp = std::move(own_xmp.value());
    }
--  UpdateSavedImage(image, base::BindOnce(&FirstStored, web_contents, image));
+-  UpdateSavedImage(
+-      image, base::BindOnce(&FirstStored, web_contents, profile, image));
 +  UpdateSavedImage(
-+      image, base::BindOnce(&FirstStored, web_contents, image, suppress_dialogs,
-+                            show_overlay, std::move(on_complete)));
++      image, base::BindOnce(&FirstStored, web_contents, profile, image,
++                            suppress_dialogs, show_overlay,
++                            std::move(on_complete)));
  }
  
  void Downloaded(base::WeakPtr<content::WebContents> web_contents,
+                 base::WeakPtr<Profile> profile,
                  scoped_refptr<SavedImageContext> image,
 +                bool suppress_dialogs,
 +                bool show_overlay,
@@ -366,7 +370,7 @@
 +                    on_complete,
                  DownloadedImage downloaded) {
    if (!downloaded.read) {
-     RevealOverlayIfReady(web_contents, image->download_guid,
+     RevealOverlayIfReady(web_contents, profile, image->download_guid,
                           /*show_overlay=*/false);
 -    ShowMessage(web_contents, IDS_HELIUM_SAVE_IMAGE_WITH_CONTEXT_FAILED);
 +    if (!suppress_dialogs) {
@@ -379,9 +383,10 @@
    }
    image->info = std::move(downloaded.info);
    if (!image->info.xmp) {
--    UpdateSavedImage(image, base::BindOnce(&FirstStored, web_contents, image));
+-    UpdateSavedImage(
+-        image, base::BindOnce(&FirstStored, web_contents, profile, image));
 +    UpdateSavedImage(
-+        image, base::BindOnce(&FirstStored, web_contents, image,
++        image, base::BindOnce(&FirstStored, web_contents, profile, image,
 +                              suppress_dialogs, show_overlay,
 +                              std::move(on_complete)));
      return;
@@ -389,9 +394,10 @@
    if (image->info.xmp->size() > kMaxXmpParseSize) {
      image->info.unsupported = true;
      image->info.xmp->clear();
--    UpdateSavedImage(image, base::BindOnce(&FirstStored, web_contents, image));
+-    UpdateSavedImage(
+-        image, base::BindOnce(&FirstStored, web_contents, profile, image));
 +    UpdateSavedImage(
-+        image, base::BindOnce(&FirstStored, web_contents, image,
++        image, base::BindOnce(&FirstStored, web_contents, profile, image,
 +                              suppress_dialogs, show_overlay,
 +                              std::move(on_complete)));
      return;
@@ -401,54 +407,57 @@
    data_decoder::DataDecoder::ParseXmlIsolated(
        raw_xmp,
        data_decoder::mojom::XmlParser::WhitespaceBehavior::kPreserveSignificant,
--      base::BindOnce(&OwnXmpParsed, web_contents, image));
-+      base::BindOnce(&OwnXmpParsed, web_contents, image, suppress_dialogs,
-+                     show_overlay, std::move(on_complete)));
+-      base::BindOnce(&OwnXmpParsed, web_contents, profile, image));
++      base::BindOnce(&OwnXmpParsed, web_contents, profile, image,
++                     suppress_dialogs, show_overlay, std::move(on_complete)));
  }
  
  // Stores the context once the image is downloaded, then deletes itself.
-@@ -329,9 +358,11 @@ class SavedImageWatcher : public downloa
+@@ -329,10 +358,12 @@ class SavedImageWatcher : public downloa
   public:
    static void Watch(download::DownloadItem* item,
                      base::WeakPtr<content::WebContents> web_contents,
+-                    base::WeakPtr<Profile> profile,
 -                    scoped_refptr<SavedImageContext> image) {
++                    base::WeakPtr<Profile> profile,
 +                    scoped_refptr<SavedImageContext> image,
 +                    SaveImageContextOptions options) {
-     auto* watcher =
--        new SavedImageWatcher(item, std::move(web_contents), std::move(image));
-+        new SavedImageWatcher(item, std::move(web_contents), std::move(image),
-+                              std::move(options));
+     auto* watcher = new SavedImageWatcher(item, std::move(web_contents),
+-                                          std::move(profile), std::move(image));
++                                          std::move(profile), std::move(image),
++                                          std::move(options));
      watcher->OnDownloadUpdated(item);
    }
  
-@@ -347,28 +378,51 @@ class SavedImageWatcher : public downloa
+@@ -347,31 +378,54 @@ class SavedImageWatcher : public downloa
          image_->path = item->GetTargetFilePath();
          image_->context.saved_at = base::TimeFormatAsIso8601(base::Time::Now());
          image_->context.description = Describe(*image_);
 -        base::ThreadPool::PostTaskAndReplyWithResult(
 -            FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
 -            base::BindOnce(&InspectDownloadedImage, image_->path),
--            base::BindOnce(&Downloaded, web_contents_, image_));
+-            base::BindOnce(&Downloaded, web_contents_, profile_, image_));
 +        if (options_.is_video) {
 +          // Videos cannot embed XMP via image_context_metadata; avoid reading
 +          // large video payloads into memory and write an XMP sidecar directly.
 +          DownloadedImage video;
 +          video.read = true;
 +          video.info.container = XmpContainer::kNone;
-+          Downloaded(web_contents_, image_, options_.suppress_dialogs,
++          Downloaded(web_contents_, profile_, image_, options_.suppress_dialogs,
 +                     options_.show_overlay, std::move(options_.on_complete),
 +                     std::move(video));
 +        } else {
 +          base::ThreadPool::PostTaskAndReplyWithResult(
 +              FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
 +              base::BindOnce(&InspectDownloadedImage, image_->path),
-+              base::BindOnce(&Downloaded, web_contents_, image_,
++              base::BindOnce(&Downloaded, web_contents_, profile_, image_,
 +                             options_.suppress_dialogs, options_.show_overlay,
 +                             std::move(options_.on_complete)));
 +        }
          break;
        default:
          HeliumDownloadOverlay::SetOverlaySuppressed(item, false);
+         HeliumDownloadOverlay::ClearExtraAction(item);
          // The download UI reports failed and cancelled downloads.
 +        if (options_.on_complete) {
 +          std::move(options_.on_complete).Run(false, Location::kNowhere);
@@ -469,25 +478,28 @@
   private:
    SavedImageWatcher(download::DownloadItem* item,
                      base::WeakPtr<content::WebContents> web_contents,
+                     base::WeakPtr<Profile> profile,
 -                    scoped_refptr<SavedImageContext> image)
 +                    scoped_refptr<SavedImageContext> image,
 +                    SaveImageContextOptions options)
        : item_(item),
          web_contents_(std::move(web_contents)),
+         profile_(std::move(profile)),
 -        image_(std::move(image)) {
 +        image_(std::move(image)),
 +        options_(std::move(options)) {
      item_->AddObserver(this);
    }
    ~SavedImageWatcher() override = default;
-@@ -382,14 +436,19 @@ class SavedImageWatcher : public downloa
-   const raw_ptr<download::DownloadItem> item_;
+@@ -383,15 +437,20 @@ class SavedImageWatcher : public downloa
    const base::WeakPtr<content::WebContents> web_contents_;
+   const base::WeakPtr<Profile> profile_;
    const scoped_refptr<SavedImageContext> image_;
 +  SaveImageContextOptions options_;
  };
  
  void DownloadStarted(base::WeakPtr<content::WebContents> web_contents,
+                      base::WeakPtr<Profile> profile,
                       scoped_refptr<SavedImageContext> image,
 +                     SaveImageContextOptions options,
                       download::DownloadItem* item,
@@ -500,13 +512,14 @@
      return;
    }
    // Hold the overlay until async metadata embedding finishes so the user
-@@ -398,7 +457,8 @@ void DownloadStarted(base::WeakPtr<conte
+@@ -398,8 +457,8 @@ void DownloadStarted(base::WeakPtr<conte
    HeliumDownloadOverlay::SetExtraAction(
        item, kEditIcon, l10n_util::GetStringUTF16(IDS_NEO_CAPTURE_EDIT_METADATA),
        base::BindRepeating(&ShowImageContextBubble, web_contents, image));
--  SavedImageWatcher::Watch(item, std::move(web_contents), std::move(image));
-+  SavedImageWatcher::Watch(item, std::move(web_contents), std::move(image),
-+                           std::move(options));
+-  SavedImageWatcher::Watch(item, std::move(web_contents), std::move(profile),
+-                           std::move(image));
++  SavedImageWatcher::Watch(item, std::move(web_contents), std::move(profile),
++                           std::move(image), std::move(options));
  }
  
  }  // namespace
@@ -539,7 +552,7 @@
    Profile* profile =
        Profile::FromBrowserContext(web_contents->GetBrowserContext());
    const PrefService* prefs = profile->GetPrefs();
-@@ -446,15 +523,18 @@ void SaveImageWithContext(
+@@ -446,16 +523,19 @@ void SaveImageWithContext(
                                         : image->site + " / " + context.page_url;
    image->language =
        static_cast<ScreenshotTextLanguage>(GetScreenshotTextLanguage(prefs));
@@ -553,11 +566,13 @@
    helium::SetDownloadTargetDirectory(image->download_guid, directory);
    params->set_guid(image->download_guid);
    params->set_prompt(false);
--  params->set_callback(base::BindOnce(
--      &DownloadStarted, web_contents->GetWeakPtr(), std::move(image)));
+-  params->set_callback(base::BindOnce(&DownloadStarted,
+-                                      web_contents->GetWeakPtr(),
+-                                      profile->GetWeakPtr(), std::move(image)));
 +  params->set_callback(base::BindOnce(&DownloadStarted,
 +                                      web_contents->GetWeakPtr(),
-+                                      std::move(image), std::move(options)));
++                                      profile->GetWeakPtr(), std::move(image),
++                                      std::move(options)));
    profile->GetDownloadManager()->DownloadUrl(std::move(params));
  }
  
@@ -3048,7 +3063,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PAGE_MEDIA_PAGE_MEDIA_SIDE_PANEL_VIEW_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/side_panel/page_media/page_media_side_panel_view.cc
-@@ -0,0 +1,1986 @@
+@@ -0,0 +1,1987 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -4608,6 +4623,7 @@
 +void PageMediaSidePanelView::OnCardContextMenuRequested(
 +    const std::string& asset_id,
 +    const gfx::Point& screen_point) {
++  context_menu_runner_.reset();
 +  context_menu_asset_id_ = asset_id;
 +  context_menu_model_ = std::make_unique<ui::SimpleMenuModel>(this);
 +

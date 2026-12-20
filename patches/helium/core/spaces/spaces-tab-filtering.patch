@@ -592,10 +592,10 @@
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
  #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
  #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
-@@ -123,6 +125,18 @@ TabStripCollectionController::~TabStripC
-   if (context_menu_controller_.get()) {
-     context_menu_controller_.reset();
-   }
+@@ -115,6 +117,18 @@ TabStripCollectionController::TabStripCo
+       base::BindRepeating(
+           &TabStripCollectionController::OnFocusAnimationUpdated,
+           base::Unretained(this)));
 +
 +  if (auto* spaces_controller =
 +          helium_spaces::HeliumWindowSpacesController::From(
@@ -610,7 +610,7 @@
 +  }
  }
  
- int TabStripCollectionController::GetTabCount() const {
+ TabStripCollectionController::~TabStripCollectionController() {
 @@ -161,6 +175,39 @@ TabStripCollectionController::GetFocused
    return model_->GetFocusedGroup();
  }

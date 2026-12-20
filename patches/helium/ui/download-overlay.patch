@@ -80,7 +80,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_DOWNLOAD_BUBBLE_HELIUM_DOWNLOAD_OVERLAY_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/download/bubble/helium_download_overlay.cc
-@@ -0,0 +1,390 @@
+@@ -0,0 +1,396 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -233,7 +233,13 @@
 +  }
 +  CHECK_EQ(item->GetState(), download::DownloadItem::COMPLETE);
 +  if (auto it = Overlays().find(browser_view); it != Overlays().end()) {
-+    it->second->Close();
++    if (it->second->dragging_) {
++      // Do not destroy the drag-source widget mid-drag; StartDrag() will
++      // close it once DragDownloadItem() returns.
++      Overlays().erase(it);
++    } else {
++      it->second->Close();
++    }
 +  }
 +  auto* overlay = new HeliumDownloadOverlay(browser_view, item);
 +  Overlays()[browser_view] = overlay;
@@ -424,7 +430,7 @@
 +void HeliumDownloadOverlay::SetHovered(bool hovered) {
 +  if (hovered) {
 +    close_timer_.Stop();
-+  } else if (!closing_) {
++  } else if (!closing_ && !dragging_) {
 +    close_timer_.Start(FROM_HERE, kCloseDelay,
 +                       base::BindOnce(&HeliumDownloadOverlay::Close,
 +                                      weak_factory_.GetWeakPtr()));

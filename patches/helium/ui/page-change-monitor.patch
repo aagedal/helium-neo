@@ -2690,16 +2690,16 @@
 --- a/chrome/browser/ui/tabs/pane_settings_menu_model.h
 +++ b/chrome/browser/ui/tabs/pane_settings_menu_model.h
 @@ -25,12 +25,21 @@ class PaneSettingsMenuModel : public ui:
-   static constexpr int kWorkspaceCommandId = 2002;
-   static constexpr int kRefreshParentCommandId = 2003;
-   static constexpr int kRefreshFirstCommandId = 2010;
-+  static constexpr int kJitterCommandId = 2030;
-+  static constexpr int kMonitorCommandId = 2031;
-+  static constexpr int kMonitorSelectionCommandId = 2032;
-+  static constexpr int kReviewChangesCommandId = 2033;
-+  static constexpr int kAutoScreenshotCommandId = 2034;
-+  static constexpr int kAutoPdfCommandId = 2035;
-+  static constexpr int kExportFolderCommandId = 2036;
+   static constexpr int kWorkspaceCommandId = 2202;
+   static constexpr int kRefreshParentCommandId = 2203;
+   static constexpr int kRefreshFirstCommandId = 2210;
++  static constexpr int kJitterCommandId = 2230;
++  static constexpr int kMonitorCommandId = 2231;
++  static constexpr int kMonitorSelectionCommandId = 2232;
++  static constexpr int kReviewChangesCommandId = 2233;
++  static constexpr int kAutoScreenshotCommandId = 2234;
++  static constexpr int kAutoPdfCommandId = 2235;
++  static constexpr int kExportFolderCommandId = 2236;
  
    PaneSettingsMenuModel(TabStripModel* model, tabs::TabInterface* tab);
    ~PaneSettingsMenuModel() override;

@@ -1,14 +1,15 @@
 --- a/chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.cc
 +++ b/chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.cc
-@@ -331,7 +331,10 @@ void TabStripCollectionController::Selec
+@@ -331,7 +331,11 @@ void TabStripCollectionController::Selec
    }
  
    std::optional<split_tabs::SplitTabId> split_id = tab_interface->GetSplit();
 -  if (split_id.has_value()) {
 +  // Restore the last pane on entry, but honor an explicit sub-tab selection
 +  // within the current split, just like the horizontal tab strip.
++  tabs::TabInterface* const active_tab = model_->GetActiveTab();
 +  if (split_id.has_value() &&
-+      model_->GetActiveTab()->GetSplit() != split_id) {
++      (!active_tab || active_tab->GetSplit() != split_id)) {
      tab_index = split_tabs::GetIndexOfLastActiveTab(model_, split_id.value());
    }
  

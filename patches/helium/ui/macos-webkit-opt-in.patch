@@ -1,13 +1,13 @@
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -359,7 +359,10 @@ if (is_mac) {
+@@ -359,8 +359,10 @@ if (is_mac) {
        "//ui/gfx",
      ]
      deps = [
 +      "//components/prefs",
 +      "//components/user_prefs",
        "//content/public/browser",
-+      "//net",
+       "//net",
        "//ui/base",
        "//url",
      ]
@@ -67,10 +67,10 @@
  #include "content/public/browser/browser_context.h"
  #include "content/public/browser/navigation_controller.h"
  #include "content/public/browser/navigation_entry.h"
-@@ -38,6 +45,7 @@
- #include "content/public/browser/web_contents_delegate.h"
+@@ -39,6 +46,7 @@
  #include "content/public/browser/web_contents_observer.h"
  #include "content/public/common/referrer.h"
+ #include "net/base/apple/url_conversions.h"
 +#include "net/http/http_request_headers.h"
  #include "ui/base/page_transition_types.h"
  #include "ui/base/window_open_disposition.h"
@@ -246,8 +246,8 @@
      last_requested_url_ = url;
      if (controller_) {
        [controller_ setRestrictToServices:!manual_webkit_];
-       [controller_ loadURL:
-           [NSURL URLWithString:base::SysUTF8ToNSString(url.spec())]];
+       if (NSURL* native_url = net::NSURLWithGURL(url))
+         [controller_ loadURL:native_url];
 +      if (offer_always)
 +        OfferAlwaysOpen(url);
        return;
@@ -366,7 +366,7 @@
      if (!handle->IsInPrimaryMainFrame() || handle->IsPost() ||
          (handle->IsRendererInitiated() && !handle->HasUserGesture())) {
        return PROCEED;
-@@ -860,14 +1032,28 @@ class WebKitStreamingThrottle : public c
+@@ -860,14 +1032,30 @@ class WebKitStreamingThrottle : public c
      auto* profile = handle->GetWebContents()->GetBrowserContext();
      if (profile->IsOffTheRecord())
        return PROCEED;
@@ -381,6 +381,8 @@
 +                 ? CANCEL_AND_IGNORE
 +                 : PROCEED;
 +    }
++    if (!handle->GetWebContents()->GetTopLevelNativeWindow())
++      return PROCEED;
 +    auto* tab = GetStreamingTab(handle->GetWebContents());
 +    const bool route =
 +        tab ? tab->ShouldRoute(url, request)

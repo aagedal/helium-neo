@@ -410,7 +410,7 @@
    if (!find_text_->GetText().empty()) {
      find_in_page::FindTabHelper* find_tab_helper =
          find_in_page::FindTabHelper::FromWebContents(
-@@ -696,12 +826,285 @@ void FindBarView::EndFindSession() {
+@@ -696,12 +826,286 @@ void FindBarView::EndFindSession() {
  }
  
  void FindBarView::UpdateMatchCountAppearance(bool no_match) {
@@ -431,6 +431,7 @@
 +}
 +
 +void FindBarView::ShowImageMenu() {
++  image_menu_runner_.reset();
 +  image_menu_model_ = std::make_unique<ui::SimpleMenuModel>(this);
 +  image_menu_model_->AddItemWithStringId(kPasteImage,
 +                                         IDS_NEO_IMAGE_MATCH_PASTE);

@@ -17,7 +17,7 @@
        return true;
      }
      case ui::VKEY_RETURN:
-@@ -1152,7 +1153,39 @@ void CommandBarView::RebuildRows() {
+@@ -1152,10 +1153,42 @@ void CommandBarView::RebuildRows() {
    }
  }
  
@@ -55,6 +55,9 @@
 +
 +void CommandBarView::SetSelectedIndex(std::optional<size_t> index,
 +                                      bool update_textfield) {
+   if (dismissed_ || !browser_) {
+     return;
+   }
    selected_index_ = index;
    for (size_t i = 0; i < rows_.size(); ++i) {
      rows_[i]->SetSelected(index == i);

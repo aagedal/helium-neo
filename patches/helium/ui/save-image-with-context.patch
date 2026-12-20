@@ -2131,7 +2131,7 @@
 +}  // namespace image_editor
 --- /dev/null
 +++ b/chrome/browser/ui/views/sharing_hub/screenshot/image_context_bubble.cc
-@@ -0,0 +1,427 @@
+@@ -0,0 +1,435 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -2200,7 +2200,9 @@
 +                     scoped_refptr<SavedImageContext> image)
 +      : LocationBarBubbleDelegateView(anchor, nullptr),
 +        image_(std::move(image)),
-+        web_contents_(web_contents->GetWeakPtr()) {
++        web_contents_(web_contents->GetWeakPtr()),
++        profile_(Profile::FromBrowserContext(web_contents->GetBrowserContext())
++                     ->GetWeakPtr()) {
 +    SetTitle(IDS_HELIUM_IMAGE_CONTEXT_TITLE);
 +    SetButtons(static_cast<int>(ui::mojom::DialogButton::kOk) |
 +               static_cast<int>(ui::mojom::DialogButton::kCancel));
@@ -2218,6 +2220,11 @@
 +  ~ImageContextBubble() override {
 +    if (folder_dialog_) {
 +      folder_dialog_->ListenerDestroyed();
++    }
++    if (!reshow_overlay_) {
++      if (download::DownloadItem* item = GetDownload()) {
++        HeliumDownloadOverlay::ClearExtraAction(item);
++      }
 +    }
 +  }
 +
@@ -2488,6 +2495,7 @@
 +                  web_contents_.get())) {
 +        if (BrowserView* browser_view =
 +                BrowserView::GetBrowserViewForBrowser(browser)) {
++          reshow_overlay_ = true;
 +          HeliumDownloadOverlay::Show(browser_view, item);
 +        }
 +      }
@@ -2496,13 +2504,11 @@
 +  }
 +
 +  download::DownloadItem* GetDownload() {
-+    if (!web_contents_) {
++    if (!profile_) {
 +      return nullptr;
 +    }
 +    download::DownloadItem* item =
-+        web_contents_->GetBrowserContext()
-+            ->GetDownloadManager()
-+            ->GetDownloadByGuid(image_->download_guid);
++        profile_->GetDownloadManager()->GetDownloadByGuid(image_->download_guid);
 +    return item && item->GetState() == download::DownloadItem::COMPLETE &&
 +                   !item->GetFileExternallyRemoved()
 +               ? item
@@ -2511,6 +2517,8 @@
 +
 +  const scoped_refptr<SavedImageContext> image_;
 +  const base::WeakPtr<content::WebContents> web_contents_;
++  const base::WeakPtr<Profile> profile_;
++  bool reshow_overlay_ = false;
 +  bool overlay_ = false;
 +  raw_ptr<views::View> content_ = nullptr;
 +  raw_ptr<views::Textfield> source_ = nullptr;
@@ -2593,7 +2601,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_SHARING_HUB_SCREENSHOT_IMAGE_CONTEXT_BUBBLE_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/sharing_hub/screenshot/image_context_save.cc
-@@ -0,0 +1,494 @@
+@@ -0,0 +1,513 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -2671,23 +2679,28 @@
 +}
 +
 +void RevealOverlayIfReady(base::WeakPtr<content::WebContents> web_contents,
++                          base::WeakPtr<Profile> profile,
 +                          const std::string& download_guid,
 +                          bool show_overlay) {
-+  if (!web_contents) {
++  if (!profile) {
 +    return;
 +  }
 +  download::DownloadItem* item =
-+      web_contents->GetBrowserContext()
-+          ->GetDownloadManager()
-+          ->GetDownloadByGuid(download_guid);
++      profile->GetDownloadManager()->GetDownloadByGuid(download_guid);
 +  if (!item) {
 +    return;
 +  }
 +  HeliumDownloadOverlay::SetOverlaySuppressed(item, false);
-+  if (show_overlay && item->GetState() == download::DownloadItem::COMPLETE) {
++  bool shown = false;
++  if (show_overlay && web_contents &&
++      item->GetState() == download::DownloadItem::COMPLETE) {
 +    if (BrowserView* browser_view = GetBrowserView(web_contents.get())) {
 +      HeliumDownloadOverlay::Show(browser_view, item);
++      shown = true;
 +    }
++  }
++  if (!shown) {
++    HeliumDownloadOverlay::ClearExtraAction(item);
 +  }
 +}
 +
@@ -2869,9 +2882,10 @@
 +}
 +
 +void FirstStored(base::WeakPtr<content::WebContents> web_contents,
++                 base::WeakPtr<Profile> profile,
 +                 scoped_refptr<SavedImageContext> image,
 +                 bool success) {
-+  RevealOverlayIfReady(web_contents, image->download_guid,
++  RevealOverlayIfReady(web_contents, profile, image->download_guid,
 +                       /*show_overlay=*/true);
 +  if (!success) {
 +    ShowMessage(web_contents, IDS_HELIUM_SAVE_IMAGE_WITH_CONTEXT_FAILED);
@@ -2881,6 +2895,7 @@
 +}
 +
 +void OwnXmpParsed(base::WeakPtr<content::WebContents> web_contents,
++                  base::WeakPtr<Profile> profile,
 +                  scoped_refptr<SavedImageContext> image,
 +                  data_decoder::DataDecoder::ValueOrError own_xmp) {
 +  // XMP that can't be parsed is left alone, with the context in a sidecar.
@@ -2888,27 +2903,31 @@
 +      image_editor::AddImageContextToXmp(image->context, &own_xmp.value())) {
 +    image->own_xmp = std::move(own_xmp.value());
 +  }
-+  UpdateSavedImage(image, base::BindOnce(&FirstStored, web_contents, image));
++  UpdateSavedImage(
++      image, base::BindOnce(&FirstStored, web_contents, profile, image));
 +}
 +
 +void Downloaded(base::WeakPtr<content::WebContents> web_contents,
++                base::WeakPtr<Profile> profile,
 +                scoped_refptr<SavedImageContext> image,
 +                DownloadedImage downloaded) {
 +  if (!downloaded.read) {
-+    RevealOverlayIfReady(web_contents, image->download_guid,
++    RevealOverlayIfReady(web_contents, profile, image->download_guid,
 +                         /*show_overlay=*/false);
 +    ShowMessage(web_contents, IDS_HELIUM_SAVE_IMAGE_WITH_CONTEXT_FAILED);
 +    return;
 +  }
 +  image->info = std::move(downloaded.info);
 +  if (!image->info.xmp) {
-+    UpdateSavedImage(image, base::BindOnce(&FirstStored, web_contents, image));
++    UpdateSavedImage(
++        image, base::BindOnce(&FirstStored, web_contents, profile, image));
 +    return;
 +  }
 +  if (image->info.xmp->size() > kMaxXmpParseSize) {
 +    image->info.unsupported = true;
 +    image->info.xmp->clear();
-+    UpdateSavedImage(image, base::BindOnce(&FirstStored, web_contents, image));
++    UpdateSavedImage(
++        image, base::BindOnce(&FirstStored, web_contents, profile, image));
 +    return;
 +  }
 +  std::string raw_xmp = std::move(*image->info.xmp);
@@ -2917,7 +2936,7 @@
 +  data_decoder::DataDecoder::ParseXmlIsolated(
 +      raw_xmp,
 +      data_decoder::mojom::XmlParser::WhitespaceBehavior::kPreserveSignificant,
-+      base::BindOnce(&OwnXmpParsed, web_contents, image));
++      base::BindOnce(&OwnXmpParsed, web_contents, profile, image));
 +}
 +
 +// Stores the context once the image is downloaded, then deletes itself.
@@ -2925,9 +2944,10 @@
 + public:
 +  static void Watch(download::DownloadItem* item,
 +                    base::WeakPtr<content::WebContents> web_contents,
++                    base::WeakPtr<Profile> profile,
 +                    scoped_refptr<SavedImageContext> image) {
-+    auto* watcher =
-+        new SavedImageWatcher(item, std::move(web_contents), std::move(image));
++    auto* watcher = new SavedImageWatcher(item, std::move(web_contents),
++                                          std::move(profile), std::move(image));
 +    watcher->OnDownloadUpdated(item);
 +  }
 +
@@ -2946,10 +2966,11 @@
 +        base::ThreadPool::PostTaskAndReplyWithResult(
 +            FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
 +            base::BindOnce(&InspectDownloadedImage, image_->path),
-+            base::BindOnce(&Downloaded, web_contents_, image_));
++            base::BindOnce(&Downloaded, web_contents_, profile_, image_));
 +        break;
 +      default:
 +        HeliumDownloadOverlay::SetOverlaySuppressed(item, false);
++        HeliumDownloadOverlay::ClearExtraAction(item);
 +        // The download UI reports failed and cancelled downloads.
 +        break;
 +    }
@@ -2961,9 +2982,11 @@
 + private:
 +  SavedImageWatcher(download::DownloadItem* item,
 +                    base::WeakPtr<content::WebContents> web_contents,
++                    base::WeakPtr<Profile> profile,
 +                    scoped_refptr<SavedImageContext> image)
 +      : item_(item),
 +        web_contents_(std::move(web_contents)),
++        profile_(std::move(profile)),
 +        image_(std::move(image)) {
 +    item_->AddObserver(this);
 +  }
@@ -2977,10 +3000,12 @@
 +
 +  const raw_ptr<download::DownloadItem> item_;
 +  const base::WeakPtr<content::WebContents> web_contents_;
++  const base::WeakPtr<Profile> profile_;
 +  const scoped_refptr<SavedImageContext> image_;
 +};
 +
 +void DownloadStarted(base::WeakPtr<content::WebContents> web_contents,
++                     base::WeakPtr<Profile> profile,
 +                     scoped_refptr<SavedImageContext> image,
 +                     download::DownloadItem* item,
 +                     download::DownloadInterruptReason reason) {
@@ -2994,7 +3019,8 @@
 +  HeliumDownloadOverlay::SetExtraAction(
 +      item, kEditIcon, l10n_util::GetStringUTF16(IDS_NEO_CAPTURE_EDIT_METADATA),
 +      base::BindRepeating(&ShowImageContextBubble, web_contents, image));
-+  SavedImageWatcher::Watch(item, std::move(web_contents), std::move(image));
++  SavedImageWatcher::Watch(item, std::move(web_contents), std::move(profile),
++                           std::move(image));
 +}
 +
 +}  // namespace
@@ -3049,8 +3075,9 @@
 +  helium::SetDownloadTargetDirectory(image->download_guid, directory);
 +  params->set_guid(image->download_guid);
 +  params->set_prompt(false);
-+  params->set_callback(base::BindOnce(
-+      &DownloadStarted, web_contents->GetWeakPtr(), std::move(image)));
++  params->set_callback(base::BindOnce(&DownloadStarted,
++                                      web_contents->GetWeakPtr(),
++                                      profile->GetWeakPtr(), std::move(image)));
 +  profile->GetDownloadManager()->DownloadUrl(std::move(params));
 +}
 +

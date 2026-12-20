@@ -576,52 +576,71 @@
    if (done_resizing) {
      initial_start_size_on_resize_ = std::nullopt;
    }
-@@ -505,8 +537,8 @@ void MultiContentsView::OnWebContentsFoc
+@@ -505,9 +537,13 @@ void MultiContentsView::OnWebContentsFoc
    if (IsInSplitView()) {
      // Check whether the widget is visible as otherwise during browser hide,
      // inactive web contents gets focus. See crbug.com/419335827
 -    if (GetInactiveContentsView()->web_contents() == web_view->web_contents() &&
 -        GetWidget()->IsVisible()) {
-+    if (web_view != GetActiveContentsView() && GetWidget()->IsVisible() &&
-+        GetContentsContainerViewFor(web_view->web_contents())) {
-       delegate_->WebContentsFocused(web_view->web_contents());
+-      delegate_->WebContentsFocused(web_view->web_contents());
++    content::WebContents* const focused_contents = web_view->web_contents();
++    ContentsContainerView* const container =
++        focused_contents ? GetContentsContainerViewFor(focused_contents)
++                         : nullptr;
++    if (focused_contents && web_view != GetActiveContentsView() &&
++        GetWidget()->IsVisible() && container && container->GetVisible()) {
++      delegate_->WebContentsFocused(focused_contents);
      }
    }
-@@ -517,10 +549,10 @@ void MultiContentsView::OnActorOverlayFo
+ }
+@@ -517,10 +549,13 @@ void MultiContentsView::OnActorOverlayFo
      for (auto& contents_container_view : contents_container_views_) {
        if (contents_container_view->actor_overlay_web_view() &&
            contents_container_view->actor_overlay_web_view() == web_view &&
 -          GetInactiveContentsView() ==
 +          GetActiveContentsView() !=
                contents_container_view->contents_view()) {
-         return delegate_->WebContentsFocused(
+-        return delegate_->WebContentsFocused(
 -            GetInactiveContentsView()->web_contents());
-+            contents_container_view->contents_view()->web_contents());
++        if (content::WebContents* const contents =
++                contents_container_view->contents_view()->web_contents()) {
++          return delegate_->WebContentsFocused(contents);
++        }
++        return;
        }
      }
    }
-@@ -531,10 +563,10 @@ void MultiContentsView::OnNtpFooterFocus
+@@ -531,10 +563,13 @@ void MultiContentsView::OnNtpFooterFocus
      for (auto& contents_container_view : contents_container_views_) {
        if (contents_container_view->new_tab_footer_view() &&
            contents_container_view->new_tab_footer_view() == web_view &&
 -          GetInactiveContentsView() ==
 +          GetActiveContentsView() !=
                contents_container_view->contents_view()) {
-         return delegate_->WebContentsFocused(
+-        return delegate_->WebContentsFocused(
 -            GetInactiveContentsView()->web_contents());
-+            contents_container_view->contents_view()->web_contents());
++        if (content::WebContents* const contents =
++                contents_container_view->contents_view()->web_contents()) {
++          return delegate_->WebContentsFocused(contents);
++        }
++        return;
        }
      }
    }
-@@ -544,7 +576,7 @@ void MultiContentsView::OnReadAnythingOv
+@@ -544,8 +576,11 @@ void MultiContentsView::OnReadAnythingOv
      ContentsContainerView* container,
      views::WebView* web_view) {
    if (IsInSplitView() && GetWidget()->IsVisible()) {
 -    if (GetInactiveContentsContainerView() == container) {
+-      delegate_->WebContentsFocused(container->contents_view()->web_contents());
 +    if (GetActiveContentsContainerView() != container) {
-       delegate_->WebContentsFocused(container->contents_view()->web_contents());
++      if (content::WebContents* const contents =
++              container->contents_view()->web_contents()) {
++        delegate_->WebContentsFocused(contents);
++      }
      }
    }
+ }
 @@ -611,14 +643,23 @@ views::ProposedLayout MultiContentsView:
                           gfx::Size(available_space.width(), sizes.end));
    }

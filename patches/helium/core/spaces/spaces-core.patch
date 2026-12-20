@@ -1673,10 +1673,10 @@
 +        if (idx != TabStripModel::kNoTab && model->count() > 1) {
 +          // Reassign before closing so a tab kept alive by beforeunload moves
 +          // cleanly to `fallback_id` instead of retaining a deleted Space ID.
++          // Do not schedule an immediate container rebind here: it would race
++          // an async UnloadACK or open beforeunload dialog and discard the tab.
 +          if (auto* tab_ctrl = HeliumSpacesTabController::From(tab)) {
 +            tab_ctrl->SetSpaceId(fallback_id);
-+            ScheduleRebindTabToContainer(list.browser.get(), tab,
-+                                         GetTabContainerId(tab));
 +          }
 +          model->CloseWebContentsAt(idx,
 +                                    TabCloseTypes::CLOSE_CREATE_HISTORICAL_TAB);
@@ -2987,7 +2987,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_HELIUM_SPACES_UTIL_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/helium_spaces_util.cc
-@@ -0,0 +1,877 @@
+@@ -0,0 +1,886 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -3446,10 +3446,15 @@
 +        0, content::RestoreType::kRestored, &entries);
 +  }
 +
++  const tabs::TabHandle tab_handle = tab->GetHandle();
 +  old_contents->AboutToBeDiscarded(raw_new_contents);
 +  std::unique_ptr<content::WebContents> discarded =
 +      model->DiscardWebContents(old_contents, std::move(new_contents));
 +
++  tab = tab_handle.Get();
++  if (!tab) {
++    return true;
++  }
 +  if (load_immediately && url.is_valid() && !url.is_empty() &&
 +      tab->GetContents() == raw_new_contents) {
 +    raw_new_contents->GetController().LoadURL(
@@ -3476,6 +3481,10 @@
 +  }
 +  tabs::TabInterface* resolved_tab = handle.Get();
 +  if (!resolved_tab) {
++    return;
++  }
++  content::WebContents* const contents = resolved_tab->GetContents();
++  if (!contents || contents->IsBeingDestroyed()) {
 +    return;
 +  }
 +  TabStripModel* const model = weak_browser->GetTabStripModel();
