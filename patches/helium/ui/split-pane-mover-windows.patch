@@ -239,10 +239,48 @@
    int flags = event.flags();
    if (event.IsKeyEvent()) {
      const ui::KeyEvent* key = event.AsKeyEvent();
-@@ -255,8 +398,25 @@ void SplitPaneMover::OnEvent(const ui::E
+@@ -255,8 +398,63 @@ void SplitPaneMover::OnEvent(const ui::E
            break;
        }
      }
++    // On X11, KeyPress reports modifiers before the pressed key, and releasing
++    // Alt may still include EF_ALT_DOWN. Keep flags symmetric for press/release.
++    if (key->type() == ui::EventType::kKeyPressed ||
++        key->type() == ui::EventType::kKeyReleased) {
++      const bool pressed = key->type() == ui::EventType::kKeyPressed;
++      int mask = 0;
++      switch (key->key_code()) {
++        case ui::VKEY_SHIFT:
++        case ui::VKEY_LSHIFT:
++        case ui::VKEY_RSHIFT:
++          mask = ui::EF_SHIFT_DOWN;
++          break;
++#if BUILDFLAG(IS_MAC)
++        case ui::VKEY_LWIN:
++        case ui::VKEY_RWIN:
++          mask = ui::EF_COMMAND_DOWN;
++          break;
++#else
++        case ui::VKEY_CONTROL:
++        case ui::VKEY_LCONTROL:
++        case ui::VKEY_RCONTROL:
++          mask = ui::EF_CONTROL_DOWN;
++          break;
++#endif
++        case ui::VKEY_MENU:
++        case ui::VKEY_LMENU:
++        case ui::VKEY_RMENU:
++          mask = ui::EF_ALT_DOWN;
++          break;
++        default:
++          break;
++      }
++      if (pressed) {
++        flags |= mask;
++      } else {
++        flags &= ~mask;
++      }
++    }
 +    // A shortcut using these modifiers is no request for the handle.
 +    if (key->type() == ui::EventType::kKeyPressed &&
 +        !IsRevealModifier(key->key_code()) && !dragging_) {
@@ -266,7 +304,7 @@
  }
  
  void SplitPaneMover::StartMonitoring() {
-@@ -310,43 +470,76 @@ void SplitPaneMover::UpdateHandle(bool m
+@@ -310,43 +470,80 @@ void SplitPaneMover::UpdateHandle(bool m
  
  std::optional<size_t> SplitPaneMover::PaneAt(
      const gfx::Point& point_in_screen) const {
@@ -336,9 +374,13 @@
  std::optional<SplitPaneMover::Target> SplitPaneMover::TargetAt(
      const gfx::Point& point_in_screen) const {
 +  // Persistent pins exist in every window already; moving one across windows
-+  // would duplicate its pin_id.
++  // would duplicate its pin_id. Avoid expensive OS window hit-testing while
++  // the pointer is still inside the active source window's contents area.
 +  tabs::TabInterface* const dragged = dragged_tab_.Get();
-+  const bool can_move_to_other_window = !dragged || !dragged->IsPinned();
++  const bool in_source_contents =
++      multi_contents_view_->GetBoundsInScreen().Contains(point_in_screen);
++  const bool can_move_to_other_window =
++      (!dragged || !dragged->IsPinned()) && !in_source_contents;
 +  if (can_move_to_other_window) {
 +    if (BrowserView* other = OtherWindowAt(point_in_screen)) {
 +      MultiContentsView& view = *other->multi_contents_view();

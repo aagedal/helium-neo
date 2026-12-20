@@ -279,7 +279,7 @@
        ":tab_menu",
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/page_change_monitor.cc
-@@ -0,0 +1,1027 @@
+@@ -0,0 +1,1032 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -534,10 +534,15 @@
 +}
 +
 +void PageChangeMonitor::ScheduleScan() {
-+  if (selector_.empty() || scanning_ || exports_pending_ || picking_ ||
++  if (selector_.empty() || scanning_ || picking_ ||
 +      web_contents()->IsLoading()) {
 +    return;
 +  }
++  if (exports_pending_) {
++    rescan_pending_ = true;
++    return;
++  }
++  rescan_pending_ = false;
 +  settle_timer_.Start(
 +      FROM_HERE, base::Milliseconds(750),
 +      base::BindOnce(&PageChangeMonitor::Scan, weak_factory_.GetWeakPtr()));
@@ -1282,7 +1287,7 @@
 +    status_ = Text(IDS_NEO_MONITOR_EXPORT_TIMEOUT);
 +  }
 +  UpdateBlocked();
-+  if (baseline_.empty() && !selector_.empty()) {
++  if ((baseline_.empty() || rescan_pending_) && !selector_.empty()) {
 +    ScheduleScan();
 +  }
 +}
@@ -1301,7 +1306,7 @@
 +                                    : IDS_NEO_MONITOR_EXPORTED);
 +    }
 +    UpdateBlocked();
-+    if (baseline_.empty() && !selector_.empty()) {
++    if ((baseline_.empty() || rescan_pending_) && !selector_.empty()) {
 +      ScheduleScan();
 +    }
 +  }
@@ -1309,7 +1314,7 @@
 +}  // namespace tabs
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/page_change_monitor.h
-@@ -0,0 +1,119 @@
+@@ -0,0 +1,120 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1415,6 +1420,7 @@
 +  std::u16string status_;
 +  bool has_change_ = false;
 +  bool scanning_ = false;
++  bool rescan_pending_ = false;
 +  bool picking_ = false;
 +  bool picker_poll_pending_ = false;
 +  int picker_generation_ = 0;
@@ -2049,10 +2055,11 @@
  #include "base/strings/string_number_conversions.h"
  #include "chrome/browser/profiles/profile.h"
  #include "chrome/browser/sessions/session_service.h"
-@@ -19,13 +24,72 @@
+@@ -19,13 +24,78 @@
  #include "content/public/browser/devtools_agent_host.h"
  #include "content/public/browser/navigation_controller.h"
  #include "content/public/browser/navigation_entry.h"
++#include "chrome/browser/ui/tabs/page_change_monitor.h"
 +#include "content/public/browser/navigation_handle.h"
  #include "content/public/browser/render_frame_host.h"
  #include "content/public/browser/web_contents.h"
@@ -2089,6 +2096,11 @@
 +    Cancel(key);
 +    requests_.push_back({key, std::move(callback)});
 +    Pump();
++  }
++  void SchedulePump() {
++    if (!requests_.empty() && !timer_.IsRunning()) {
++      timer_.Start(FROM_HERE, base::TimeDelta(), this, &RefreshQueue::Pump);
++    }
 +  }
 +  void Pump() {
 +    if (pumping_) {
@@ -2131,7 +2143,7 @@
    Detach();
  }
  
-@@ -50,13 +116,16 @@ void PaneSettings::PopulateExtraData(con
+@@ -50,13 +116,30 @@ void PaneSettings::PopulateExtraData(con
                                ? (settings->mobile_full_height() ? "2" : "1")
                                : "0";
      (*data)[kRefreshKey] = base::NumberToString(settings->refresh_seconds());
@@ -2144,12 +2156,26 @@
      content::WebContents* contents,
      const std::map<std::string, std::string>& data) {
 -  if (!data.contains(kMobileKey) && !data.contains(kRefreshKey)) {
-+  if (!data.contains(kMobileKey) && !data.contains(kRefreshKey) &&
-+      !data.contains(kMonitorKey) && !data.contains(kJitterKey)) {
++  const auto mobile_it = data.find(kMobileKey);
++  const auto refresh_it = data.find(kRefreshKey);
++  const auto jitter_it = data.find(kJitterKey);
++  const auto monitor_it = data.find(kMonitorKey);
++  const bool has_mobile =
++      mobile_it != data.end() &&
++      (mobile_it->second == "1" || mobile_it->second == "2");
++  int parsed_seconds = 0;
++  const bool has_refresh =
++      refresh_it != data.end() &&
++      base::StringToInt(refresh_it->second, &parsed_seconds) &&
++      parsed_seconds > 0 && IsValidAutoRefreshInterval(parsed_seconds);
++  const bool has_jitter = jitter_it != data.end() && jitter_it->second == "1";
++  const bool has_monitor =
++      monitor_it != data.end() && !monitor_it->second.empty();
++  if (!has_mobile && !has_refresh && !has_jitter && !has_monitor) {
      return;
    }
    auto* settings = GetOrCreate(contents);
-@@ -70,6 +139,13 @@ void PaneSettings::RestoreFromExtraData(
+@@ -70,6 +139,16 @@ void PaneSettings::RestoreFromExtraData(
                                 it->second == "2",
                                 /*reload=*/already_loading_or_loaded);
    }
@@ -2157,6 +2183,9 @@
 +                             data.at(kJitterKey) == "1");
 +  if (auto it = data.find(kMonitorKey); it != data.end()) {
 +    settings->SetMonitorSelector(it->second);
++    if (!it->second.empty()) {
++      PageChangeMonitor::GetOrCreate(contents);
++    }
 +  }
 +  // Automatic exports require fresh opt-in each browser session. An unattended
 +  // restored session must not start filling a folder without the reporter.
@@ -2174,7 +2203,7 @@
    full_height = enabled && full_height;
    if (mobile_enabled_ == enabled && mobile_full_height_ == full_height) {
      return;
-@@ -109,28 +187,156 @@ void PaneSettings::SetMobileEnabled(bool
+@@ -109,28 +187,164 @@ void PaneSettings::SetMobileEnabled(bool
  }
  
  void PaneSettings::SetRefreshSeconds(int seconds) {
@@ -2254,7 +2283,7 @@
 +  if (owns_refresh_slot_) {
 +    owns_refresh_slot_ = false;
 +    --g_active_refreshes;
-+    RefreshQueue::Get().Pump();
++    RefreshQueue::Get().SchedulePump();
 +  }
 +}
 +
@@ -2270,7 +2299,11 @@
 +void PaneSettings::DidFinishNavigation(content::NavigationHandle* handle) {
 +  if (handle->IsInPrimaryMainFrame() && !handle->IsSameDocument() &&
 +      handle->HasCommitted()) {
++    const bool was_paused = refresh_paused_by_beforeunload_;
 +    refresh_paused_by_beforeunload_ = false;
++    if (refresh_seconds_ > 0 && (was_paused || !refresh_timer_.IsRunning())) {
++      ScheduleRefresh();
++    }
 +  }
 +  if (!owns_refresh_slot_ || !handle->IsInPrimaryMainFrame() ||
 +      handle->IsSameDocument() ||
@@ -2298,15 +2331,21 @@
 +  if (!refresh_seconds_ || web_contents()->IsBeingDestroyed()) {
 +    return;
 +  }
-+  ScheduleRefresh();
    const auto* entry = web_contents()->GetController().GetLastCommittedEntry();
++  // Do not wake up periodically when the page is in a persistently
++  // non-refreshable state; DidFinishNavigation() / SetRefreshSeconds()
++  // restarts the timer once the page navigates again.
++  if (refresh_paused_by_beforeunload_ || web_contents()->IsCrashed() ||
++      !entry || !entry->GetURL().SchemeIsHTTPOrHTTPS() ||
++      entry->GetHasPostData() || web_contents()->GetController().NeedsReload()) {
++    return;
++  }
++  ScheduleRefresh();
 -  if (web_contents()->IsLoading() || web_contents()->IsCrashed() || !entry ||
-+  if (owns_refresh_slot_ || refresh_blocked_ ||
-+      refresh_paused_by_beforeunload_ || web_contents()->IsLoading() ||
-+      web_contents()->IsCrashed() || !entry ||
-       !entry->GetURL().SchemeIsHTTPOrHTTPS() || entry->GetHasPostData() ||
++  if (owns_refresh_slot_ || refresh_blocked_ || web_contents()->IsLoading() ||
+-      !entry->GetURL().SchemeIsHTTPOrHTTPS() || entry->GetHasPostData() ||
 +      !web_contents()->GetPrimaryMainFrame()->IsRenderFrameLive() ||
-       web_contents()->GetController().NeedsReload() ||
+-      web_contents()->GetController().NeedsReload() ||
        web_contents()->GetController().GetPendingEntry()) {
      return;
    }
@@ -2366,7 +2405,7 @@
 +                 embedder_support::BuildUserAgentFromOSAndProduct(
 +                     "Linux; Android 10; K",
 +                     embedder_support::GetProductAndVersion() + " Mobile"));
-     identity.Set("platform", "Linux armv81");
+     identity.Set("platform", "Linux armv8l");
      identity.Set("userAgentMetadata", std::move(metadata));
      SendCommand("Emulation.setUserAgentOverride", std::move(identity));
 @@ -290,6 +497,9 @@ bool PaneSettings::MayAttachToURL(const
@@ -2690,16 +2729,16 @@
 --- a/chrome/browser/ui/tabs/pane_settings_menu_model.h
 +++ b/chrome/browser/ui/tabs/pane_settings_menu_model.h
 @@ -25,12 +25,21 @@ class PaneSettingsMenuModel : public ui:
-   static constexpr int kWorkspaceCommandId = 2002;
-   static constexpr int kRefreshParentCommandId = 2003;
-   static constexpr int kRefreshFirstCommandId = 2010;
-+  static constexpr int kJitterCommandId = 2030;
-+  static constexpr int kMonitorCommandId = 2031;
-+  static constexpr int kMonitorSelectionCommandId = 2032;
-+  static constexpr int kReviewChangesCommandId = 2033;
-+  static constexpr int kAutoScreenshotCommandId = 2034;
-+  static constexpr int kAutoPdfCommandId = 2035;
-+  static constexpr int kExportFolderCommandId = 2036;
+   static constexpr int kWorkspaceCommandId = 2202;
+   static constexpr int kRefreshParentCommandId = 2203;
+   static constexpr int kRefreshFirstCommandId = 2210;
++  static constexpr int kJitterCommandId = 2230;
++  static constexpr int kMonitorCommandId = 2231;
++  static constexpr int kMonitorSelectionCommandId = 2232;
++  static constexpr int kReviewChangesCommandId = 2233;
++  static constexpr int kAutoScreenshotCommandId = 2234;
++  static constexpr int kAutoPdfCommandId = 2235;
++  static constexpr int kExportFolderCommandId = 2236;
  
    PaneSettingsMenuModel(TabStripModel* model, tabs::TabInterface* tab);
    ~PaneSettingsMenuModel() override;
@@ -2878,29 +2917,3 @@
      public_deps += [
        "//chrome/browser/accessibility/phrase_segmentation",
        "//chrome/browser/indigo/resources:indigo_strings",
---- a/chrome/browser/ui/tabs/tab_features.cc
-+++ b/chrome/browser/ui/tabs/tab_features.cc
-@@ -171,6 +171,7 @@
- #include "chrome/browser/ui/tabs/back_to_opener/back_to_opener_controller.h"
- #include "chrome/browser/ui/tabs/helium_pins_tab_controller.h"
- #include "chrome/browser/ui/tabs/inactive_window_mouse_event_controller.h"
-+#include "chrome/browser/ui/tabs/page_change_monitor.h"
- #include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
- #include "chrome/browser/ui/tabs/public/tab_dialog_manager.h"
- #include "chrome/browser/ui/tabs/saved_tab_groups/collaboration_messaging_page_action_controller.h"
-@@ -1355,6 +1356,7 @@ void TabFeatures::Init(TabInterface& tab
-           tab, tab, tab.GetContents());
- #endif
- 
-+  tabs::PageChangeMonitor::GetOrCreate(tab.GetContents());
-   webapps::PreRedirectionURLObserver::CreateForWebContents(tab.GetContents());
- 
-   if (search::IsInstantExtendedAPIEnabled()) {
-@@ -2041,6 +2043,7 @@ void TabFeatures::WillDiscardContents(ta
-           *tab, *tab, new_contents);
- #endif
- 
-+  tabs::PageChangeMonitor::GetOrCreate(new_contents);
-   webapps::PreRedirectionURLObserver::CreateForWebContents(new_contents);
- 
-   if (search_tab_helper_) {

@@ -173,7 +173,7 @@
      if (row) {
        divider.bounds = {a.x + a.width, rect.y, b.x - a.x - a.width,
                          rect.height};
-@@ -534,6 +538,48 @@ void SplitLayoutTree::ResizeDivider(size
+@@ -534,6 +538,53 @@ void SplitLayoutTree::ResizeDivider(size
    second.weight = pair * (1 - ratio);
  }
  
@@ -201,12 +201,17 @@
 +    return;
 +  }
 +  double before_weight = 0;
-+  double total_weight = 0;
++  double after_weight = 0;
 +  for (int i = 0; i < count; ++i) {
-+    total_weight += container->children[i].weight;
 +    if (i < before_count) {
 +      before_weight += container->children[i].weight;
++    } else {
++      after_weight += container->children[i].weight;
 +    }
++  }
++  const double total_weight = before_weight + after_weight;
++  if (before_weight <= 0 || after_weight <= 0 || total_weight <= 0) {
++    return;
 +  }
 +  // Keep positive weights even when the window has almost no room left.
 +  const double ratio =
@@ -214,9 +219,9 @@
 +  for (int i = 0; i < count; ++i) {
 +    container->children[i].weight *=
 +        i < before_count ? total_weight * ratio / before_weight
-+                         : total_weight * (1 - ratio) /
-+                               (total_weight - before_weight);
++                         : total_weight * (1 - ratio) / after_weight;
 +  }
++  Normalize();
 +}
 +
  void SplitLayoutTree::Normalize() {

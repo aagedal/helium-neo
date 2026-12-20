@@ -103,7 +103,7 @@
  #endif  // CHROME_BROWSER_HELIUM_WEBKIT_STREAMING_MAC_H_
 --- a/chrome/browser/helium_webkit_streaming_mac.mm
 +++ b/chrome/browser/helium_webkit_streaming_mac.mm
-@@ -10,14 +10,21 @@
+@@ -10,15 +10,22 @@
  #include <memory>
  
  #include "base/command_line.h"
@@ -123,6 +123,7 @@
  #include "content/public/browser/web_contents.h"
 +#include "content/public/browser/web_contents_delegate.h"
 +#include "content/public/browser/web_contents_observer.h"
+ #include "net/base/apple/url_conversions.h"
  #include "url/gurl.h"
  
  namespace {
@@ -236,7 +237,7 @@
    for (NSView* view in @[ toolbar, _webView, _status ]) {
      view.translatesAutoresizingMaskIntoConstraints = NO;
      [root addSubview:view];
-@@ -137,6 +205,20 @@ bool IsStreamingURL(const GURL& url) {
+@@ -137,9 +205,22 @@ bool IsStreamingURL(const GURL& url) {
    return self;
  }
  
@@ -252,10 +253,12 @@
 +  [_webView stopLoading];
 +  _webView.navigationDelegate = nil;
 +  _webView.UIDelegate = nil;
-+  [_webView loadHTMLString:@"" baseURL:nil];
 +}
  - (void)loadURL:(NSURL*)url {
-   _address.stringValue = url.absoluteString;
+   if (!url)
+     return;
+   if (_address)
+     _address.stringValue = url.absoluteString ?: @"";
    [_webView loadRequest:[NSURLRequest requestWithURL:url]];
 @@ -195,7 +277,8 @@ bool IsStreamingURL(const GURL& url) {
      didFinishNavigation:(WKNavigation*)navigation {
@@ -522,7 +525,7 @@
    if (web_contents == nullptr) {
      status_bubble_.reset();
      holder()->SetProperty(views::kIsBlockedByModalKey, false);
-@@ -181,6 +217,56 @@ void ContentsWebView::SetWebContents(con
+@@ -181,6 +217,58 @@ void ContentsWebView::SetWebContents(con
        .Then(&web_modal::WebContentsModalDialogManager::UpdateDialogHost);
  }
  
@@ -546,7 +549,9 @@
 +  }
 +  // Keep the blank Chromium surface attached beneath the native WK host.
 +  // Hiding its ViewsHostable view can strand a later renderer without a surface.
-+  if (!GetWidget())
++  // Also guard against closing widgets and RemoteCocoa app-shim windows that
++  // have no in-process NSView/NSWindow host.
++  if (!GetWidget() || GetWidget()->IsClosed() || !GetWidget()->GetNativeView())
 +    return;
 +  if (!webkit_host_)
 +    webkit_host_ = AddChildView(std::make_unique<views::NativeViewHost>());

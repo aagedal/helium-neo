@@ -410,7 +410,7 @@
    if (!find_text_->GetText().empty()) {
      find_in_page::FindTabHelper* find_tab_helper =
          find_in_page::FindTabHelper::FromWebContents(
-@@ -696,12 +826,285 @@ void FindBarView::EndFindSession() {
+@@ -696,12 +826,286 @@ void FindBarView::EndFindSession() {
  }
  
  void FindBarView::UpdateMatchCountAppearance(bool no_match) {
@@ -431,6 +431,7 @@
 +}
 +
 +void FindBarView::ShowImageMenu() {
++  image_menu_runner_.reset();
 +  image_menu_model_ = std::make_unique<ui::SimpleMenuModel>(this);
 +  image_menu_model_->AddItemWithStringId(kPasteImage,
 +                                         IDS_NEO_IMAGE_MATCH_PASTE);
@@ -971,7 +972,7 @@
    void RequestReloadImageForContextNode() override;
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/image_match_compare.cc
-@@ -0,0 +1,406 @@
+@@ -0,0 +1,428 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1325,20 +1326,41 @@
 +
 +}  // namespace
 +
++struct ImageMatcher::Cache {
++  struct CachedPart {
++    double aspect = 1.0;
++    Signature signature;
++  };
++  Signature query_signature;
++  std::vector<CachedPart> query_parts;
++};
++
 +ImageMatcher::ImageMatcher(const GrayImage& query) {
 +  if (!Valid(query)) {
 +    return;
 +  }
 +  query_ = MakeIntegral(query);
 +  double deviation = 0;
-+  SignatureOf(query_, &deviation);
++  Signature query_sig = SignatureOf(query_, &deviation);
 +  usable_ = deviation >= kMinContrast;
++  if (!usable_) {
++    return;
++  }
++  cache_ = std::make_unique<Cache>();
++  cache_->query_signature = query_sig;
++  for (const Window& part : Parts(query_)) {
++    double part_deviation = 0;
++    const Signature sig = SignatureOf(query_, part, &part_deviation);
++    if (part_deviation >= kMinContrast) {
++      cache_->query_parts.push_back({part.width / part.height, sig});
++    }
++  }
 +}
 +
 +ImageMatcher::~ImageMatcher() = default;
 +
 +float ImageMatcher::Compare(const GrayImage& candidate) const {
-+  if (!usable_ || !Valid(candidate)) {
++  if (!usable_ || !cache_ || !Valid(candidate)) {
 +    return 0;
 +  }
 +  const Integral image = MakeIntegral(candidate);
@@ -1347,24 +1369,22 @@
 +  if (deviation < kMinContrast) {
 +    return 0;
 +  }
-+  const Signature query_signature = SignatureOf(query_);
 +  const double query_aspect =
 +      static_cast<double>(query_.width) / query_.height;
 +  const double candidate_aspect =
 +      static_cast<double>(image.width) / image.height;
 +  // The query cropped from the candidate, and the candidate from the query.
-+  float best = std::max(Search(image, query_aspect, query_signature),
++  float best = std::max(Search(image, query_aspect, cache_->query_signature),
 +                        Search(query_, candidate_aspect, candidate_signature));
 +  if (best >= kMatchScore) {
 +    return best;
 +  }
 +  // Two different crops of one picture: some part of either must still
 +  // appear in the other. Require sufficient contrast in each crop.
-+  for (const Window& part : Parts(query_)) {
-+    double part_deviation = 0;
-+    const Signature sig = SignatureOf(query_, part, &part_deviation);
-+    if (part_deviation >= kMinContrast) {
-+      best = std::max(best, Search(image, part.width / part.height, sig));
++  for (const Cache::CachedPart& part : cache_->query_parts) {
++    best = std::max(best, Search(image, part.aspect, part.signature));
++    if (best >= kMatchScore) {
++      return best;
 +    }
 +  }
 +  for (const Window& part : Parts(image)) {
@@ -1372,6 +1392,9 @@
 +    const Signature sig = SignatureOf(image, part, &part_deviation);
 +    if (part_deviation >= kMinContrast) {
 +      best = std::max(best, Search(query_, part.width / part.height, sig));
++      if (best >= kMatchScore) {
++        return best;
++      }
 +    }
 +  }
 +  return best;
@@ -1380,7 +1403,7 @@
 +}  // namespace tabs
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/image_match_compare.h
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,60 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1388,6 +1411,7 @@
 +#define CHROME_BROWSER_UI_TABS_IMAGE_MATCH_COMPARE_H_
 +
 +#include <cstdint>
++#include <memory>
 +#include <vector>
 +
 +namespace tabs {
@@ -1431,8 +1455,10 @@
 +  };
 +
 + private:
++  struct Cache;
 +  bool usable_ = false;
 +  Integral query_;
++  std::unique_ptr<Cache> cache_;
 +};
 +
 +}  // namespace tabs
@@ -1923,7 +1949,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_IMAGE_MATCH_FINDER_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/image_match_script.h
-@@ -0,0 +1,229 @@
+@@ -0,0 +1,244 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -2025,14 +2051,24 @@
 +    spotlight = setTimeout(() => boxes[current]?.classList.remove('spotlight'), 1400);
 +  };
 +  let spotlight;
-+  const place = () => found.forEach((match, i) => {
-+    const rect = match.image.getBoundingClientRect();
-+    const invisible = rect.width < 2 || rect.height < 2;
-+    Object.assign(boxes[i].style, {display: invisible ? 'none' : 'block',
-+                                   left: rect.left - 4 + 'px', top: rect.top - 4 + 'px',
-+                                   width: rect.width + 8 + 'px', height: rect.height + 8 + 'px'});
-+    boxes[i].classList.toggle('below', rect.top < 40);
-+  });
++  const lastPos = found.map(() => '');
++  const place = () => {
++    // Batch all layout reads before any style writes to avoid layout thrashing.
++    const rects = found.map(match => match.image.getBoundingClientRect());
++    for (let i = 0; i < rects.length; ++i) {
++      const rect = rects[i];
++      const invisible = rect.width < 2 || rect.height < 2;
++      const key = invisible
++          ? 'none'
++          : `${Math.round(rect.left)}:${Math.round(rect.top)}:${Math.round(rect.width)}:${Math.round(rect.height)}`;
++      if (lastPos[i] === key) continue;
++      lastPos[i] = key;
++      Object.assign(boxes[i].style, {display: invisible ? 'none' : 'block',
++                                     left: rect.left - 4 + 'px', top: rect.top - 4 + 'px',
++                                     width: rect.width + 8 + 'px', height: rect.height + 8 + 'px'});
++      boxes[i].classList.toggle('below', rect.top < 40);
++    }
++  };
 +  const onKey = event => {
 +    if (event.isTrusted && controls && event.key === 'Escape') { close(); event.stopPropagation(); event.preventDefault(); }
 +  };
@@ -2043,19 +2079,24 @@
 +    host.remove();
 +    if (globalThis.heliumNeoImageMatch === api) delete globalThis.heliumNeoImageMatch;
 +  };
++  const api = {close, select};
++  globalThis.heliumNeoImageMatch = api;
++  if (!found.length && !controls) {
++    return 0;
++  }
 +  const frame = () => {
 +    if (!host.isConnected) return;
 +    place();
 +    requestAnimationFrame(frame);
 +  };
-+  const api = {close, select};
-+  globalThis.heliumNeoImageMatch = api;
 +  window.addEventListener('keydown', onKey, true);
 +  (document.body || document.documentElement).append(host);
 +  // A message without matches needs no action, so it goes away on its own.
 +  const expiry = found.length || !controls ? 0 : setTimeout(close, 8000);
-+  frame();
-+  select(0);
++  if (found.length) {
++    frame();
++    select(0);
++  }
 +  return found.length;
 +})
 +)JS";
@@ -2218,7 +2259,7 @@
 +}  // namespace image_match
 --- /dev/null
 +++ b/chrome/common/image_match_thumbnail.h
-@@ -0,0 +1,32 @@
+@@ -0,0 +1,33 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -2226,6 +2267,7 @@
 +#define CHROME_COMMON_IMAGE_MATCH_THUMBNAIL_H_
 +
 +#include <cstdint>
++#include <memory>
 +#include <vector>
 +
 +class SkBitmap;

@@ -179,7 +179,7 @@
      return (in_tab ? OpenStreamingTab(handle->GetWebContents(), handle->GetURL())
                     : OpenStreamingWindow(profile, handle->GetURL())) ? CANCEL_AND_IGNORE
                                                            : PROCEED;
-@@ -497,6 +556,35 @@ void PauseWebKitStreamingTab(content::We
+@@ -497,6 +556,36 @@ void PauseWebKitStreamingTab(content::We
      tab->Pause();
  }
  
@@ -193,7 +193,8 @@
 +bool CanToggleWebKitStreamingTab(content::WebContents* contents,
 +                                bool profile_allowed) {
 +  if (!IsWebKitStreamingTabsEnabled() || !profile_allowed || !contents ||
-+      contents->GetBrowserContext()->IsOffTheRecord())
++      contents->GetBrowserContext()->IsOffTheRecord() ||
++      !contents->GetTopLevelNativeWindow())
 +    return false;
 +  return GetWebKitStreamingTabView(contents) ||
 +         IsWebKitPageURL(contents->GetLastCommittedURL());

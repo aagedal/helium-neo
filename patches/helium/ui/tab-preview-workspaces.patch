@@ -803,11 +803,11 @@
 +                              public ui::SimpleMenuModel::Delegate {
 + public:
 +  // Separate from Chromium's tab context command enum and other submenus.
-+  static constexpr int kParentCommandId = 2000;
-+  static constexpr int kMobileCommandId = 2001;
-+  static constexpr int kWorkspaceCommandId = 2002;
-+  static constexpr int kRefreshParentCommandId = 2003;
-+  static constexpr int kRefreshFirstCommandId = 2010;
++  static constexpr int kParentCommandId = 2200;
++  static constexpr int kMobileCommandId = 2201;
++  static constexpr int kWorkspaceCommandId = 2202;
++  static constexpr int kRefreshParentCommandId = 2203;
++  static constexpr int kRefreshFirstCommandId = 2210;
 +
 +  PaneSettingsMenuModel(TabStripModel* model, tabs::TabInterface* tab);
 +  ~PaneSettingsMenuModel() override;

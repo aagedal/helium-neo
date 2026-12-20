@@ -1,9 +1,10 @@
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -360,6 +360,7 @@ if (is_mac) {
+@@ -360,6 +360,8 @@ if (is_mac) {
      ]
      deps = [
        "//content/public/browser",
++      "//net",
 +      "//ui/base",
        "//url",
      ]
@@ -23,7 +24,7 @@
    kForward,
 --- a/chrome/browser/helium_webkit_streaming_mac.mm
 +++ b/chrome/browser/helium_webkit_streaming_mac.mm
-@@ -7,24 +7,39 @@
+@@ -7,25 +7,40 @@
  #import <Cocoa/Cocoa.h>
  #import <WebKit/WebKit.h>
  
@@ -58,6 +59,7 @@
  #include "content/public/browser/web_contents_delegate.h"
  #include "content/public/browser/web_contents_observer.h"
 +#include "content/public/common/referrer.h"
+ #include "net/base/apple/url_conversions.h"
 +#include "ui/base/page_transition_types.h"
 +#include "ui/base/window_open_disposition.h"
  #include "url/gurl.h"
@@ -310,7 +312,7 @@
  }
  - (WKWebView*)webView:(WKWebView*)webView
      createWebViewWithConfiguration:(WKWebViewConfiguration*)configuration
-@@ -341,10 +510,29 @@ bool IsStreamingURL(const GURL& url) {
+@@ -341,13 +510,35 @@ bool IsStreamingURL(const GURL& url) {
    if (!action.targetFrame &&
        ([action.request.URL.scheme isEqualToString:@"https"] ||
         [action.request.URL.scheme isEqualToString:@"http"])) {
@@ -341,7 +343,13 @@
  - (void)webView:(WKWebView*)webView
      didFinishNavigation:(WKNavigation*)navigation {
    VLOG(1) << "WebKit streaming navigation finished";
-@@ -391,15 +579,34 @@ class StreamingTab : public base::Suppor
++  _committedURL = webView.URL;
++  if (_navigationChanged)
++    _navigationChanged.Run();
+   _address.stringValue = webView.URL.absoluteString ?: @"";
+   if (_windowKey)
+     self.window.title =
+@@ -391,15 +579,36 @@ class StreamingTab : public base::Suppor
  
    void Open(const GURL& url) {
      last_requested_url_ = url;
@@ -352,8 +360,8 @@
 -          initWithUUIDBytes:reinterpret_cast<const unsigned char*>(digest.data())];
 +    if (controller_) {
 +      [controller_ setRestrictToServices:!manual_webkit_];
-+      [controller_ loadURL:
-+          [NSURL URLWithString:base::SysUTF8ToNSString(url.spec())]];
++      if (NSURL* native_url = net::NSURLWithGURL(url))
++        [controller_ loadURL:native_url];
 +      return;
 +    }
 +    // A navigation that starts meanwhile invalidates this callback.
@@ -372,12 +380,14 @@
 +          [[NSUUID alloc] initWithUUIDString:base::SysUTF8ToNSString(store_id)];
 +      if (!identifier)
 +        return;
++      NSURL* native_url = net::NSURLWithGURL(url);
++      if (!native_url)
++        return;
        controller_ = [[HeliumStreamingWindow alloc]
 -          initWithURL:[NSURL URLWithString:base::SysUTF8ToNSString(url.spec())]
 -          identifier:identifier
 -          windowKey:nil];
-+                 initWithURL:[NSURL URLWithString:base::SysUTF8ToNSString(
-+                                                      url.spec())]
++                 initWithURL:native_url
 +                  identifier:identifier
 +                   windowKey:nil
 +          restrictToServices:!manual_webkit_];
@@ -453,7 +463,18 @@
    NSString* service = base::SysUTF8ToNSString(StreamingService(url));
    NSString* key =
        [NSString stringWithFormat:@"%@/%@", identifier.UUIDString, service];
-@@ -590,14 +824,20 @@ bool OpenStreamingWindow(content::Browse
+@@ -580,23 +814,29 @@ bool OpenStreamingWindow(content::Browse
+   if (!g_streaming_windows)
+     g_streaming_windows = [[NSMutableDictionary alloc] init];
+   NSURL* native_url = net::NSURLWithGURL(url);
+-  if (!native_url)
+-    return false;
++  if (!native_url)
++    return;
+   HeliumStreamingWindow* controller =
+       (HeliumStreamingWindow*)g_streaming_windows[key];
+   if (controller) {
+     [controller loadURL:native_url];
    } else {
      controller = [[HeliumStreamingWindow alloc] initWithURL:native_url
                                                   identifier:identifier

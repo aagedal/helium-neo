@@ -1,13 +1,13 @@
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -359,7 +359,10 @@ if (is_mac) {
+@@ -359,8 +359,10 @@ if (is_mac) {
        "//ui/gfx",
      ]
      deps = [
 +      "//components/prefs",
 +      "//components/user_prefs",
        "//content/public/browser",
-+      "//net",
+       "//net",
        "//ui/base",
        "//url",
      ]
@@ -67,15 +67,15 @@
  #include "content/public/browser/browser_context.h"
  #include "content/public/browser/navigation_controller.h"
  #include "content/public/browser/navigation_entry.h"
-@@ -38,6 +45,7 @@
- #include "content/public/browser/web_contents_delegate.h"
+@@ -39,6 +46,7 @@
  #include "content/public/browser/web_contents_observer.h"
  #include "content/public/common/referrer.h"
+ #include "net/base/apple/url_conversions.h"
 +#include "net/http/http_request_headers.h"
  #include "ui/base/page_transition_types.h"
  #include "ui/base/window_open_disposition.h"
  #include "url/gurl.h"
-@@ -74,6 +82,62 @@ bool IsStreamingURL(const GURL& url) {
+@@ -74,6 +82,67 @@ bool IsStreamingURL(const GURL& url) {
    return StreamingService(url) != nullptr;
  }
  
@@ -116,10 +116,15 @@
 +}
 +
 +bool IsAlwaysOpenInWebKit(content::BrowserContext* context, const GURL& url) {
++  PrefService* prefs = StreamingPrefs(context);
++  if (!prefs)
++    return false;
++  const base::ListValue& list =
++      prefs->GetList(helium::kWebKitStreamingAlwaysOpenPref);
++  if (list.empty())
++    return false;
 +  const char* service = StreamingService(url);
-+  PrefService* prefs = service ? StreamingPrefs(context) : nullptr;
-+  return prefs && prefs->GetList(helium::kWebKitStreamingAlwaysOpenPref)
-+                      .contains(service);
++  return service && list.contains(service);
 +}
 +
 +void SetAlwaysOpenInWebKit(content::BrowserContext* context,
@@ -246,8 +251,8 @@
      last_requested_url_ = url;
      if (controller_) {
        [controller_ setRestrictToServices:!manual_webkit_];
-       [controller_ loadURL:
-           [NSURL URLWithString:base::SysUTF8ToNSString(url.spec())]];
+       if (NSURL* native_url = net::NSURLWithGURL(url))
+         [controller_ loadURL:native_url];
 +      if (offer_always)
 +        OfferAlwaysOpen(url);
        return;
@@ -325,8 +330,10 @@
        manual_webkit_ = false;
        Deactivate();
        content::NavigationController::LoadURLParams params(url);
-@@ -746,7 +911,7 @@ class StreamingTab : public base::Suppor
+@@ -746,7 +911,9 @@ class StreamingTab : public base::Suppor
      // Cross-domain links inside WK keep its service/authentication session.
++    if (!controller_ && !manual_webkit_)
++      return;
      if (handle->IsPost() ||
          (handle->IsRendererInitiated() && !handle->HasUserGesture()) ||
 -        !ShouldRoute(handle->GetURL())) {
@@ -366,7 +373,7 @@
      if (!handle->IsInPrimaryMainFrame() || handle->IsPost() ||
          (handle->IsRendererInitiated() && !handle->HasUserGesture())) {
        return PROCEED;
-@@ -860,14 +1032,28 @@ class WebKitStreamingThrottle : public c
+@@ -860,14 +1032,30 @@ class WebKitStreamingThrottle : public c
      auto* profile = handle->GetWebContents()->GetBrowserContext();
      if (profile->IsOffTheRecord())
        return PROCEED;
@@ -381,6 +388,8 @@
 +                 ? CANCEL_AND_IGNORE
 +                 : PROCEED;
 +    }
++    if (!handle->GetWebContents()->GetTopLevelNativeWindow())
++      return PROCEED;
 +    auto* tab = GetStreamingTab(handle->GetWebContents());
 +    const bool route =
 +        tab ? tab->ShouldRoute(url, request)
@@ -401,7 +410,7 @@
    }
  };
  }  // namespace
-@@ -946,6 +1132,11 @@ void ToggleWebKitStreamingTab(content::W
+@@ -946,10 +1132,16 @@ void ToggleWebKitStreamingTab(content::W
    tab->Toggle();
  }
  
@@ -412,7 +421,13 @@
 +
  void MaybeAddWebKitStreamingThrottle(
      content::NavigationThrottleRegistry& registry, bool profile_allowed) {
-   if (!profile_allowed)
+-  if (!profile_allowed)
++  if (!profile_allowed ||
++      !registry.GetNavigationHandle().IsInPrimaryMainFrame())
+     return;
+   if (@available(macOS 14.0, *)) {
+     if (base::CommandLine::ForCurrentProcess()->HasSwitch(kStreamingSwitch) ||
+         IsWebKitStreamingTabsEnabled()) {
 --- a/chrome/browser/ui/BUILD.gn
 +++ b/chrome/browser/ui/BUILD.gn
 @@ -1069,6 +1069,9 @@ source_set("browser_ui_prefs") {
@@ -616,7 +631,7 @@
  BuiltinProvider::BuiltinProvider(AutocompleteProviderClient* client)
      : AutocompleteProvider(AutocompleteProvider::Type::kBuiltin),
        client_(client) {
-@@ -41,6 +126,93 @@ void BuiltinProvider::Start(const Autoco
+@@ -41,6 +126,99 @@ void BuiltinProvider::Start(const Autoco
      DoBuiltinAutocompletion(input.text());
      UpdateRelevanceScores(input);
    }
@@ -636,7 +651,7 @@
 +    return;
 +  }
 +  const std::u16string& text = input.text();
-+  if (text.empty() ||
++  if (text.size() < 4 ||
 +      std::ranges::any_of(text, [](char16_t c) {
 +        return base::IsUnicodeWhitespace(c);
 +      })) {
@@ -645,14 +660,20 @@
 +
 +  // Either a URL on the service ("netflix.com/browse"), or a prefix of its
 +  // host that the match completes inline ("netf" -> "netflix.com").
-+  const GURL typed_url = url_formatter::FixupURL(base::UTF16ToUTF8(text),
-+                                                 std::string());
-+  std::string prefix = base::ToLowerASCII(base::UTF16ToUTF8(text));
++  const std::string utf8_text = base::UTF16ToUTF8(text);
++  std::string prefix = base::ToLowerASCII(utf8_text);
 +  if (prefix.starts_with("www.")) {
 +    prefix = prefix.substr(4);
 +  }
 +  const bool can_complete = prefix.size() >= 4 &&
 +                            prefix.find_first_of("/:?#") == std::string::npos;
++
++  const bool has_dot = utf8_text.find('.') != std::string::npos;
++  const GURL typed_url =
++      has_dot ? (input.canonicalized_url().is_valid()
++                     ? input.canonicalized_url()
++                     : url_formatter::FixupURL(utf8_text, std::string()))
++              : GURL();
 +
 +  const bool usable_url = typed_url.is_valid() &&
 +                          typed_url.SchemeIsHTTPOrHTTPS() &&

@@ -62,7 +62,7 @@
 +#endif  // CHROME_BROWSER_HELIUM_WEBKIT_STREAMING_MAC_H_
 --- /dev/null
 +++ b/chrome/browser/helium_webkit_streaming_mac.mm
-@@ -0,0 +1,297 @@
+@@ -0,0 +1,303 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -83,6 +83,7 @@
 +#include "content/public/browser/navigation_throttle.h"
 +#include "content/public/browser/navigation_throttle_registry.h"
 +#include "content/public/browser/web_contents.h"
++#include "net/base/apple/url_conversions.h"
 +#include "url/gurl.h"
 +
 +namespace {
@@ -203,7 +204,10 @@
 +}
 +
 +- (void)loadURL:(NSURL*)url {
-+  _address.stringValue = url.absoluteString;
++  if (!url)
++    return;
++  if (_address)
++    _address.stringValue = url.absoluteString ?: @"";
 +  [_webView loadRequest:[NSURLRequest requestWithURL:url]];
 +}
 +- (void)goBack:(id)sender {
@@ -304,7 +308,9 @@
 +      [NSString stringWithFormat:@"%@/%@", identifier.UUIDString, service];
 +  if (!g_streaming_windows)
 +    g_streaming_windows = [[NSMutableDictionary alloc] init];
-+  NSURL* native_url = [NSURL URLWithString:base::SysUTF8ToNSString(url.spec())];
++  NSURL* native_url = net::NSURLWithGURL(url);
++  if (!native_url)
++    return false;
 +  HeliumStreamingWindow* controller =
 +      (HeliumStreamingWindow*)g_streaming_windows[key];
 +  if (controller) {

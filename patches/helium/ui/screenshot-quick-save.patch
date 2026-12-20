@@ -30,7 +30,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_SHARING_HUB_SCREENSHOT_SCREENSHOT_QUICK_SAVE_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/sharing_hub/screenshot/screenshot_quick_save.cc
-@@ -0,0 +1,298 @@
+@@ -0,0 +1,306 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -162,19 +162,27 @@
 +    switch (item->GetState()) {
 +      case download::DownloadItem::IN_PROGRESS:
 +        return;
-+      case download::DownloadItem::COMPLETE:
++      case download::DownloadItem::COMPLETE: {
++        bool shown = false;
 +        if (web_contents_) {
 +          if (BrowserView* browser_view = GetBrowserView(web_contents_.get())) {
 +            HeliumDownloadOverlay::Show(browser_view, item);
++            shown = true;
 +          }
 +        }
++        if (!shown) {
++          HeliumDownloadOverlay::ClearExtraAction(item);
++        }
 +        break;
++      }
 +      case download::DownloadItem::INTERRUPTED:
++        HeliumDownloadOverlay::ClearExtraAction(item);
 +        if (web_contents_) {
 +          ShowFailure(web_contents_.get());
 +        }
 +        break;
 +      default:
++        HeliumDownloadOverlay::ClearExtraAction(item);
 +        break;
 +    }
 +    Stop();
@@ -410,7 +418,7 @@
    void UpdateFolderLabel();
    void FileSelected(const ui::SelectedFileInfo& file, int index) override;
    void FileSelectionCanceled() override;
-@@ -85,10 +95,14 @@ class ScreenshotCapturedBubble : public
+@@ -85,10 +95,15 @@ class ScreenshotCapturedBubble : public
    void OnViewIsDeleting(views::View* observed_view) override;
    void CopyrightLanguageChanged();
    void PreserveHDRChanged();
@@ -421,14 +429,15 @@
 -                 std::string extension,
 -                 std::unique_ptr<content::BlobHandle> blob);
 +  void Renamed(std::string bytes,
++               base::FilePath old_name,
 +               download::DownloadItem::DownloadRenameResult result);
-+  void WriteFile(std::string bytes);
-+  void FileWritten(bool success);
++  void WriteFile(std::string bytes, base::FilePath rollback_name);
++  void FileWritten(base::FilePath rollback_name, bool success);
 +  void ShowStatus(int message_id);
  
    // Source details are frozen with the snapshot, never read from a later page.
    const image_editor::ScreenshotCaptureResult capture_;
-@@ -120,11 +134,9 @@ class ScreenshotCapturedBubble : public
+@@ -120,11 +134,11 @@ class ScreenshotCapturedBubble : public
    // Source, credit, description, alt text, and source record headings.
    std::vector<raw_ptr<views::Label>> metadata_headings_;
    raw_ptr<views::Checkbox> bundle_ = nullptr;
@@ -437,7 +446,9 @@
    scoped_refptr<ui::SelectFileDialog> folder_dialog_;
 -  bool save_after_folder_selection_ = false;
 -  base::FilePath save_directory_;
++  const base::WeakPtr<Profile> profile_;
 +  const std::string download_guid_;
++  bool reshow_overlay_ = false;
    raw_ptr<views::Checkbox> preserve_hdr_ = nullptr;
    raw_ptr<views::Label> color_status_ = nullptr;
    bool hdr_detected_ = false;
@@ -486,7 +497,7 @@
  
  namespace sharing_hub {
  namespace {
-@@ -91,19 +89,57 @@ views::Textfield* AddField(views::View*
+@@ -91,19 +89,58 @@ views::Textfield* AddField(views::View*
  
  }  // namespace
  
@@ -540,6 +551,7 @@
                                             : *capture.image.ToSkBitmap())),
 -      web_contents_(web_contents->GetWeakPtr()) {
 +      web_contents_(web_contents->GetWeakPtr()),
++      profile_(profile ? profile->GetWeakPtr() : nullptr),
 +      download_guid_(std::move(download_guid)) {
    SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
 -  SetTitle(IDS_NEO_CAPTURE_TITLE);
@@ -547,11 +559,16 @@
    set_close_on_deactivate(false);
    set_fixed_width(std::clamp(capture_.screen_bounds.width() - 32, 320, 940));
  }
-@@ -128,7 +164,6 @@ ScreenshotCapturedBubble::~ScreenshotCap
+@@ -128,7 +164,11 @@ ScreenshotCapturedBubble::~ScreenshotCap
    metadata_tags_.clear();
    metadata_headings_.clear();
    bundle_ = nullptr;
 -  quick_save_ = nullptr;
++  if (!reshow_overlay_) {
++    if (download::DownloadItem* item = GetDownload()) {
++      HeliumDownloadOverlay::ClearExtraAction(item);
++    }
++  }
    folder_label_ = nullptr;
    preserve_hdr_ = nullptr;
    color_status_ = nullptr;
@@ -619,7 +636,7 @@
  void ScreenshotCapturedBubble::UpdateFolderLabel() {
    if (!web_contents_)
      return;
-@@ -781,31 +787,46 @@ void ScreenshotCapturedBubble::FileSelec
+@@ -781,31 +787,44 @@ void ScreenshotCapturedBubble::FileSelec
        ->GetPrefs()->SetFilePath(kScreenshotDirectoryPref, file.path());
    UpdateFolderLabel();
    SizeToContents();
@@ -642,12 +659,10 @@
 +}
 +
 +download::DownloadItem* ScreenshotCapturedBubble::GetDownload() {
-+  if (!web_contents_)
++  if (!profile_)
 +    return nullptr;
 +  download::DownloadItem* item =
-+      Profile::FromBrowserContext(web_contents_->GetBrowserContext())
-+          ->GetDownloadManager()
-+          ->GetDownloadByGuid(download_guid_);
++      profile_->GetDownloadManager()->GetDownloadByGuid(download_guid_);
 +  if (!item || item->GetState() != download::DownloadItem::COMPLETE ||
 +      item->GetFileExternallyRemoved()) {
 +    return nullptr;
@@ -705,7 +720,7 @@
    base::ThreadPool::PostTaskAndReplyWithResult(
        FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
        base::BindOnce(&CreateScreenshotExport,
-@@ -853,86 +862,113 @@ void ScreenshotCapturedBubble::SaveCaptu
+@@ -853,86 +862,128 @@ void ScreenshotCapturedBubble::SaveCaptu
  }
  
  void ScreenshotCapturedBubble::ExportReady(ScreenshotExport result) {
@@ -729,26 +744,21 @@
 +      name.ReplaceExtension(base::FilePath::FromUTF8Unsafe(result.extension)
 +                                .value());
 +  if (new_name == name) {
-+    WriteFile(std::move(result.bytes));
++    WriteFile(std::move(result.bytes), base::FilePath());
 +    return;
 +  }
 +  // Decouple the rename -> atomic write continuation from the bubble's lifetime
 +  // so closing the bubble mid-rename never leaves old bytes under a new
 +  // extension.
-+  base::WeakPtr<Profile> profile =
-+      web_contents_
-+          ? Profile::FromBrowserContext(web_contents_->GetBrowserContext())
-+                ->GetWeakPtr()
-+          : nullptr;
 +  item->Rename(
 +      new_name,
 +      base::BindOnce(
 +          [](base::WeakPtr<ScreenshotCapturedBubble> bubble,
 +             base::WeakPtr<Profile> profile, std::string guid,
-+             std::string bytes,
++             base::FilePath old_name, std::string bytes,
 +             download::DownloadItem::DownloadRenameResult result) {
 +            if (bubble) {
-+              bubble->Renamed(std::move(bytes), result);
++              bubble->Renamed(std::move(bytes), std::move(old_name), result);
 +              return;
 +            }
 +            if (result != download::DownloadItem::SUCCESS || !profile) {
@@ -760,21 +770,35 @@
 +                item->GetFileExternallyRemoved()) {
 +              return;
 +            }
-+            base::ThreadPool::PostTask(
++            base::ThreadPool::PostTaskAndReplyWithResult(
 +                FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
 +                base::BindOnce(
 +                    [](const base::FilePath& path, const std::string& data) {
-+                      base::ImportantFileWriter::WriteFileAtomically(path,
-+                                                                     data);
++                      return base::ImportantFileWriter::WriteFileAtomically(
++                          path, data);
 +                    },
-+                    item->GetTargetFilePath(), std::move(bytes)));
++                    item->GetTargetFilePath(), std::move(bytes)),
++                base::BindOnce(
++                    [](base::WeakPtr<Profile> profile, std::string guid,
++                       base::FilePath old_name, bool ok) {
++                      if (ok || !profile || old_name.empty()) {
++                        return;
++                      }
++                      if (download::DownloadItem* item =
++                              profile->GetDownloadManager()->GetDownloadByGuid(
++                                  guid)) {
++                        item->Rename(old_name, base::DoNothing());
++                      }
++                    },
++                    std::move(profile), std::move(guid), std::move(old_name)));
 +          },
-+          weak_factory_.GetWeakPtr(), std::move(profile), download_guid_,
++          weak_factory_.GetWeakPtr(), profile_, download_guid_, name,
 +          std::move(result.bytes)));
 +}
 +
 +void ScreenshotCapturedBubble::Renamed(
 +    std::string bytes,
++    base::FilePath old_name,
 +    download::DownloadItem::DownloadRenameResult result) {
 +  if (result != download::DownloadItem::SUCCESS) {
 +    save_->SetEnabled(true);
@@ -798,10 +822,11 @@
 -    std::unique_ptr<std::string> archive,
 -    std::string extension,
 -    std::unique_ptr<content::BlobHandle> blob) {
-+  WriteFile(std::move(bytes));
++  WriteFile(std::move(bytes), std::move(old_name));
 +}
 +
-+void ScreenshotCapturedBubble::WriteFile(std::string bytes) {
++void ScreenshotCapturedBubble::WriteFile(std::string bytes,
++                                         base::FilePath rollback_name) {
 +  download::DownloadItem* item = GetDownload();
 +  if (!item) {
 +    save_->SetEnabled(true);
@@ -816,10 +841,11 @@
 +          },
 +          item->GetTargetFilePath(), std::move(bytes)),
 +      base::BindOnce(&ScreenshotCapturedBubble::FileWritten,
-+                     weak_factory_.GetWeakPtr()));
++                     weak_factory_.GetWeakPtr(), std::move(rollback_name)));
 +}
 +
-+void ScreenshotCapturedBubble::FileWritten(bool success) {
++void ScreenshotCapturedBubble::FileWritten(base::FilePath rollback_name,
++                                           bool success) {
    save_->SetEnabled(true);
 -  if (!blob || !web_contents_) {
 -    status_->SetVisible(true);
@@ -828,6 +854,9 @@
 -    SizeToContents();
 +  download::DownloadItem* item = GetDownload();
 +  if (!success || !item) {
++    if (!success && item && !rollback_name.empty()) {
++      item->Rename(rollback_name, base::DoNothing());
++    }
 +    ShowStatus(success ? IDS_NEO_CAPTURE_FILE_GONE
 +                       : IDS_NEO_CAPTURE_UPDATE_FAILED);
      return;
@@ -877,6 +906,7 @@
 +              web_contents_.get())) {
 +    if (BrowserView* browser_view =
 +            BrowserView::GetBrowserViewForBrowser(browser)) {
++      reshow_overlay_ = true;
 +      HeliumDownloadOverlay::Show(browser_view, item);
 +    }
    }
@@ -1021,7 +1051,7 @@
    static void Show(BrowserView* browser_view, download::DownloadItem* item);
  
    // Suppresses showing the overlay for `item` until post-processing finishes.
-@@ -39,6 +44,14 @@ class HeliumDownloadOverlay : public vie
+@@ -39,6 +44,15 @@ class HeliumDownloadOverlay : public vie
                                     bool suppressed);
    static bool IsOverlaySuppressed(download::DownloadItem* item);
  
@@ -1032,6 +1062,7 @@
 +                             const gfx::VectorIcon& icon,
 +                             std::u16string tooltip,
 +                             base::RepeatingClosure callback);
++  static void ClearExtraAction(download::DownloadItem* item);
 +
    HeliumDownloadOverlay(const HeliumDownloadOverlay&) = delete;
    HeliumDownloadOverlay& operator=(const HeliumDownloadOverlay&) = delete;
@@ -1102,17 +1133,23 @@
  
  struct OverlaySuppressed : public base::SupportsUserData::Data {};
  
-@@ -150,6 +167,9 @@ void HeliumDownloadOverlay::Show(Browser
+@@ -150,12 +167,15 @@ void HeliumDownloadOverlay::Show(Browser
    }
    CHECK_EQ(item->GetState(), download::DownloadItem::COMPLETE);
    if (auto it = Overlays().find(browser_view); it != Overlays().end()) {
 +    if (it->second->item_ == item && !it->second->closing_) {
 +      return;
 +    }
-     it->second->Close();
+     if (it->second->dragging_) {
+       // Do not destroy the drag-source widget mid-drag; StartDrag() will
+       // close it once DragDownloadItem() returns.
+       Overlays().erase(it);
+     } else {
+       it->second->Close();
+     }
    }
    auto* overlay = new HeliumDownloadOverlay(browser_view, item);
-@@ -164,6 +184,16 @@ void HeliumDownloadOverlay::Show(Browser
+@@ -164,6 +184,23 @@ void HeliumDownloadOverlay::Show(Browser
                       overlay->weak_factory_.GetWeakPtr()));
  }
  
@@ -1124,6 +1161,13 @@
 +  item->SetUserData(kExtraActionKey,
 +                    std::make_unique<ExtraAction>(icon, std::move(tooltip),
 +                                                  std::move(callback)));
++}
++
++// static
++void HeliumDownloadOverlay::ClearExtraAction(download::DownloadItem* item) {
++  if (item) {
++    item->RemoveUserData(kExtraActionKey);
++  }
 +}
 +
  HeliumDownloadOverlay::HeliumDownloadOverlay(BrowserView* browser_view,

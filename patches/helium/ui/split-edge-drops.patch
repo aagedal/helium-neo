@@ -176,7 +176,7 @@
  
    const split_tabs::SplitTabVisualData split_data(
        side == MultiContentsDropTargetView::DropSide::BOTTOM
-@@ -184,6 +207,23 @@ void MultiContentsViewDelegateImpl::Hand
+@@ -184,6 +207,32 @@ void MultiContentsViewDelegateImpl::Hand
      return;
    }
  
@@ -187,12 +187,21 @@
 +            ? tabs::TabInterface::MaybeGetFromContents(
 +                  params.navigated_or_inserted_contents)
 +            : nullptr;
++    const tabs::TabHandle new_tab_handle =
++        new_tab ? new_tab->GetHandle() : tabs::TabHandle::Null();
 +    const int index =
 +        new_tab ? tab_strip_model_->GetIndexOfTab(new_tab) : TabStripModel::kNoTab;
 +    if (index != TabStripModel::kNoTab &&
++        tab_strip_model_->ContainsSplit(*split) &&
 +        tab_strip_model_->InsertTabIntoSplit(*split, index, std::nullopt,
 +                                             SplitEdgeForDropSide(side))) {
-+      tab_strip_model_->ActivateTabAt(tab_strip_model_->GetIndexOfTab(new_tab));
++      tabs::TabInterface* const resolved = new_tab_handle.Get();
++      const int resolved_index =
++          resolved ? tab_strip_model_->GetIndexOfTab(resolved)
++                   : TabStripModel::kNoTab;
++      if (resolved_index != TabStripModel::kNoTab) {
++        tab_strip_model_->ActivateTabAt(resolved_index);
++      }
 +    }
 +    return;
 +  }
@@ -200,17 +209,21 @@
    // Create a split with the previously active tab, which should be before or
    // after the newly created tab.
    tab_strip_model_->AddToNewSplit(
-@@ -195,7 +235,8 @@ void MultiContentsViewDelegateImpl::Hand
+@@ -195,7 +235,12 @@ void MultiContentsViewDelegateImpl::Hand
  void MultiContentsViewDelegateImpl::HandleTabDrop(
      MultiContentsDropTargetView::DropSide side,
      TabDragTarget::DragController& drag_controller) {
 -  CHECK(!tab_strip_model_->GetActiveTab()->IsSplit());
++  tabs::TabInterface* const initial_active = tab_strip_model_->GetActiveTab();
++  if (!initial_active) {
++    return;
++  }
 +  const std::optional<split_tabs::SplitTabId> split =
-+      tab_strip_model_->GetActiveTab()->GetSplit();
++      initial_active->GetSplit();
  
    const split_tabs::SplitTabVisualData split_data(
        side == MultiContentsDropTargetView::DropSide::BOTTOM
-@@ -207,16 +248,30 @@ void MultiContentsViewDelegateImpl::Hand
+@@ -207,16 +248,43 @@ void MultiContentsViewDelegateImpl::Hand
            drag_controller.GetSessionData().source_view_index_);
  
    // Insert the tab next to the currently active tab, add it to a split,
@@ -220,24 +233,37 @@
    const int new_tab_idx =
 -      tab_strip_model_->active_index() +
 -      (side == MultiContentsDropTargetView::DropSide::START ? 0 : 1);
-+      split ? tab_strip_model_->GetSplitData(*split)->GetIndexRange().end()
-+            : tab_strip_model_->active_index() +
-+                  (side == MultiContentsDropTargetView::DropSide::START ? 0
-+                                                                        : 1);
++      (split && tab_strip_model_->ContainsSplit(*split))
++          ? tab_strip_model_->GetSplitData(*split)->GetIndexRange().end()
++          : tab_strip_model_->active_index() +
++                (side == MultiContentsDropTargetView::DropSide::START ? 0 : 1);
  
    tabs::TabInterface* active_tab = tab_strip_model_->GetActiveTab();
++  if (!active_tab) {
++    tab_strip_model_->InsertDetachedTabAt(
++        tab_strip_model_->count(), std::move(detached_tab),
++        AddTabTypes::ADD_ACTIVE);
++    return;
++  }
    const int inserted_tab_idx = tab_strip_model_->InsertDetachedTabAt(
        new_tab_idx, std::move(detached_tab),
        active_tab->IsPinned() ? AddTabTypes::ADD_PINNED : AddTabTypes::ADD_NONE,
        active_tab->GetGroup());
-+  if (split) {
++  if (split && tab_strip_model_->ContainsSplit(*split)) {
 +    tabs::TabInterface* const inserted_tab =
 +        tab_strip_model_->GetTabAtIndex(inserted_tab_idx);
++    const tabs::TabHandle inserted_handle =
++        inserted_tab ? inserted_tab->GetHandle() : tabs::TabHandle::Null();
 +    if (tab_strip_model_->InsertTabIntoSplit(*split, inserted_tab_idx,
 +                                             std::nullopt,
 +                                             SplitEdgeForDropSide(side))) {
-+      tab_strip_model_->ActivateTabAt(
-+          tab_strip_model_->GetIndexOfTab(inserted_tab));
++      tabs::TabInterface* const resolved = inserted_handle.Get();
++      const int resolved_index =
++          resolved ? tab_strip_model_->GetIndexOfTab(resolved)
++                   : TabStripModel::kNoTab;
++      if (resolved_index != TabStripModel::kNoTab) {
++        tab_strip_model_->ActivateTabAt(resolved_index);
++      }
 +    }
 +    return;
 +  }

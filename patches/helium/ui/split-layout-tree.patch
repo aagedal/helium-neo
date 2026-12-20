@@ -10,7 +10,7 @@
        <message name="IDS_HELIUM_MOBILE_PREVIEW_FULL_HEIGHT" desc="Toggle mobile emulation with the full pane height.">Mobile preview (402 wide, full height)</message>
 --- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
 +++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
-@@ -6265,7 +6265,56 @@ void RenderViewContextMenu::OpenLinkInSp
+@@ -6265,7 +6265,63 @@ void RenderViewContextMenu::OpenLinkInSp
    TabStripModel* const tab_strip_model = browser->GetTabStripModel();
    tabs::TabInterface* const source_tab =
        tabs::TabInterface::MaybeGetFromContents(source_web_contents_);
@@ -60,9 +60,16 @@
 +        source_pane, layout == split_tabs::SplitTabLayout::kStacked
 +                         ? split_tabs::SplitEdge::kBottom
 +                         : split_tabs::SplitEdge::kRight);
++    const tabs::TabHandle new_tab_handle = new_tab->GetHandle();
 +    panes.insert(panes.begin() + position, new_tab);
 +    if (tab_strip_model->SetSplitPanes(split_id, panes, std::move(tree))) {
-+      tab_strip_model->ActivateTabAt(tab_strip_model->GetIndexOfTab(new_tab));
++      tabs::TabInterface* const resolved = new_tab_handle.Get();
++      const int new_idx =
++          resolved ? tab_strip_model->GetIndexOfTab(resolved)
++                   : TabStripModel::kNoTab;
++      if (new_idx != TabStripModel::kNoTab) {
++        tab_strip_model->ActivateTabAt(new_idx);
++      }
 +    }
 +  } else if (source_tab && source_tab->IsSplit()) {
      // Navigate the inactive tab to the URL
@@ -190,7 +197,7 @@
  
    if (only_active_split_tab_selected) {
      RecordTabCloseCount(1);
-@@ -1891,6 +1895,33 @@ void NewSplitTab(BrowserWindowInterface*
+@@ -1891,6 +1895,40 @@ void NewSplitTab(BrowserWindowInterface*
                tab_strip_model->count() > 1
            ? GURL(chrome::kChromeUISplitViewNewTabPageURL)
            : chrome::ChromeUINewTabURLAsGURL();
@@ -214,9 +221,16 @@
 +    if (tab_strip_model->count() != previous_count + 1) {
 +      return;
 +    }
-+    tabs::TabInterface* const new_tab = tab_strip_model->GetTabAtIndex(new_index);
++    const tabs::TabHandle new_tab_handle =
++        tab_strip_model->GetTabAtIndex(new_index)->GetHandle();
 +    if (tab_strip_model->InsertTabIntoSplit(*split, new_index, pane, edge)) {
-+      tab_strip_model->ActivateTabAt(tab_strip_model->GetIndexOfTab(new_tab));
++      tabs::TabInterface* const resolved = new_tab_handle.Get();
++      const int resolved_index =
++          resolved ? tab_strip_model->GetIndexOfTab(resolved)
++                   : TabStripModel::kNoTab;
++      if (resolved_index != TabStripModel::kNoTab) {
++        tab_strip_model->ActivateTabAt(resolved_index);
++      }
 +    }
 +    return;
 +  }
@@ -496,7 +510,7 @@
      case CommandSwapWithActiveSplit: {
        base::UmaHistogramCounts1000(
            "Tab.ContextMenu.SwapWithActiveSplit.SelectedTabsCount",
-@@ -3903,6 +3945,101 @@ void TabStripModel::ExecuteAddToExisting
+@@ -3903,6 +3945,105 @@ void TabStripModel::ExecuteAddToExisting
        GetSortedIndicesForTabs(GetTabsForCommand(context_tab)), browser_index);
  }
  
@@ -558,12 +572,16 @@
 +    return false;
 +  }
 +  // The split keeps the tab strip order; move each tab to its pane.
-+  const int first_index = GetIndexRangeOfSplit(split_id).start();
 +  for (size_t pane = 0; pane < handles.size(); ++pane) {
++    if (!ContainsSplit(split_id)) {
++      return false;
++    }
++    const gfx::Range range = GetIndexRangeOfSplit(split_id);
 +    tabs::TabInterface* const tab = handles[pane].Get();
 +    const int index = tab ? GetIndexOfTab(tab) : kNoTab;
-+    const int target = first_index + static_cast<int>(pane);
-+    if (index != kNoTab && index != target) {
++    const int target = static_cast<int>(range.start() + pane);
++    if (index != kNoTab && target < static_cast<int>(range.end()) &&
++        index != target) {
 +      MoveWebContentsAt(index, target, /*select_after_move=*/false);
 +    }
 +  }
@@ -650,7 +668,7 @@
    if (closing_all) {
      // CloseAllTabsStopped is sent with reason kCloseAllCompleted if
      // closed_all; otherwise kCloseAllCanceled is sent.
-@@ -4845,6 +5020,36 @@ tabs::TabStripModelSelectionState TabStr
+@@ -4845,6 +5020,43 @@ tabs::TabStripModelSelectionState TabStr
    return selection_state;
  }
  
@@ -674,13 +692,20 @@
 +      ++new_active_pane;
 +    }
 +  }
++  const tabs::TabHandle target_handle =
++      tabs.empty()
++          ? tabs::TabHandle::Null()
++          : tabs[std::min(new_active_pane, tabs.size() - 1)]->GetHandle();
 +  if (!SetSplitPanes(closing.id, tabs, std::move(closing.tree))) {
 +    return;
 +  }
 +  // Show the pane that took the place of the closed one.
 +  if (active_pane_closed) {
-+    ActivateTabAt(
-+        GetIndexOfTab(tabs[std::min(new_active_pane, tabs.size() - 1)]));
++    tabs::TabInterface* const target = target_handle.Get();
++    const int target_index = target ? GetIndexOfTab(target) : kNoTab;
++    if (target_index != kNoTab) {
++      ActivateTabAt(target_index);
++    }
 +  }
 +}
 +
@@ -845,15 +870,24 @@
    resize_area_->SetVisible(false);
    UpdateContentsBorderAndOverlay();
  
-@@ -400,7 +404,7 @@ void MultiContentsView::UpdateSplitVisua
+@@ -400,9 +404,14 @@ void MultiContentsView::UpdateSplitVisua
    }
  
    visual_data_ = visual_data;
 -  resize_area_->SetLayout(visual_data.split_layout());
-+  layout_tree_ = visual_data.GetTree(pane_count_);
-   UpdatePaneResizeAreas();
-   UpdateContentsBorderAndOverlay();
+-  UpdatePaneResizeAreas();
+-  UpdateContentsBorderAndOverlay();
++  split_tabs::SplitLayoutTree new_tree = visual_data.GetTree(pane_count_);
++  const bool shape_changed = !layout_tree_.HasSameShape(new_tree);
++  layout_tree_ = std::move(new_tree);
++  if (shape_changed) {
++    divider_resize_state_.reset();
++    UpdatePaneResizeAreas();
++    UpdateContentsBorderAndOverlay();
++  }
    InvalidateLayout();
+ }
+ 
 @@ -462,81 +466,105 @@ std::vector<views::View*> MultiContentsV
    return accessible_panes;
  }
@@ -1208,10 +1242,13 @@
  #include "chrome/browser/sessions/session_service.h"
  #include "chrome/browser/sessions/session_service_factory.h"
  #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-@@ -31,8 +33,27 @@ MultiContentsViewDelegateImpl::MultiCont
+@@ -31,8 +33,30 @@ MultiContentsViewDelegateImpl::MultiCont
  
  void MultiContentsViewDelegateImpl::WebContentsFocused(
      content::WebContents* web_contents) {
++  if (!web_contents) {
++    return;
++  }
 +  // Rearranging the panes of a split can move focus while the tab strip
 +  // model is still updating, and the model can't change from inside its own
 +  // update. Activate the pane once it's done.
@@ -1237,7 +1274,7 @@
    if (!tab || !tab->IsSplit()) {
      return;
    }
-@@ -88,14 +109,15 @@ void MultiContentsViewDelegateImpl::Resi
+@@ -88,18 +109,27 @@ void MultiContentsViewDelegateImpl::Resi
    }
  }
  
@@ -1246,17 +1283,33 @@
 +void MultiContentsViewDelegateImpl::ResizeSplitLayout(
 +    const split_tabs::SplitLayoutTree& tree,
 +    bool done_resizing) {
++  tabs::TabInterface* const active_tab = tab_strip_model_->GetActiveTab();
++  if (!active_tab) {
++    return;
++  }
    const std::optional<split_tabs::SplitTabId> split_tab_id =
-       tab_strip_model_->GetActiveTab()->GetSplit();
- 
-   CHECK(split_tab_id.has_value());
+-      tab_strip_model_->GetActiveTab()->GetSplit();
+-
+-  CHECK(split_tab_id.has_value());
 -  tab_strip_model_->UpdateSplitPaneWeights(split_tab_id.value(), weights,
 -                                     !done_resizing);
++      active_tab->GetSplit();
++  if (!split_tab_id.has_value()) {
++    return;
++  }
 +  tab_strip_model_->UpdateSplitLayoutTree(split_tab_id.value(), tree,
 +                                          !done_resizing);
  
    if (done_resizing) {
++    if (!tab_strip_model_->ContainsSplit(*split_tab_id)) {
++      return;
++    }
      const split_tabs::SplitTabId split_id =
+-        tab_strip_model_->GetActiveTab()->GetSplit().value();
++        *split_tab_id;
+ 
+     SessionService* const session_service =
+         SessionServiceFactory::GetForProfile(browser_->GetProfile());
 --- a/chrome/browser/ui/views/frame/multi_contents_view_delegate.h
 +++ b/chrome/browser/ui/views/frame/multi_contents_view_delegate.h
 @@ -7,7 +7,9 @@

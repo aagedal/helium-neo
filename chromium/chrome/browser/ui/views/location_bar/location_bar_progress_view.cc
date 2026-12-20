@@ -155,6 +155,10 @@ void LocationBarProgressView::SetSuppressed(bool suppressed) {
     return;
   }
   suppressed_ = suppressed;
+  if (suppressed_) {
+    progress_animation_.Reset(1.0);
+    pulse_animation_.Reset(kProgressRestingPulse);
+  }
   UpdateVisibility();
 }
 
@@ -184,6 +188,11 @@ void LocationBarProgressView::SetProgress(double progress) {
 
   progress_start_ = GetDisplayedProgress();
   progress_target_ = progress;
+  if (suppressed_ || location_bar_focused_ || !IsShownInWindow()) {
+    progress_start_ = progress;
+    progress_animation_.Reset(1.0);
+    return;
+  }
   progress_animation_.Reset(0.0);
   progress_animation_.SetSlideDuration(
       gfx::Animation::RichAnimationDuration(kProgressAnimationDuration));
@@ -441,6 +450,12 @@ void LocationBarProgressView::VisibilityChanged(views::View* starting_from,
   if (!visible && finishing_) {
     // The finish can't animate while hidden, so drop it now instead.
     ResetState();
+    return;
+  }
+  if (!visible) {
+    progress_start_ = progress_target_;
+    progress_animation_.Reset(1.0);
+    pulse_animation_.Reset(kProgressRestingPulse);
     return;
   }
   const base::TimeDelta duration =

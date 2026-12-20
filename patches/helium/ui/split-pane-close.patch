@@ -70,7 +70,7 @@
      case CommandAddToActiveSplit: {
        if (!IsContextMenuCommandEnabled(context_tab, command_id)) {
          break;
-@@ -4045,6 +4073,37 @@ bool TabStripModel::InsertTabIntoSplit(s
+@@ -4045,6 +4073,69 @@ bool TabStripModel::InsertTabIntoSplit(s
    return SetSplitPanes(split_id, tabs, std::move(tree));
  }
  
@@ -84,24 +84,56 @@
 +    return;
 +  }
 +  const split_tabs::SplitTabData* data = GetSplitData(*split);
-+  std::vector<tabs::TabInterface*> panes = data->ListTabs();
++  std::vector<tabs::TabHandle> pane_handles;
++  for (tabs::TabInterface* member : data->ListTabs()) {
++    pane_handles.push_back(member->GetHandle());
++  }
++  const tabs::TabHandle removed_handle = tab->GetHandle();
 +  const size_t pane = index - data->GetIndexRange().start();
 +  const int last_index = data->GetIndexRange().end() - 1;
 +  split_tabs::SplitLayoutTree tree =
-+      data->visual_data()->GetTree(panes.size());
++      data->visual_data()->GetTree(pane_handles.size());
 +  const bool was_active = index == active_index();
 +
 +  RemoveSplit(*split);
-+  MoveWebContentsAt(GetIndexOfTab(tab), last_index,
-+                    /*select_after_move=*/false);
-+  panes.erase(panes.begin() + pane);
-+  if (panes.size() >= 2) {
++  if (tabs::TabInterface* removed = removed_handle.Get()) {
++    const int current_idx = GetIndexOfTab(removed);
++    if (current_idx != kNoTab && count() > 0) {
++      const int target_idx = std::min(last_index, count() - 1);
++      if (current_idx != target_idx) {
++        MoveWebContentsAt(current_idx, target_idx, /*select_after_move=*/false);
++      }
++    }
++  }
++  if (pane < pane_handles.size()) {
++    pane_handles.erase(pane_handles.begin() + pane);
 +    tree.RemovePane(pane);
++  }
++  std::vector<tabs::TabInterface*> panes;
++  panes.reserve(pane_handles.size());
++  for (size_t i = pane_handles.size(); i-- > 0;) {
++    tabs::TabInterface* member = pane_handles[i].Get();
++    if (!member || GetIndexOfTab(member) == kNoTab || member->IsSplit()) {
++      tree.RemovePane(i);
++      pane_handles.erase(pane_handles.begin() + i);
++    }
++  }
++  for (tabs::TabHandle h : pane_handles) {
++    if (tabs::TabInterface* member = h.Get()) {
++      panes.push_back(member);
++    }
++  }
++  if (panes.size() >= 2) {
 +    SetSplitPanes(*split, panes, std::move(tree));
 +  }
 +  // Keep showing the rest of the split.
-+  if (was_active) {
-+    ActivateTabAt(GetIndexOfTab(panes[std::min(pane, panes.size() - 1)]));
++  if (was_active && !pane_handles.empty()) {
++    tabs::TabInterface* target =
++        pane_handles[std::min(pane, pane_handles.size() - 1)].Get();
++    const int target_idx = target ? GetIndexOfTab(target) : kNoTab;
++    if (target_idx != kNoTab) {
++      ActivateTabAt(target_idx);
++    }
 +  }
 +}
 +
