@@ -1541,7 +1541,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_TABS_VERTICAL_HELIUM_SPACES_SWITCHER_VIEW_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/tabs/vertical/helium_spaces_switcher_view.cc
-@@ -0,0 +1,793 @@
+@@ -0,0 +1,795 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1943,6 +1943,8 @@
 +  label->SetHorizontalAlignment(gfx::ALIGN_CENTER);
 +  label->SetElideBehavior(gfx::ELIDE_TAIL);
 +  label->SetAutoColorReadabilityEnabled(false);
++  // Painted inside VerticalTabStripRegionView's non-opaque content layer.
++  label->SetSubpixelRenderingEnabled(false);
 +  label->SetFontList(label->font_list()
 +                         .DeriveWithSizeDelta(-1)
 +                         .DeriveWithWeight(gfx::Font::Weight::MEDIUM));
