@@ -537,7 +537,7 @@
 +  const raw_ptr<download::DownloadItem> item_;
 +  const std::string guid_;
 +  const GURL address_;
-+  const bool record_where_from_;
++  [[maybe_unused]] const bool record_where_from_;
 +};
 +
 +void DownloadStarted(const std::string& guid,

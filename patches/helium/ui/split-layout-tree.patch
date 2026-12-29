@@ -1242,8 +1242,10 @@
  #include "chrome/browser/sessions/session_service.h"
  #include "chrome/browser/sessions/session_service_factory.h"
  #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-@@ -31,8 +33,30 @@ MultiContentsViewDelegateImpl::MultiCont
+@@ -31,8 +33,32 @@ MultiContentsViewDelegateImpl::MultiCont
  
++MultiContentsViewDelegateImpl::~MultiContentsViewDelegateImpl() = default;
++
  void MultiContentsViewDelegateImpl::WebContentsFocused(
      content::WebContents* web_contents) {
 +  if (!web_contents) {
@@ -1334,7 +1336,17 @@
    virtual void ReverseWebContents() = 0;
  };
  
-@@ -46,8 +49,8 @@ class MultiContentsViewDelegateImpl : pu
+@@ -37,17 +40,17 @@ class MultiContentsViewDelegateImpl : pu
+   MultiContentsViewDelegateImpl(const MultiContentsViewDelegateImpl&) = delete;
+   MultiContentsViewDelegateImpl& operator=(
+       const MultiContentsViewDelegateImpl&) = delete;
+-  ~MultiContentsViewDelegateImpl() override = default;
++  ~MultiContentsViewDelegateImpl() override;
+ 
+   // Activates the focused contents.
+   void WebContentsFocused(content::WebContents* contents) override;
+ 
+   // Updates the split sizing ratio.
    // Must already be in a split.
    void ResizeWebContents(double ratio, bool done_resizing) override;
  
@@ -1448,7 +1460,7 @@
      "split_tab_visual_data.h",
 --- /dev/null
 +++ b/components/split_tabs/split_layout_tree.cc
-@@ -0,0 +1,514 @@
+@@ -0,0 +1,516 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -1459,6 +1471,8 @@
 +#include <cmath>
 +#include <cstdlib>
 +#include <utility>
++
++#include "base/memory/raw_ptr.h"
 +
 +namespace split_tabs {
 +
@@ -1517,9 +1531,9 @@
 +}
 +
 +struct PaneLocation {
-+  SplitLayoutNode* node = nullptr;
++  raw_ptr<SplitLayoutNode> node = nullptr;
 +  // Null when `node` is the root.
-+  SplitLayoutNode* parent = nullptr;
++  raw_ptr<SplitLayoutNode> parent = nullptr;
 +  size_t index = 0;
 +};
 +

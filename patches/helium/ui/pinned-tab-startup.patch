@@ -40,7 +40,19 @@
  #elif BUILDFLAG(IS_ANDROID)
    // On Android desktop, restoring the last session is the default startup
    // behavior when the restore-on-startup pref is synced.
-@@ -185,6 +188,8 @@ SessionStartupPref::Type SessionStartupP
+@@ -81,8 +84,10 @@ SessionStartupPref::Type SessionStartupP
+           chrome::android::kSyncRestoreOnStartupPref)) {
+     return SessionStartupPref::LAST;
+   }
+-#endif
+   return SessionStartupPref::DEFAULT;
++#else
++  return SessionStartupPref::DEFAULT;
++#endif
+ #endif
+ }
+ 
+@@ -185,6 +190,8 @@ SessionStartupPref::Type SessionStartupP
        return SessionStartupPref::URLS;
      case kPrefValueLastAndURLs:
        return SessionStartupPref::LAST_AND_URLS;

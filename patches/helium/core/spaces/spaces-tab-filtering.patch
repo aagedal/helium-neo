@@ -839,33 +839,78 @@
        continue;
 --- a/chrome/browser/ui/views/tabs/tab_container_controller.h
 +++ b/chrome/browser/ui/views/tabs/tab_container_controller.h
-@@ -67,6 +67,12 @@ class TabContainerController {
+@@ -67,6 +67,10 @@ class TabContainerController {
    // is focused.
    virtual std::optional<tab_groups::TabGroupId> GetFocusedGroup() const = 0;
  
-+  virtual bool IsTabInActiveSpace(int model_index) const { return true; }
++  virtual bool IsTabInActiveSpace(int model_index) const = 0;
 +  virtual bool IsTabGroupInActiveSpace(
-+      const tab_groups::TabGroupId& group) const {
-+    return true;
-+  }
++      const tab_groups::TabGroupId& group) const = 0;
 +
    // Whether the window drag handle area can be extended to include the top of
    // inactive tabs.
    virtual bool CanExtendDragHandle() const = 0;
 --- a/chrome/browser/ui/views/tabs/tab_strip_controller.h
 +++ b/chrome/browser/ui/views/tabs/tab_strip_controller.h
-@@ -180,6 +180,12 @@ class TabStripController {
+@@ -180,6 +180,10 @@ class TabStripController {
    // returns nullopt.
    virtual std::optional<tab_groups::TabGroupId> GetFocusedGroup() const = 0;
  
-+  virtual bool IsTabInActiveSpace(int model_index) const { return true; }
++  virtual bool IsTabInActiveSpace(int model_index) const = 0;
 +  virtual bool IsTabGroupInActiveSpace(
-+      const tab_groups::TabGroupId& group) const {
-+    return true;
-+  }
++      const tab_groups::TabGroupId& group) const = 0;
 +
    // Enters focus mode for the given tab `group`.
    virtual void EnterFocusMode(const tab_groups::TabGroupId& group) = 0;
+ 
+--- a/chrome/browser/ui/views/tabs/fake_base_tab_strip_controller.h
++++ b/chrome/browser/ui/views/tabs/fake_base_tab_strip_controller.h
+@@ -94,6 +94,9 @@ class FakeBaseTabStripController : publi
+   BrowserWindowInterface* GetBrowserWindowInterface() override;
+ 
+   std::optional<tab_groups::TabGroupId> GetFocusedGroup() const override;
++  bool IsTabInActiveSpace(int model_index) const override;
++  bool IsTabGroupInActiveSpace(
++      const tab_groups::TabGroupId& group) const override;
+   void EnterFocusMode(const tab_groups::TabGroupId& group) override;
+   using TabStripController::ExitFocusMode;
+   void ExitFocusMode(std::optional<TabGroupFocusExitReason> reason) override;
+--- a/chrome/browser/ui/views/tabs/fake_base_tab_strip_controller.cc
++++ b/chrome/browser/ui/views/tabs/fake_base_tab_strip_controller.cc
+@@ -304,6 +304,15 @@ FakeBaseTabStripController::GetFocusedGr
+   return focused_group_;
+ }
+ 
++bool FakeBaseTabStripController::IsTabInActiveSpace(int model_index) const {
++  return true;
++}
++
++bool FakeBaseTabStripController::IsTabGroupInActiveSpace(
++    const tab_groups::TabGroupId& group) const {
++  return true;
++}
++
+ void FakeBaseTabStripController::EnterFocusMode(
+     const tab_groups::TabGroupId& group) {
+   focused_group_ = group;
+--- a/chrome/browser/ui/views/tabs/tab_container_unittest.cc
++++ b/chrome/browser/ui/views/tabs/tab_container_unittest.cc
+@@ -174,6 +174,15 @@ class FakeTabContainerController final :
+   std::optional<tab_groups::TabGroupId> GetFocusedGroup() const override {
+     return tab_strip_controller_->GetFocusedGroup();
+   }
++
++  bool IsTabInActiveSpace(int model_index) const override {
++    return tab_strip_controller_->IsTabInActiveSpace(model_index);
++  }
++
++  bool IsTabGroupInActiveSpace(
++      const tab_groups::TabGroupId& group) const override {
++    return tab_strip_controller_->IsTabGroupInActiveSpace(group);
++  }
+ 
+  private:
+   const raw_ref<TabStripController> tab_strip_controller_;
  
 --- a/chrome/browser/ui/views/tabs/browser_tab_strip_controller.h
 +++ b/chrome/browser/ui/views/tabs/browser_tab_strip_controller.h

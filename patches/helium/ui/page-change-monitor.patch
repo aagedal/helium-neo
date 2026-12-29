@@ -2037,7 +2037,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_PAGE_CHANGE_MONITOR_SCRIPT_H_
 --- a/chrome/browser/ui/tabs/pane_settings.cc
 +++ b/chrome/browser/ui/tabs/pane_settings.cc
-@@ -4,12 +4,17 @@
+@@ -4,12 +4,18 @@
  
  #include "chrome/browser/ui/tabs/pane_settings.h"
  
@@ -2050,12 +2050,13 @@
  #include "base/functional/bind.h"
  #include "base/json/json_reader.h"
  #include "base/json/json_writer.h"
++#include "base/memory/raw_ptr.h"
 +#include "base/no_destructor.h"
 +#include "base/rand_util.h"
  #include "base/strings/string_number_conversions.h"
  #include "chrome/browser/profiles/profile.h"
  #include "chrome/browser/sessions/session_service.h"
-@@ -19,13 +24,78 @@
+@@ -19,13 +25,78 @@
  #include "content/public/browser/devtools_agent_host.h"
  #include "content/public/browser/navigation_controller.h"
  #include "content/public/browser/navigation_entry.h"
@@ -2124,7 +2125,7 @@
 +
 + private:
 +  struct Request {
-+    const PaneSettings* key;
++    raw_ptr<const PaneSettings> key;
 +    base::OnceClosure callback;
 +  };
 +  std::deque<Request> requests_;

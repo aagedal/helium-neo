@@ -343,6 +343,8 @@ std::optional<BrowserShortcutCommandLabel> GetBrowserShortcutCommandLabel(
                                                     : IDS_DEV_TOOLS_ELEMENTS);
     case IDC_VIEW_SOURCE:
       return Label(IDS_VIEW_SOURCE);
+    case IDC_SHOW_PAGE_MEDIA_SIDE_PANEL:
+      return Label(IDS_HELIUM_PAGE_MEDIA_MENU_ITEM);
   }
 
   DCHECK(false) << "Missing browser shortcut label for command id "
