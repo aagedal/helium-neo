@@ -174,23 +174,18 @@
      size_t pane_count,
 --- a/chrome/browser/ui/views/tabs/dragging/tab_drag_context.h
 +++ b/chrome/browser/ui/views/tabs/dragging/tab_drag_context.h
-@@ -180,6 +180,24 @@ class TabDragContext : public views::Vie
+@@ -180,6 +180,19 @@ class TabDragContext : public views::Vie
  
    virtual bool NotifyCustomEvent(ui::CustomElementEventType event_type,
                                   views::View* view) = 0;
 +
 +  // Returns true if `point_in_screen` lies within this tab strip's region.
-+  virtual bool ContainsPointInTabStrip(
-+      const gfx::Point& point_in_screen) const {
-+    return false;
-+  }
++  virtual bool ContainsPointInTabStrip(const gfx::Point& point_in_screen) const;
 +
 +  // Returns the WebContents of the non-dragged tab directly under
 +  // `point_in_screen` in this tab strip, if any.
 +  virtual content::WebContents* GetSplitDropTargetContentsAt(
-+      const gfx::Point& point_in_screen) const {
-+    return nullptr;
-+  }
++      const gfx::Point& point_in_screen) const;
 +
 +  // Updates the visual highlight for a tab-bar split-view drop target.
 +  // Passing nullptr clears any existing highlight.
@@ -199,6 +194,22 @@
  };
  
  #endif  // CHROME_BROWSER_UI_VIEWS_TABS_DRAGGING_TAB_DRAG_CONTEXT_H_
+--- a/chrome/browser/ui/views/tabs/dragging/tab_drag_context.cc
++++ b/chrome/browser/ui/views/tabs/dragging/tab_drag_context.cc
+@@ -8,3 +8,13 @@
+ 
+ BEGIN_METADATA(TabDragContext)
+ END_METADATA
++
++bool TabDragContext::ContainsPointInTabStrip(
++    const gfx::Point& point_in_screen) const {
++  return false;
++}
++
++content::WebContents* TabDragContext::GetSplitDropTargetContentsAt(
++    const gfx::Point& point_in_screen) const {
++  return nullptr;
++}
 --- a/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h
 +++ b/chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h
 @@ -207,6 +207,18 @@ class TabDragController : public views::

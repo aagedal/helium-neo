@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/helium_spaces_appearance.h
-@@ -0,0 +1,70 @@
+@@ -0,0 +1,71 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -14,6 +14,7 @@
 +#include <string>
 +
 +#include "base/containers/span.h"
++#include "base/memory/raw_ptr_exclusion.h"
 +#include "third_party/skia/include/core/SkColor.h"
 +#include "ui/base/models/image_model.h"
 +
@@ -34,7 +35,7 @@
 +struct SpaceIconOption {
 +  const char* id;
 +  const char16_t* label;
-+  const gfx::VectorIcon* icon;
++  RAW_PTR_EXCLUSION const gfx::VectorIcon* icon;
 +};
 +
 +struct SpaceColorOption {
@@ -2999,7 +3000,7 @@
 +#endif  // CHROME_BROWSER_UI_TABS_HELIUM_SPACES_UTIL_H_
 --- /dev/null
 +++ b/chrome/browser/ui/tabs/helium_spaces_util.cc
-@@ -0,0 +1,890 @@
+@@ -0,0 +1,888 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -3542,8 +3543,6 @@
 +    return;
 +  }
 +  if (container_id.has_value() && !container_id->empty()) {
-+    const HeliumSpacesService* const service =
-+        HeliumSpacesServiceFactory::GetForProfile(browser->GetProfile());
 +    if (!service || !service->FindContainer(*container_id)) {
 +      container_id.reset();
 +    }

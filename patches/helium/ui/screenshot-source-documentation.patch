@@ -303,10 +303,14 @@
        [NSCursor.arrowCursor set];
 --- /dev/null
 +++ b/chrome/browser/image_editor/screenshot_color.cc
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,116 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
++
++#ifdef UNSAFE_BUFFERS_BUILD
++#pragma allow_unsafe_buffers
++#endif
 +
 +#include "chrome/browser/image_editor/screenshot_color.h"
 +
@@ -4568,7 +4572,7 @@
 +  if (sender == post_text_)
 +    post_text_edited_ = true;
 +  UpdateMetadataPreview();
-+  const auto label = sender == captured_by_ ? u"Captured by (user-provided)"
++  const std::u16string_view label = sender == captured_by_ ? u"Captured by (user-provided)"
 +                     : sender == permalink_ ? u"Post permalink (reviewed)"
 +                     : sender == account_ ? u"Posting account (reviewed)"
 +                     : sender == published_
@@ -5339,10 +5343,14 @@
  
 --- /dev/null
 +++ b/chrome/browser/ui/views/sharing_hub/screenshot/screenshot_documentation.cc
-@@ -0,0 +1,940 @@
+@@ -0,0 +1,944 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
++
++#ifdef UNSAFE_BUFFERS_BUILD
++#pragma allow_unsafe_buffers
++#endif
 +
 +#include "chrome/browser/ui/views/sharing_hub/screenshot/screenshot_documentation.h"
 +
@@ -7741,7 +7749,7 @@
  #include "base/types/expected.h"
  #include "build/build_config.h"
  #include "content/common/content_export.h"
-@@ -256,6 +258,18 @@ class CONTENT_EXPORT RenderWidgetHostVie
+@@ -256,6 +258,16 @@ class CONTENT_EXPORT RenderWidgetHostVie
        base::TimeDelta timeout,
        base::OnceCallback<void(const CopyFromSurfaceResult&)> callback) = 0;
  
@@ -7753,13 +7761,43 @@
 +      const gfx::Rect& src_rect,
 +      const gfx::Size& output_size,
 +      base::TimeDelta timeout,
-+      base::OnceCallback<void(const CopyFromSurfaceResult&)> callback) {
-+    CopyFromSurface(src_rect, output_size, timeout, std::move(callback));
-+  }
++      base::OnceCallback<void(const CopyFromSurfaceResult&)> callback) = 0;
 +
    // Similar to `CopyFromSurface()`, but marks the copy request as secure.
    // A capture is considered secure if the captured content is not easily
    // accessible to JavaScript or users, and cannot be trivially shared or
+--- a/content/browser/renderer_host/render_widget_host_view_base.h
++++ b/content/browser/renderer_host/render_widget_host_view_base.h
+@@ -150,6 +150,12 @@ class CONTENT_EXPORT RenderWidgetHostVie
+       base::TimeDelta timeout,
+       base::OnceCallback<void(const content::CopyFromSurfaceResult&)> callback)
+       final;
++  void CopyFromSurfaceWithHDR(
++      const gfx::Rect& src_rect,
++      const gfx::Size& output_size,
++      base::TimeDelta timeout,
++      base::OnceCallback<void(const content::CopyFromSurfaceResult&)> callback)
++      override;
+   void CopyFromSurfaceSecure(
+       const gfx::Rect& src_rect,
+       const gfx::Size& output_size,
+--- a/content/browser/renderer_host/render_widget_host_view_base.cc
++++ b/content/browser/renderer_host/render_widget_host_view_base.cc
+@@ -370,6 +370,14 @@ void RenderWidgetHostViewBase::CopyFromS
+                       timeout, std::move(callback));
+ }
+ 
++void RenderWidgetHostViewBase::CopyFromSurfaceWithHDR(
++    const gfx::Rect& src_rect,
++    const gfx::Size& output_size,
++    base::TimeDelta timeout,
++    base::OnceCallback<void(const content::CopyFromSurfaceResult&)> callback) {
++  CopyFromSurface(src_rect, output_size, timeout, std::move(callback));
++}
++
+ void RenderWidgetHostViewBase::CopyFromSurfaceSecure(
+     const gfx::Rect& src_rect,
+     const gfx::Size& output_size,
 --- a/services/viz/public/cpp/compositing/copy_output_result_mojom_traits.cc
 +++ b/services/viz/public/cpp/compositing/copy_output_result_mojom_traits.cc
 @@ -71,6 +71,7 @@ EnumTraits<viz::mojom::CopyOutputResultF

@@ -248,8 +248,8 @@ base::ListValue PinList::ToPref() const {
 
     if (!pin.pane_settings.empty()) {
       base::DictValue settings;
-      for (const auto& [key, value] : pin.pane_settings) {
-        settings.Set(key, value);
+      for (const auto& [key, setting_value] : pin.pane_settings) {
+        settings.Set(key, setting_value);
       }
       entry.Set(kPaneSettingsKey, std::move(settings));
     }

@@ -152,12 +152,13 @@
      split_tabs::SplitTabVisualData visual_data(option.orientation, ratio);
      visual_data.set_arrangement(option.arrangement);
      model_->CreateOrUpdatePaneSplit(model_->GetIndexOfTab(tab_.get()),
-@@ -477,7 +479,7 @@ void TabMenuModel::Build(tabs::TabHandle
+@@ -477,7 +479,8 @@ void TabMenuModel::Build(tabs::TabHandle
                                           ui::kColorMenuIcon, kTabMenuIconSize));
        const int add_to_split_index = GetItemCount() - 1;
        SetEnabledAt(add_to_split_index,
 -                   num_tabs >= 1 && num_tabs <= 4 &&
-+                   num_tabs >= 1 && num_tabs <= split_tabs::kMaxSplitPanes &&
++                   num_tabs >= 1 &&
++                       num_tabs <= static_cast<int>(split_tabs::kMaxSplitPanes) &&
                         std::ranges::none_of(tabs, [](tabs::TabHandle handle) {
                           return !handle.Get() || handle.Get()->IsSplit();
                         }));

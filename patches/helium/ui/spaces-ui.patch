@@ -915,7 +915,7 @@
 +#endif  // CHROME_BROWSER_UI_VIEWS_TABS_SHARED_HELIUM_SPACES_MENU_BUTTON_H_
 --- /dev/null
 +++ b/chrome/browser/ui/views/tabs/shared/helium_spaces_menu_button.cc
-@@ -0,0 +1,234 @@
+@@ -0,0 +1,233 @@
 +// Copyright 2026 The Helium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -967,7 +967,6 @@
 +      l10n_util::GetStringUTF16(IDS_HELIUM_SPACES_BUTTON_ACCNAME));
 +  set_context_menu_controller(this);
 +
-+  views::InkDrop::Install(this, std::make_unique<views::InkDropHost>(this));
 +  views::InstallRoundRectHighlightPathGenerator(this, gfx::Insets(),
 +                                                kCornerRadius);
 +  ConfigureToolbarInkdropForRefresh2023(
@@ -1677,7 +1676,6 @@
 +    set_context_menu_controller(this);
 +    UpdateTooltip();
 +
-+    views::InkDrop::Install(this, std::make_unique<views::InkDropHost>(this));
 +    views::InstallRoundRectHighlightPathGenerator(this, gfx::Insets(),
 +                                                  kCircleCornerRadius);
 +    ConfigureToolbarInkdropForRefresh2023(
@@ -1878,7 +1876,6 @@
 +    GetViewAccessibility().SetName(
 +        l10n_util::GetStringUTF16(IDS_HELIUM_NEW_SPACE_BUTTON_TOOLTIP));
 +
-+    views::InkDrop::Install(this, std::make_unique<views::InkDropHost>(this));
 +    views::InstallRoundRectHighlightPathGenerator(this, gfx::Insets(),
 +                                                  kCircleCornerRadius);
 +    ConfigureToolbarInkdropForRefresh2023(
@@ -1946,6 +1943,8 @@
 +  label->SetHorizontalAlignment(gfx::ALIGN_CENTER);
 +  label->SetElideBehavior(gfx::ELIDE_TAIL);
 +  label->SetAutoColorReadabilityEnabled(false);
++  // Painted inside VerticalTabStripRegionView's non-opaque content layer.
++  label->SetSubpixelRenderingEnabled(false);
 +  label->SetFontList(label->font_list()
 +                         .DeriveWithSizeDelta(-1)
 +                         .DeriveWithWeight(gfx::Font::Weight::MEDIUM));
@@ -3429,10 +3428,23 @@
    virtual BrowserWindowInterface* GetBrowserWindowInterface() const = 0;
    virtual bool IsGlassFrame() const = 0;
    virtual bool IsPinned() const = 0;
-+  virtual bool IsGlobalPin() const { return false; }
++  virtual bool IsGlobalPin() const;
    // Whether the tab is outlined in the color of its container.
    virtual bool HasContainerOutline() const = 0;
    virtual bool ShouldPaintTabBackgroundColor() const = 0;
+--- a/chrome/browser/ui/views/tabs/tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/tab_style_views.cc
+@@ -17,6 +17,10 @@
+ #include "chrome/browser/ui/views/tabs/common/vertical_tab_style_views.h"
+ #include "ui/gfx/color_utils.h"
+ 
++bool TabStyleViewDelegate::IsGlobalPin() const {
++  return false;
++}
++
+ // static
+ std::u16string ui::metadata::TypeConverter<TabStyle::TabColors>::ToString(
+     ui::metadata::ArgType<TabStyle::TabColors> source_value) {
 --- a/chrome/browser/ui/views/tabs/common/tab_view.cc
 +++ b/chrome/browser/ui/views/tabs/common/tab_view.cc
 @@ -27,6 +27,7 @@

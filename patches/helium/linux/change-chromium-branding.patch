@@ -46,7 +46,7 @@
      return name;
    }
 -  return "chromium-browser.desktop";
-+  return "helium.desktop";
++  return "helium-neo.desktop";
  #endif
  }
  
@@ -74,7 +74,7 @@
 -  std::string data_dir_basename = "chromium";
 -#endif
 -  // LINT.ThenChange(//chrome/installer/linux/snap/build.py:ConfigDirName)
-+  std::string data_dir_basename = "net.imput.helium";
++  std::string data_dir_basename = "no.aagedal.helium-neo";
    *result = config_dir.Append(data_dir_basename + GetChannelSuffixForDataDir());
    return true;
  }
@@ -85,7 +85,7 @@
  
  # Base name of the package.
 -PACKAGE="chromium-browser"
-+PACKAGE="helium"
++PACKAGE="helium-neo"
  
  # Base name of the snap package
  SNAPNAME="chromium"
@@ -94,7 +94,7 @@
  
  # Display string for desktop menu/icon.
 -MENUNAME="Chromium Web Browser"
-+MENUNAME="Helium"
++MENUNAME="Helium Neo"
  
  # Brief package description.
  SHORTDESC="The web browser from the Chromium projects"
@@ -122,7 +122,7 @@
 +HELPURL="https://helium.computer/"
  
 -RDN="org.chromium.Chromium"
-+RDN="net.imput.helium"
++RDN="no.aagedal.helium-neo"
 --- a/media/audio/pulse/pulse_util.cc
 +++ b/media/audio/pulse/pulse_util.cc
 @@ -37,8 +37,8 @@ namespace {
@@ -131,8 +131,8 @@
  #else
 -constexpr char kBrowserDisplayName[] = "chromium-browser";
 -#define PRODUCT_STRING "Chromium"
-+constexpr char kBrowserDisplayName[] = "helium";
-+#define PRODUCT_STRING "Helium"
++constexpr char kBrowserDisplayName[] = "helium-neo";
++#define PRODUCT_STRING "Helium Neo"
  #endif
  
  #if defined(DLOPEN_PULSEAUDIO)
@@ -147,7 +147,7 @@
 -#else  // BUILDFLAG(CHROMIUM_BRANDING)
 -  return "chromium-browser";
 -#endif
-+  return "helium";
++  return "helium-neo";
  }
  
  base::FilePath GetSnapRealHome(base::Environment* env) {
